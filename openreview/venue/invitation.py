@@ -876,7 +876,8 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         if review_stage.source_submissions_query:
             invitation.content['source']['value']['content'] = review_stage.source_submissions_query
 
-        if self.venue.ethics_review_stage:
+        # the workflow venues don't change the review readers of the submissions flagged for ethics review
+        if self.venue.ethics_review_stage and not self.venue.is_template_related_workflow():
             invitation.edit['content']['noteReaders'] = {
                 'value': {
                     'param': {
@@ -1375,7 +1376,8 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         if meta_review_stage.source_submissions_query:
             invitation.content['source']['value']['content'] = meta_review_stage.source_submissions_query
 
-        if self.venue.ethics_review_stage:
+        # the workflow venues don't change the meta review readers of the submissions flagged for ethics review
+        if self.venue.ethics_review_stage and not self.venue.is_template_related_workflow():
             invitation.edit['content']['noteReaders'] = {
                 'value': {
                     'param': {
@@ -3544,6 +3546,9 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                 },
                 'reviewers_anon_name': {
                     'value': venue.anon_ethics_reviewers_name()
+                },
+                'committee_role': {
+                    'value': venue.get_standard_committee_role(committee_id=venue.get_ethics_reviewers_id())
                 }
             }
 
@@ -4217,7 +4222,16 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             }
         )
 
+        if self.venue.is_template_related_workflow():
+            invitation.description = 'This step creates an Ethics Reviewers group for each submission flagged for ethics review, when the submission is flagged. Here configure the Deanonymizers which will determine which groups can see the Ethics Reviewers\' true identities.'
+
         self.save_invitation(invitation, replacement=False)
+
+        if self.venue.is_template_related_workflow():
+            edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, self.venue_id)
+            edit_invitations_builder.set_edit_group_deanonymizers_invitation(invitation_id, include_ethics=True)
+            edit_invitations_builder.set_edit_dates_one_level_invitation(invitation_id)
+
         return invitation
 
     def set_ethics_review_invitation(self):
@@ -4286,8 +4300,8 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                                 'items': [ { 'prefix': s, 'optional': True } if '.*' in s else { 'value': s, 'optional': True } for s in ethics_review_stage.get_signatures(self.venue, '${7/content/noteNumber/value}')]
                             }
                         },
-                        'readers': ethics_review_stage.get_readers(self.venue, '${4/content/noteNumber/value}', '${2/signatures}'),
-                        'nonreaders': ethics_review_stage.get_nonreaders(self.venue, '${4/content/noteNumber/value}'),
+                        'readers': ['${2/note/readers}'],
+                        'nonreaders': ['${2/note/nonreaders}'],
                         'writers': [venue_id],
                         'note': {
                             'id': {
@@ -4351,8 +4365,17 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         if ethics_review_expdate:
             invitation.edit['invitation']['expdate'] = ethics_review_expdate
 
+        if self.venue.is_template_related_workflow():
+            invitation.description = 'Configure the contents of the ethics review form (form fields can be added or removed), who can see the ethics reviews, and set the date/time when the ethics review form is available to ethics reviewers, when ethics reviews are due, and when the ethics review form is no longer available to ethics reviewers. The ethics review form is only created for the submissions flagged for ethics review.'
 
         self.save_invitation(invitation, replacement=False)
+
+        if self.venue.is_template_related_workflow():
+            edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, self.venue_id)
+            edit_invitations_builder.set_edit_content_invitation(ethics_review_invitation_id)
+            edit_invitations_builder.set_edit_reply_readers_invitation(ethics_review_invitation_id, include_ethics=True)
+            edit_invitations_builder.set_edit_dates_invitation(ethics_review_invitation_id)
+
         return invitation
 
     def set_ethics_stage_invitation(self):
@@ -4417,7 +4440,10 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             }
         )
 
-        if ethics_review_stage.flag_process_path:
+        # the workflow venues have their own flag process, it doesn't change the readers of the submission and its replies
+        if self.venue.is_template_related_workflow():
+            ethics_stage_invitation.process = self.get_process_content('../workflows/process/ethics_review_flag_process.py')
+        elif ethics_review_stage.flag_process_path:
             ethics_stage_invitation.process = self.get_process_content(ethics_review_stage.flag_process_path)
 
         self.save_invitation(ethics_stage_invitation, replacement=False)
