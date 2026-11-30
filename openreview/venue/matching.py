@@ -510,39 +510,38 @@ class Matching(object):
 
         invitation = self._create_edge_invitation(score_invitation_id)
         invitation_id = invitation.id
-        edges = []
 
         # Validate and select scores
-        if not scores and not score_file:
+        if scores is None and score_file is None:
             raise openreview.OpenReviewException('No profile scores provided')
-        if scores:
+        if scores is not None:
             score_handle = scores
-        elif score_file:
+        else:
             score_handle = csv.reader(open(score_file))
-
-        for row in tqdm(score_handle, desc='_build_scores'):
-
-            score = str(max(round(float(row[2]), 4), 0))
-            edges.append(Edge(
-                    invitation=invitation_id,
-                    head=row[0],
-                    tail=row[1],
-                    weight=float(score),
-                    readers=self._get_edge_readers(
-                        invitation=invitation,
-                        tail=row[1],
-                        head=row[0],
-                    ),
-                    writers=[self.venue.id],
-                    signatures=[self.venue.id]
-                ))
 
         ## Delete previous scores
         self.client.delete_edges(invitation_id)
 
-        openreview.tools.post_bulk_edges(client=self.client, edges=edges)
+        openreview.tools.post_bulk_edges_from_iterator(client=self.client, edges=self._iter_profile_score_edges(invitation, score_handle))
 
         return invitation
+
+    def _iter_profile_score_edges(self, invitation, scores):
+        for row in scores:
+            score = str(max(round(float(row[2]), 4), 0))
+            yield Edge(
+                invitation=invitation.id,
+                head=row[0],
+                tail=row[1],
+                weight=float(score),
+                readers=self._get_edge_readers(
+                    invitation=invitation,
+                    tail=row[1],
+                    head=row[0],
+                ),
+                writers=[self.venue.id],
+                signatures=[self.venue.id]
+            )
 
     def _build_note_scores(self, score_invitation_id, scores, submissions):
 
@@ -550,40 +549,40 @@ class Matching(object):
         invitation_id = invitation.id
 
         submissions_per_id = {note.id: note.number for note in submissions}
-
-        edges = []
         deleted_papers = set()
-        for score_line in tqdm(scores, desc='_build_scores'):
-            if score_line:
-                paper_note_id = score_line[0]
-                paper_number = submissions_per_id.get(paper_note_id)
-                if paper_number:
-                    profile_id = score_line[1]
-                    score = str(max(round(float(score_line[2]), 4), 0))
-                    edges.append(openreview.Edge(
-                        invitation=invitation_id,
-                        head=paper_note_id,
-                        tail=profile_id,
-                        weight=float(score),
-                        readers=self._get_edge_readers(
-                            invitation=invitation,
-                            tail=profile_id,
-                            number=paper_number),
-                        # nonreaders=[self.venue.get_authors_id(number=paper_number)],
-                        writers=[self.venue.id],
-                        signatures=[self.venue.id]
-                    ))
-                else:
-                    deleted_papers.add(paper_note_id)
-
-        print('deleted papers', deleted_papers)
 
         ## Delete previous scores
         self.client.delete_edges(invitation_id)
 
-        openreview.tools.post_bulk_edges(client=self.client, edges=edges)
+        openreview.tools.post_bulk_edges_from_iterator(client=self.client, edges=self._iter_note_score_edges(invitation, scores, submissions_per_id, deleted_papers))
+
+        print('deleted papers', deleted_papers)
 
         return invitation
+
+    def _iter_note_score_edges(self, invitation, scores, submissions_per_id, deleted_papers):
+        for score_line in scores:
+            if not score_line:
+                continue
+            paper_note_id = score_line[0]
+            paper_number = submissions_per_id.get(paper_note_id)
+            if not paper_number:
+                deleted_papers.add(paper_note_id)
+                continue
+            profile_id = score_line[1]
+            score = str(max(round(float(score_line[2]), 4), 0))
+            yield openreview.Edge(
+                invitation=invitation.id,
+                head=paper_note_id,
+                tail=profile_id,
+                weight=float(score),
+                readers=self._get_edge_readers(
+                    invitation=invitation,
+                    tail=profile_id,
+                    number=paper_number),
+                writers=[self.venue.id],
+                signatures=[self.venue.id]
+            )
 
     def _compute_scores(self, score_invitation_id, submissions, model='specter2+scincl', percentile_selection=None):
 
@@ -620,7 +619,7 @@ class Matching(object):
                 result = client.get_expertise_results(job_id['jobId'], format='csv')
 
                 # CSV columns: entityA, entityB, score; downstream builders expect [entityB, entityA, score]
-                scores = [[row['entityB'], row['entityA'], row['score']] for row in result]
+                scores = ([row['entityB'], row['entityA'], row['score']] for row in result)
 
                 metadata = client.get_expertise_metadata(job_id['jobId'])
                 matching_status['no_profiles'] = metadata.get('no_profile', [])
@@ -646,7 +645,7 @@ class Matching(object):
 
         result = client.get_expertise_results(job_id, wait_for_complete=True, format='csv')
         # CSV columns: entityA, entityB, score; downstream builders expect [entityB, entityA, score]
-        scores = [[row['entityB'], row['entityA'], row['score']] for row in result]
+        scores = ([row['entityB'], row['entityA'], row['score']] for row in result)
 
         metadata = client.get_expertise_metadata(job_id)
         matching_status['no_profiles'] = metadata.get('no_profile', [])
