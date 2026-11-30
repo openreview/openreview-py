@@ -1,5 +1,7 @@
 from __future__ import absolute_import, division, print_function, unicode_literals
+import io
 import os
+import requests
 import datetime
 import openreview
 import pytest
@@ -1101,6 +1103,22 @@ class TestExpertiseAllResultsDownload():
                 assert result == {'results': []}
                 mock_get.assert_called_once()
                 assert mock_get.call_args[1]['params']['jobId'] == 'job-123'
+
+    def test_csv_results_returns_rows(self, openreview_client):
+        response = requests.models.Response()
+        response.status_code = 200
+        response.encoding = 'utf-8'
+        response.raw = io.BytesIO('entityA,entityB,score\r\n~José_Pérez1,paper1,0.5\r\n~Ana_Lee1,paper2,0.25\r\n'.encode('utf-8') + b'~Bad_Byte\xff1,paper3,0.1\r\n')
+        with patch.object(openreview_client.session, 'get', return_value=response) as mock_get:
+            result = openreview_client.get_expertise_results('job-123', baseurl='https://api.openreview.net', format='csv')
+            assert list(result) == [
+                {'entityA': '~José_Pérez1', 'entityB': 'paper1', 'score': '0.5'},
+                {'entityA': '~Ana_Lee1', 'entityB': 'paper2', 'score': '0.25'},
+                {'entityA': '~Bad_Byte�1', 'entityB': 'paper3', 'score': '0.1'}
+            ]
+            assert mock_get.call_args[0][0].endswith('/expertise/results')
+            assert mock_get.call_args[1]['params'] == {'jobId': 'job-123', 'format': 'csv'}
+            assert mock_get.call_args[1]['stream'] == True
 
     def test_all_results_downloads_default_filename(self, client, openreview_client, tmp_path):
         expected_content = b'full scores matrix bytes'

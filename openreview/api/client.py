@@ -20,7 +20,6 @@ import time
 import jwt
 import json
 import csv
-import io
 from ..openreview import Profile
 from ..openreview import OpenReviewException
 from ..openreview import MfaRequiredException
@@ -3881,13 +3880,13 @@ class OpenReviewClient(object):
             if format == 'csv':
                 response = self.session.get(base_url + '/expertise/results', params = {'jobId': job_id, 'format': 'csv'}, headers = self.headers, stream = True)
                 response = self.__handle_response(response)
-                csv_content = io.BytesIO()
-                with response:
-                    for chunk in response.iter_content(chunk_size=1024 * 1024):
-                        csv_content.write(chunk)
-                csv_content.seek(0)
                 print('return expertise results', baseurl, job_id)
-                return csv.DictReader(io.TextIOWrapper(csv_content, encoding='utf-8', newline=''))
+                def _iter_csv_results(response):
+                    try:
+                        yield from csv.DictReader(response.iter_lines(decode_unicode=True))
+                    finally:
+                        response.close()
+                return _iter_csv_results(response)
 
             response = self.session.get(base_url + '/expertise/results', params = {'jobId': job_id}, headers = self.headers)
             response = self.__handle_response(response)

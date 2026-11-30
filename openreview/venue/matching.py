@@ -1,4 +1,5 @@
 import csv
+from array import array
 import datetime
 import os
 import openreview
@@ -493,12 +494,14 @@ class Matching(object):
         return invitation
 
     def _build_scores_from_file(self, score_invitation_id, score_file, submissions):
+        scores = self._read_score_file(score_file)
         if self.alternate_matching_group:
-            return self._build_profile_scores(score_invitation_id, score_file=score_file)
-        scores = []
-        with open(score_file) as file_handle:
-            scores = [row for row in csv.reader(file_handle)]
+            return self._build_profile_scores(score_invitation_id, scores=scores)
         return self._build_note_scores(score_invitation_id, scores, submissions)
+
+    def _read_score_file(self, score_file):
+        with open(score_file) as file_handle:
+            yield from csv.reader(file_handle)
 
     def _build_scores_from_stream(self, score_invitation_id, scores_stream, submissions):
         scores = [input_line.split(',') for input_line in scores_stream.decode().strip().split('\n')]
@@ -506,38 +509,50 @@ class Matching(object):
             return self._build_profile_scores(score_invitation_id, scores=scores)
         return self._build_note_scores(score_invitation_id, scores, submissions)
 
-    def _build_profile_scores(self, score_invitation_id, score_file=None, scores=None):
+    def _load_scores(self, scores, submissions_per_id=None):
+        head_indexes = {}
+        tail_indexes = {}
+        heads = array('I')
+        tails = array('I')
+        weights = array('d')
+        deleted_papers = set()
+        for row in scores:
+            if not row:
+                continue
+            if submissions_per_id is not None and not submissions_per_id.get(row[0]):
+                deleted_papers.add(row[0])
+                continue
+            weight = max(round(float(row[2]), 4), 0)
+            heads.append(head_indexes.setdefault(row[0], len(head_indexes)))
+            tails.append(tail_indexes.setdefault(row[1], len(tail_indexes)))
+            weights.append(weight)
+        return list(head_indexes), list(tail_indexes), heads, tails, weights, deleted_papers
+
+    def _build_profile_scores(self, score_invitation_id, scores):
+
+        head_ids, tail_ids, heads, tails, weights, _ = self._load_scores(scores)
 
         invitation = self._create_edge_invitation(score_invitation_id)
-        invitation_id = invitation.id
 
-        # Validate and select scores
-        if scores is None and score_file is None:
-            raise openreview.OpenReviewException('No profile scores provided')
-        if scores is not None:
-            score_handle = scores
-        else:
-            score_handle = csv.reader(open(score_file))
+        self.client.delete_edges(invitation.id)
 
-        ## Delete previous scores
-        self.client.delete_edges(invitation_id)
-
-        openreview.tools.post_bulk_edges_from_iterator(client=self.client, edges=self._iter_profile_score_edges(invitation, score_handle))
+        openreview.tools.post_bulk_edges_from_iterator(client=self.client, edges=self._iter_profile_score_edges(invitation, head_ids, tail_ids, heads, tails, weights))
 
         return invitation
 
-    def _iter_profile_score_edges(self, invitation, scores):
-        for row in scores:
-            score = str(max(round(float(row[2]), 4), 0))
+    def _iter_profile_score_edges(self, invitation, head_ids, tail_ids, heads, tails, weights):
+        for head_index, tail_index, weight in zip(heads, tails, weights):
+            head = head_ids[head_index]
+            tail = tail_ids[tail_index]
             yield Edge(
                 invitation=invitation.id,
-                head=row[0],
-                tail=row[1],
-                weight=float(score),
+                head=head,
+                tail=tail,
+                weight=weight,
                 readers=self._get_edge_readers(
                     invitation=invitation,
-                    tail=row[1],
-                    head=row[0],
+                    tail=tail,
+                    head=head,
                 ),
                 writers=[self.venue.id],
                 signatures=[self.venue.id]
@@ -545,41 +560,33 @@ class Matching(object):
 
     def _build_note_scores(self, score_invitation_id, scores, submissions):
 
-        invitation = self._create_edge_invitation(score_invitation_id)
-        invitation_id = invitation.id
-
         submissions_per_id = {note.id: note.number for note in submissions}
-        deleted_papers = set()
 
-        ## Delete previous scores
-        self.client.delete_edges(invitation_id)
-
-        openreview.tools.post_bulk_edges_from_iterator(client=self.client, edges=self._iter_note_score_edges(invitation, scores, submissions_per_id, deleted_papers))
+        head_ids, tail_ids, heads, tails, weights, deleted_papers = self._load_scores(scores, submissions_per_id)
 
         print('deleted papers', deleted_papers)
 
+        invitation = self._create_edge_invitation(score_invitation_id)
+
+        self.client.delete_edges(invitation.id)
+
+        openreview.tools.post_bulk_edges_from_iterator(client=self.client, edges=self._iter_note_score_edges(invitation, submissions_per_id, head_ids, tail_ids, heads, tails, weights))
+
         return invitation
 
-    def _iter_note_score_edges(self, invitation, scores, submissions_per_id, deleted_papers):
-        for score_line in scores:
-            if not score_line:
-                continue
-            paper_note_id = score_line[0]
-            paper_number = submissions_per_id.get(paper_note_id)
-            if not paper_number:
-                deleted_papers.add(paper_note_id)
-                continue
-            profile_id = score_line[1]
-            score = str(max(round(float(score_line[2]), 4), 0))
+    def _iter_note_score_edges(self, invitation, submissions_per_id, head_ids, tail_ids, heads, tails, weights):
+        for head_index, tail_index, weight in zip(heads, tails, weights):
+            paper_note_id = head_ids[head_index]
+            profile_id = tail_ids[tail_index]
             yield openreview.Edge(
                 invitation=invitation.id,
                 head=paper_note_id,
                 tail=profile_id,
-                weight=float(score),
+                weight=weight,
                 readers=self._get_edge_readers(
                     invitation=invitation,
                     tail=profile_id,
-                    number=paper_number),
+                    number=submissions_per_id[paper_note_id]),
                 writers=[self.venue.id],
                 signatures=[self.venue.id]
             )
