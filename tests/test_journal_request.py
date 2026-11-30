@@ -217,28 +217,9 @@ TJ22 Editors-in-Chief
         assert '**Invited**: 3 Reviewer(s).' in recruitment_status[0].content['comment']['value']
         assert recruitment_status[0].signatures == ['TJ22']
 
-        ## make sure recruitment templates are not overwitten
-        requests = openreview_client.get_notes(invitation='openreview.net/Support/-/Journal_Request', content={ 'venue_id': 'TJ22' })
-
-        super_id = 'openreview.net'
-        support_group_id = super_id + '/Support'
-    
-        request_form = openreview_client.post_note_edit(invitation= support_group_id + '/Journal_Request' + str(requests[0].number) + '/-/Revision',
-            signatures = [support_group_id],
-            note = Note(
-                id = requests[0].id,
-                signatures = [support_group_id],
-                content = {
-                    'official_venue_name': {'value': 'Test Journal 2022'},
-                    'abbreviated_venue_name' : {'value': 'TJ22'},
-                    'contact_info': {'value': 'test@venue.org'},
-                    'support_role': {'value': 'support_role@mail.com' },
-                    'editors': {'value': ['editor1@mail.com', 'editor2@mail.com'] },
-                    'website': {'value': 'www.testjournal.org' }
-                }
-            ))
-
-        helpers.await_queue_edit(openreview_client, request_form['id'])
+        ## the request is closed after deployment
+        revision_invitation = openreview_client.get_invitation(f'openreview.net/Support/Journal_Request{journal_number}/-/Revision')
+        assert revision_invitation.expdate < openreview.tools.datetime_millis(datetime.datetime.now())
 
         invitation = test_client.get_invitation(id=f'openreview.net/Support/Journal_Request{journal_number}/-/Reviewer_Recruitment')
         assert 'Hi {{fullname}},\n\nGreetings! You have been nominated by the program chair committee of TJ22' in invitation.edit['note']['content']['email_content']['value']['param']['default']
@@ -867,7 +848,7 @@ TJ22 Editors-in-Chief
 
         assert openreview_client.get_invitation('TJ22/-/Official_Recommendation').content['preprocess_script']['value'] == new_script
 
-    def test_setup_does_not_repost_forms(self, openreview_client, helpers):
+    def test_setup_does_not_repost_forms(self, openreview_client):
 
         form_ids = [
             'TJ22/-/Submission',
@@ -878,27 +859,6 @@ TJ22 Editors-in-Chief
             'TJ22/-/Camera_Ready_Revision',
             'TJ22/-/EIC_Revision'
         ]
-
-        def post_request_revision(settings_changes):
-            journal_request = openreview_client.get_notes(invitation='openreview.net/Support/-/Journal_Request', content={ 'venue_id': 'TJ22' })[0]
-            settings = journal_request.content.get('settings', {}).get('value', {})
-            settings.update(settings_changes)
-            request_form = openreview_client.post_note_edit(invitation=f'openreview.net/Support/Journal_Request{journal_request.number}/-/Revision',
-                signatures = ['openreview.net/Support'],
-                note = Note(
-                    id=journal_request.id,
-                    signatures = ['openreview.net/Support'],
-                    content = {
-                        'official_venue_name': journal_request.content['official_venue_name'],
-                        'abbreviated_venue_name' : journal_request.content['abbreviated_venue_name'],
-                        'contact_info': journal_request.content['contact_info'],
-                        'support_role': journal_request.content['support_role'],
-                        'editors': journal_request.content['editors'],
-                        'website': journal_request.content['website'],
-                        'settings': { 'value': settings }
-                    }
-                ))
-            helpers.await_queue_edit(openreview_client, request_form['id'])
 
         ## EIC edits through the sub-invitations and directly on the invitations
         openreview_client.post_invitation_edit(
@@ -970,17 +930,6 @@ TJ22 Editors-in-Chief
                                 }
                             },
                             'readers': ['TJ22', 'TJ22/Paper${4/number}/Action_Editors']
-                        },
-                        'track': {
-                            'order': 6,
-                            'description': 'Select the track of your submission.',
-                            'value': {
-                                'param': {
-                                    'type': 'string',
-                                    'enum': ['Track A', 'Track B'],
-                                    'input': 'select'
-                                }
-                            }
                         }
                     }
                 }
@@ -989,37 +938,14 @@ TJ22 Editors-in-Chief
 
         form_tmdates = { form_id: openreview_client.get_invitation(form_id).tmdate for form_id in form_ids }
 
-        ## Adding tracks creates the action editor track invitations and keeps the live fields
-        post_request_revision({ 'tracks': ['Track A', 'Track B'] })
+        ## Support re-runs setup on a deployed journal, as in the rollout
+        journal_request = openreview_client.get_notes(invitation='openreview.net/Support/-/Journal_Request', content={ 'venue_id': 'TJ22' })[0]
+        JournalRequest.get_journal(openreview_client, journal_request.id, setup=True)
 
-        assert openreview_client.get_invitation('TJ22/Action_Editors/-/Track')
-        submission_content = openreview_client.get_invitation('TJ22/-/Submission').edit['note']['content']
-        assert submission_content['track']['value']['param']['enum'] == ['Track A', 'Track B']
-        assert 'data_statement' in submission_content
-        assert 'extra_review_field' in openreview_client.get_invitation('TJ22/-/Review').edit['invitation']['edit']['note']['content']
-        assert 'direct_field' in openreview_client.get_invitation('TJ22/-/Decision').edit['invitation']['edit']['note']['content']
-
-        ## Emptying tracks leaves the track field to the EICs
-        post_request_revision({ 'tracks': [] })
-
-        submission_content = openreview_client.get_invitation('TJ22/-/Submission').edit['note']['content']
-        assert submission_content['track']['value']['param']['enum'] == ['Track A', 'Track B']
-        assert 'data_statement' in submission_content
-        assert 'extra_review_field' in openreview_client.get_invitation('TJ22/-/Review').edit['invitation']['edit']['note']['content']
-        assert 'direct_field' in openreview_client.get_invitation('TJ22/-/Decision').edit['invitation']['edit']['note']['content']
-
-        ## The forms are set up at deployment, later settings changes leave them to the EICs
-        post_request_revision({ 'submission_length': ['Regular', 'Long'], 'certifications': ['Featured Certification'] })
-
-        assert 'submission_length' not in openreview_client.get_invitation('TJ22/-/Submission').edit['note']['content']
-        assert 'submission_length' not in openreview_client.get_invitation('TJ22/-/Revision').edit['invitation']['edit']['note']['content']
-        assert 'certifications' not in openreview_client.get_invitation('TJ22/-/EIC_Revision').edit['invitation']['edit']['note']['content']
-        assert 'certifications' not in openreview_client.get_invitation('TJ22/-/Decision').edit['invitation']['edit']['note']['content']
-        assert 'certification_recommendations' not in openreview_client.get_invitation('TJ22/-/Official_Recommendation').edit['invitation']['edit']['note']['content']
-        assert 'direct_field' in openreview_client.get_invitation('TJ22/-/Decision').edit['invitation']['edit']['note']['content']
         assert 'data_statement' in openreview_client.get_invitation('TJ22/-/Submission').edit['note']['content']
+        assert 'extra_review_field' in openreview_client.get_invitation('TJ22/-/Review').edit['invitation']['edit']['note']['content']
+        assert 'direct_field' in openreview_client.get_invitation('TJ22/-/Decision').edit['invitation']['edit']['note']['content']
 
-        ## The official recommendation description and preprocess survive the request revisions
         recommendation_invitation = openreview_client.get_invitation('TJ22/-/Official_Recommendation')
         assert recommendation_invitation.edit['invitation']['description'] == 'Read the criteria.'
         assert recommendation_invitation.content['preprocess_script']['value'].endswith("\n\n    print('extra')\n")

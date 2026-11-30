@@ -1,5 +1,6 @@
 from ... import openreview
 from ... import tools
+import datetime
 import os
 
 class JournalRequest():
@@ -127,7 +128,7 @@ class JournalRequest():
             },
             'settings': {
                 'order': 8,
-                'description': 'Journal settings in JSON format. See the available settings and their descriptions in the documentation: https://docs.openreview.net/getting-started/hosting-a-venue-on-openreview/customizing-settings-and-forms-for-a-journal#journal-settings\n\nThe Submission, Review, Official Recommendation, Decision, Revision, Camera Ready Revision and EIC Revision forms are created when the journal is deployed, and changing the settings here afterwards does not update them. Edit their fields, and open or close submissions, from the Journal Configuration links in the Editors-in-Chief console. The tracks setting only creates the action editor track invitations: add a field named track to the Submission form, with the track names as options, so authors can select their track.',
+                'description': 'Journal settings in JSON format. See the available settings and their descriptions in the documentation: https://docs.openreview.net/getting-started/hosting-a-venue-on-openreview/customizing-settings-and-forms-for-a-journal#journal-settings\n\nThe settings can be edited until the journal is deployed; after that the request is closed. Edit the fields of the Submission, Review, Official Recommendation, Decision, Revision, Camera Ready Revision and EIC Revision forms, and open or close submissions, from the Journal Configuration links in the Editors-in-Chief console. The tracks setting only creates the action editor track invitations: add a field named track to the Submission form, with the track names as options, so authors can select their track.',
                 'value': {
                     'param': {
                         'type': 'json',
@@ -300,24 +301,14 @@ class JournalRequest():
         venue_id = note.content.get('venue_id', {}).get('value')
         revision_invitation_id = f'{self.support_group_id}/Journal_Request' + str(note.number) + '/-/Revision'
 
-        if venue_id:
-            ## the journal is deployed: the venue groups edit the request
-            invitees = [venue_id, self.support_group_id]
-            signature_items = [
-                { 'prefix': '~.*', 'optional': True },
-                { 'value': venue_id, 'optional': True },
-                { 'value': self.support_group_id, 'optional': True }
-            ]
-            edit_readers = [self.support_group_id, venue_id]
-        else:
-            ## the journal is not deployed yet: the editors listed in the form edit the request
-            editors = note.content['editors']['value']
-            invitees = [self.support_group_id] + editors
-            signature_items = [
-                { 'prefix': '~.*', 'optional': True },
-                { 'value': self.support_group_id, 'optional': True }
-            ]
-            edit_readers = [self.support_group_id] + editors
+        ## the editors listed in the form edit the request until the journal is deployed
+        editors = note.content['editors']['value']
+        invitees = [self.support_group_id] + editors
+        signature_items = [
+            { 'prefix': '~.*', 'optional': True },
+            { 'value': self.support_group_id, 'optional': True }
+        ]
+        edit_readers = [self.support_group_id] + editors
 
         with open(os.path.join(os.path.dirname(__file__), 'process/revision_process.py')) as f:
             content = f.read()
@@ -327,6 +318,8 @@ class JournalRequest():
                 readers = invitees,
                 writers = [],
                 signatures = ['~Super_User1'],
+                ## once the journal is deployed the request can't be edited anymore
+                expdate = tools.datetime_millis(datetime.datetime.now()) if venue_id else None,
                 edit = {
                     'signatures': {
                         'param': {
