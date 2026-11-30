@@ -77,6 +77,7 @@ def process(client, edit, invitation):
             if not name and not is_profile_id:
                 name = 'invitee'
             valid_invitees.append((invitee_id, name))
+            invited_member_ids.add(invitee_id)
 
     print('Valid invitees:', valid_invitees)
     
@@ -90,7 +91,7 @@ def process(client, edit, invitation):
             group=openreview.api.Group(
                 id=invited_group.id,
                 members={
-                    'add': list(set([i[0] for i in valid_invitees]))
+                    'add': [invitee_id for invitee_id, _ in valid_invitees]
                 }
             )
         )

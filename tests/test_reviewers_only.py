@@ -1139,8 +1139,58 @@ For more details, please check the following links:
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
 
         assert openreview_client.get_group('ABCD.cc/2025/Conference/Program_Committee').members == ['~ReviewerOne_ABCD1']
-        assert set(openreview_client.get_group('ABCD.cc/2025/Conference/Program_Committee/Invited').members) == {'~ReviewerOne_ABCD1', '~ProgramChair_ABCD1', '~ReviewerTwo_ABCD1', 'reviewer@mail.com', '~Reviewer_Guest1', 'reviewer@yahoo.com'} 
-        assert openreview_client.get_group('ABCD.cc/2025/Conference/Program_Committee/Declined').members == ['~Reviewer_Guest1']   
+        assert set(openreview_client.get_group('ABCD.cc/2025/Conference/Program_Committee/Invited').members) == {'~ReviewerOne_ABCD1', '~ProgramChair_ABCD1', '~ReviewerTwo_ABCD1', 'reviewer@mail.com', '~Reviewer_Guest1', 'reviewer@yahoo.com'}
+        assert openreview_client.get_group('ABCD.cc/2025/Conference/Program_Committee/Declined').members == ['~Reviewer_Guest1']
+
+        reviewer_one_client = openreview.api.OpenReviewClient(username='reviewer_one@abcd.cc', password=helpers.strong_password)
+        profile = reviewer_one_client.get_profile('~ReviewerOne_ABCD1')
+        profile.content['names'].append({
+            'fullname': 'ReviewerOne Alternate',
+            'preferred': False
+        })
+        reviewer_one_client.post_profile(profile)
+
+        edit = openreview_client.post_group_edit(
+                invitation='ABCD.cc/2025/Conference/Program_Committee/-/Recruitment_Request',
+                content={
+                    'invitee_details': { 'value':  'reviewer_three@abcd.cc, Reviewer ABCDThree\n~ReviewerThree_ABCD1\n~ReviewerOne_Alternate1' },
+                    'invite_message_subject_template': { 'value': '[ABCD 2025] Invitation to join the Program Committee' },
+                    'invite_message_body_template': { 'value': 'Dear Reviewer {{fullname}},\n\nWe are pleased to invite you to serve as a reviewer for the ABCD 2025 Conference.\n\nPlease accept or decline the invitation using the link below:\n\n{{invitation_url}}\n\nBest regards,\nABCD 2025 Program Chairs' },
+                },
+                group=openreview.api.Group()
+            )
+        helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
+        helpers.await_queue_edit(openreview_client, edit_id=edit['id'], process_index=1)
+
+        assert set(openreview_client.get_group('ABCD.cc/2025/Conference/Program_Committee/Invited').members) == {'~ReviewerOne_ABCD1', '~ProgramChair_ABCD1', '~ReviewerTwo_ABCD1', 'reviewer@mail.com', '~Reviewer_Guest1', 'reviewer@yahoo.com', '~ReviewerThree_ABCD1'}
+        assert len(openreview_client.get_messages(to='reviewer_three@abcd.cc', subject='[ABCD 2025] Invitation to join the Program Committee')) == 1
+        assert len(openreview_client.get_messages(to='reviewer_three@abcd.cc', subject='[Reminder][ABCD 2025] Invitation to join the Program Committee')) == 1
+        assert not openreview_client.get_messages(to='reviewer_one@abcd.cc', subject='[ABCD 2025] Invitation to join the Program Committee')
+
+        edits = openreview_client.get_group_edits(group_id='ABCD.cc/2025/Conference/Program_Committee/Invited', sort='tcdate:desc')
+
+        messages = openreview_client.get_messages(to='programchair@abcd.cc', subject = 'Recruitment request status for ABCD 2025 Program Committee Group')
+        assert len(messages) == 5
+        assert messages[-1]['content']['text'] == f'''The recruitment request process for the Program Committee Group has been completed.
+
+Invited: 1
+Already invited: 1
+Already member: 1
+Errors: 0
+
+For more details, please check the following links:
+
+- [recruitment request details](https://openreview.net/group/revisions?id=ABCD.cc/2025/Conference/Program_Committee&editId={edit['id']})
+- [invited list](https://openreview.net/group/revisions?id=ABCD.cc/2025/Conference/Program_Committee/Invited&editId={edits[0].id})
+- [all invited list](https://openreview.net/group/edit?id=ABCD.cc/2025/Conference/Program_Committee/Invited)'''
+
+        venue = openreview_client.get_group('ABCD.cc/2025/Conference')
+        notes = openreview_client.get_notes(forum=venue.content['request_form_id']['value'], sort='tcdate:desc')
+        assert notes[0].content['title']['value'] == 'Recruitment request status for ABCD 2025 Program Committee Group'
+        status = notes[0].content['recruitment_request_status']['value']
+        assert status['invited'] == 1
+        assert status['already_invited'] == { 'ABCD.cc/2025/Conference/Program_Committee/Invited': ['~ReviewerThree_ABCD1'] }
+        assert status['already_member'] == { 'ABCD.cc/2025/Conference/Program_Committee': ['~ReviewerOne_Alternate1'] }
 
     def test_post_submissions(self, openreview_client, test_client, helpers):
 
