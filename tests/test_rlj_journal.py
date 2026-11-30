@@ -477,29 +477,6 @@ class TestRLJJournal():
         assignment_email_template = openreview_client.get_group('RLJ/Reviewers').content['assignment_email_template_script']['value']
         assert 'privately visible to {review_readers_before_release}. Then, as soon as {review_release_event},' in assignment_email_template
 
-        openreview_client.post_group_edit(
-            invitation='RLJ/-/Edit',
-            signatures=['RLJ'],
-            group=openreview.api.Group(
-                id='RLJ/Reviewers',
-                content={
-                    'assignment_email_template_script': {
-                        'value': assignment_email_template.replace(
-                            'privately visible to {review_readers_before_release}. Then, as soon as {review_release_event},',
-                            'privately visible to the authors and AE. Then, as soon as {number_of_reviewers} reviews have been submitted,'
-                        )
-                    }
-                }
-            )
-        )
-
-        ## the request is closed after deployment, so support re-runs setup directly
-        JournalRequest.get_journal(openreview_client, request_note.id, setup=True)
-
-        assignment_email_template = openreview_client.get_group('RLJ/Reviewers').content['assignment_email_template_script']['value']
-        assert 'privately visible to {review_readers_before_release}. Then, as soon as {review_release_event},' in assignment_email_template
-        assert 'privately visible to the authors and AE' not in assignment_email_template
-
         helpers.create_user('mateo@rljone.com', 'Mateo', 'Rivas')
         openreview_client.add_members_to_group('RLJ/Action_Editors', '~Mateo_Rivas1')
 

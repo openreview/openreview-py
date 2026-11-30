@@ -1082,12 +1082,20 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             process=self.get_process_content('process/author_submission_process.py')
         )
 
+        existing_invitation = openreview.tools.get_invitation(self.client, submission_invitation_id)
+
         if self.journal.enable_blocked_authors():
             invitation.post_processes = [
                 {
                     'script': self.get_process_content('process/blocked_authors_post_process.py'),
                 }
             ]
+
+        if existing_invitation and existing_invitation.post_processes:
+            invitation.post_processes=existing_invitation.post_processes
+
+        if existing_invitation and existing_invitation.content:
+            invitation.content = existing_invitation.content
 
         author_submission_readers = self.journal.get_author_submission_readers('${4/number}')
         if author_submission_readers:
@@ -1127,8 +1135,7 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
         if self.journal.get_min_profile_valid_state():
             invitation.edit['note']['content']['authorids']['value']['param']['minValidState'] = self.journal.get_min_profile_valid_state()
 
-        if not openreview.tools.get_invitation(self.client, submission_invitation_id):
-            self.save_invitation(invitation)
+        self.save_invitation(invitation)
 
     def set_ae_assignment(self, assignment_delay):
         venue_id = self.journal.venue_id
@@ -4403,8 +4410,7 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             invitation['edit']['nonreaders'] = [self.journal.get_authors_id(number='${4/content/noteNumber/value}')]
             invitation['edit']['note']['nonreaders'] = [self.journal.get_authors_id(number='${5/content/noteNumber/value}')]
 
-        if not openreview.tools.get_invitation(self.client, review_invitation_id):
-            self.save_super_invitation(self.journal.get_review_id(), invitation_content, edit_content, invitation)
+        self.save_super_invitation(self.journal.get_review_id(), invitation_content, edit_content, invitation)
 
         invitation = {
             'id': self.journal.get_release_review_id(number='${2/content/noteNumber/value}'),
@@ -4661,8 +4667,7 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                 }
             }
 
-        if not openreview.tools.get_invitation(self.client, recommendation_invitation_id):
-            self.save_super_invitation(self.journal.get_reviewer_recommendation_id(), invitation_content, edit_content, invitation)
+        self.save_super_invitation(self.journal.get_reviewer_recommendation_id(), invitation_content, edit_content, invitation)
 
     def set_note_official_recommendation_invitation(self, note, cdate, duedate):
 
@@ -5473,8 +5478,7 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                 'order': 6                
             }
 
-        if not openreview.tools.get_invitation(self.client, self.journal.get_revision_id()):
-            self.save_super_invitation(self.journal.get_revision_id(), invitation_content, edit_content, invitation)
+        self.save_super_invitation(self.journal.get_revision_id(), invitation_content, edit_content, invitation)
 
     def set_note_revision_invitation(self, note):
 
@@ -6022,8 +6026,7 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                 }
             }
 
-        if not openreview.tools.get_invitation(self.client, self.journal.get_ae_decision_id()):
-            self.save_super_invitation(self.journal.get_ae_decision_id(), invitation_content, edit_content, invitation)
+        self.save_super_invitation(self.journal.get_ae_decision_id(), invitation_content, edit_content, invitation)
 
     def set_note_decision_invitation(self, note, cdate, duedate):
         return self.client.post_invitation_edit(invitations=self.journal.get_ae_decision_id(),
@@ -6605,8 +6608,12 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             invitation['edit']['note']['content']['authors']['readers'] = author_submission_readers
             invitation['edit']['note']['content']['authorids']['readers'] = author_submission_readers
 
-        if not openreview.tools.get_invitation(self.client, self.journal.get_camera_ready_revision_id()):
-            self.save_super_invitation(self.journal.get_camera_ready_revision_id(), invitation_content, edit_content, invitation)
+        existing_super_invitation = openreview.tools.get_invitation(self.client, self.journal.get_camera_ready_revision_id())
+        if existing_super_invitation and 'preprocess_script' in existing_super_invitation.content:
+            invitation_content['preprocess_script'] = existing_super_invitation.content['preprocess_script']
+            invitation['preprocess'] = existing_super_invitation.edit['invitation']['preprocess']
+
+        self.save_super_invitation(self.journal.get_camera_ready_revision_id(), invitation_content, edit_content, invitation)
 
     def set_note_camera_ready_revision_invitation(self, note, duedate):
         return self.client.post_invitation_edit(invitations=self.journal.get_camera_ready_revision_id(),
@@ -6925,8 +6932,7 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                 invitation['edit']['note']['content']['authors']['readers'] = author_submission_readers
                 invitation['edit']['note']['content']['authorids']['readers'] = author_submission_readers
 
-        if not openreview.tools.get_invitation(self.client, self.journal.get_eic_revision_id()):
-            self.save_super_invitation(self.journal.get_eic_revision_id(), invitation_content, edit_content, invitation)
+        self.save_super_invitation(self.journal.get_eic_revision_id(), invitation_content, edit_content, invitation)
 
     def set_note_eic_revision_invitation(self, note):
         return self.client.post_invitation_edit(invitations=self.journal.get_eic_revision_id(),
