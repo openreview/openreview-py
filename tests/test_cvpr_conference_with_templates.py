@@ -66,6 +66,9 @@ def llm_mock():
             # answers with the text of the placeholder, as an LLM asked to repeat it would
             if '[placeholder]' in question:
                 content = 'Thinking...'
+            # answers with more than the maximum length of a message
+            if '[long]' in question:
+                content += '\n\n' + 'a' * 25000
             answer = json.dumps({
                 'id': 'chatcmpl-mock',
                 'object': 'chat.completion',
@@ -124,7 +127,7 @@ class TestCVPRConferenceWithTemplates():
                     'venue_website_url': { 'value': 'https://cvpr.thecvf.com/Conferences/2027' },
                     'location': { 'value': 'Virtual' },
                     'venue_start_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(weeks=52)) },
-                    'program_chair_emails': { 'value': ['pc@cvpr.cc'] },
+                    'program_chair_emails': { 'value': ['~Program_CVPRChair1'] },
                     'contact_email': { 'value': 'pc@cvpr.cc' },
                     'submission_start_date': { 'value': openreview.tools.datetime_millis(now) },
                     'submission_deadline': { 'value': openreview.tools.datetime_millis(due_date) },
@@ -1053,6 +1056,7 @@ class TestCVPRConferenceWithTemplates():
                                         'value': {
                                             'param': {
                                                 'type': 'string',
+                                                'maxLength': 20000,
                                                 'input': 'textarea',
                                                 'markdown': True
                                             }
@@ -1448,6 +1452,7 @@ class TestCVPRConferenceWithTemplates():
                                         'value': {
                                             'param': {
                                                 'type': 'string',
+                                                'maxLength': 20000,
                                                 'input': 'textarea',
                                                 'markdown': True
                                             }
@@ -1885,6 +1890,52 @@ class TestCVPRConferenceWithTemplates():
         _, _, message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'What are the main contributions of this paper?')
         answer = get_answer(new_anon_group_id, message_edit)
         assert answer.content['message']['value'] == 'Answer from the LLM mock to: What are the main contributions of this paper?'
+
+        # two messages sent at the same time both pass the preprocess, which reads the chat before either is saved:
+        # the earlier one is answered and the later one is not, without calling the gateway. The messages are saved
+        # without the scripts of the chat, then their processes run one after the other, the later message first
+        chat_invitation = openreview_client.get_invitation(f'{new_anon_group_id}/-/LLM_Interaction')
+        def set_chat_scripts(preprocess, process):
+            openreview_client.post_invitation_edit(
+                invitations='thecvf.com/CVPR/2027/Conference/-/Edit',
+                readers=['thecvf.com/CVPR/2027/Conference'],
+                writers=['thecvf.com/CVPR/2027/Conference'],
+                signatures=['thecvf.com/CVPR/2027/Conference'],
+                invitation=openreview.api.Invitation(id=chat_invitation.id, preprocess=preprocess, process=process)
+            )
+        no_script = 'def process(client, edit, invitation):\n    return\n'
+        set_chat_scripts(no_script, no_script)
+        _, _, first_message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Which datasets are used?')
+        _, _, second_message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Which baselines are compared?')
+        helpers.await_queue_edit(openreview_client, edit_id=first_message_edit['id'])
+        helpers.await_queue_edit(openreview_client, edit_id=second_message_edit['id'])
+        set_chat_scripts(chat_invitation.preprocess, chat_invitation.process)
+
+        requests_count = len(llm_mock['requests'])
+        run_process_again(new_anon_group_id, second_message_edit)
+        assert len(llm_mock['requests']) == requests_count
+        assert get_reply(new_anon_group_id, second_message_edit).content['message']['value'] == 'Please wait for the answer to your previous message, then send this message again.'
+        run_process_again(new_anon_group_id, first_message_edit)
+        assert len(llm_mock['requests']) == requests_count + 1
+        assert get_reply(new_anon_group_id, first_message_edit).content['message']['value'] == 'Answer from the LLM mock to: Which datasets are used?'
+
+        # the message that was not answered is left out of the chat history, the reviewer sends it again
+        _, _, message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Which baselines are compared?')
+        answer = get_answer(new_anon_group_id, message_edit)
+        assert answer.content['message']['value'] == 'Answer from the LLM mock to: Which baselines are compared?'
+        messages = llm_mock['requests'][-1]['body']['messages']
+        assert [message['role'] for message in messages] == ['system', 'user', 'assistant', 'user', 'assistant', 'user']
+        assert messages[3]['content'] == 'Which datasets are used?'
+        assert messages[4]['content'] == 'Answer from the LLM mock to: Which datasets are used?'
+
+        # the messages have a maximum length, and a longer answer is cut off to fit
+        with pytest.raises(openreview.OpenReviewException, match=r'must NOT have more than 20000 characters'):
+            ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'a' * 20001)
+        _, _, message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Explain every section of the paper [long]')
+        answer = get_answer(new_anon_group_id, message_edit)
+        assert len(answer.content['message']['value']) == 20000
+        assert answer.content['message']['value'].startswith('Answer from the LLM mock to: Explain every section of the paper [long]')
+        assert answer.content['message']['value'].endswith('\n\n_The answer was cut off because it reached the maximum length._')
 
         # activating the chats again creates the missing chats only, so the existing chats keep their model and
         # token limit

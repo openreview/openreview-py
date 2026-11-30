@@ -24,6 +24,12 @@ def process(client, edit, invitation):
     a request that an earlier run sent without saving its answer is not sent again, because the gateway may have
     charged it: the reply edit records the state of the request in gateway_request.
 
+    The preprocess of the chats lets a committee member send one message at a time, but two messages sent at the same
+    time can both pass it, before either is saved. Only the earlier one is answered: the later one gets a reply asking
+    to send it again, without calling the LLM, and it is left out of the chat history.
+
+    An answer longer than the maximum length of the message field is cut off to fit in it.
+
     This is the `process_script` of the super invitation. The process of the child invitations execs it with
     the `openreview`, `datetime`, `base64` and `requests` modules.
     '''
@@ -32,11 +38,15 @@ def process(client, edit, invitation):
     REQUEST_TIMEOUT = 600
     # the PDF is sent base64 encoded and the request must stay under the 32MB request limit
     MAX_PDF_BYTES = 20 * 1024 * 1024
+    # a message still waiting for its answer after this time is considered lost, as in the preprocess of the chats
+    PENDING_TIMEOUT = 15 * 60 * 1000
 
     THINKING_MESSAGE = 'Thinking...'
     ERROR_MESSAGE = 'Sorry, I could not answer this message. Please try again later.'
     LIMIT_MESSAGE = 'You have reached the usage limit of the AI assistant for this submission. Please contact the program chairs if you need to continue.'
     UNAVAILABLE_MESSAGE = 'The submission is not available to you yet, so the AI assistant cannot answer questions about it.'
+    WAIT_MESSAGE = 'Please wait for the answer to your previous message, then send this message again.'
+    CUT_OFF_NOTE = '\n\n_The answer was cut off because it reached the maximum length._'
     # added at the end of the answers when llm_show_usage is set, and removed from the chat history sent to the LLM
     USAGE_PREFIX = '\n\n---\n\n_You have used '
     USAGE_FOOTER = USAGE_PREFIX + '{percent} of the AI assistant usage limit for this submission ({used:,} of {limit:,} tokens)._'
@@ -98,8 +108,36 @@ def process(client, edit, invitation):
             if chat_edit.signatures[0] == assistant_id
         )
 
+    def get_pending_message(chat_notes, chat_replies):
+        # an earlier message of the chat still waiting for its answer; both runs of two messages sent at the same time
+        # order them the same way, by creation date and then by id, so one of them is answered
+        message = next((note for note in chat_notes if note.id == edit.note.id), None)
+        if not message:
+            return None
+        now = openreview.tools.datetime_millis(datetime.datetime.now())
+        for note in chat_notes:
+            if note.signatures[0] == assistant_id or (note.tcdate, note.id) >= (message.tcdate, message.id) or now - note.tcdate >= PENDING_TIMEOUT:
+                continue
+            reply = chat_replies.get(note.id)
+            if not reply:
+                return note
+            # an answer can read like the placeholder, e.g. when the committee member asked for that text, but the
+            # edit of the reply records the answered request
+            if reply.content['message']['value'] == THINKING_MESSAGE and (client.get_note_edits(note_id=reply.id)[0].content or {}).get('gateway_request', {}).get('value') != 'answered':
+                return note
+        return None
+
     def get_answer():
         nonlocal gateway_request
+
+        chat_notes = client.get_all_notes(invitation=invitation.id, sort='tcdate:asc')
+        # the reply of the assistant to each message
+        chat_replies = { note.replyto: note for note in chat_notes if note.signatures[0] == assistant_id }
+
+        pending_message = get_pending_message(chat_notes, chat_replies)
+        if pending_message:
+            print(f'the earlier message {pending_message.id} is waiting for its answer, this message is not answered')
+            return WAIT_MESSAGE, None, None, None
 
         super_invitation = client.get_invitation(invitation.invitations[0])
         api_key = super_invitation.get_content_value('llm_api_key')
@@ -195,15 +233,17 @@ def process(client, edit, invitation):
             context.append({ 'type': 'text', 'text': 'Forum replies:\n\n' + ('\n\n---\n\n'.join(replies) if replies else 'There are no replies in the forum yet.') })
 
         # the conversation up to and including the message being answered, oldest first
+        # the messages sent while another one was waiting for its answer are left out, they are sent again
+        waiting_message_ids = { message_id for message_id, reply in chat_replies.items() if reply.content['message']['value'] == WAIT_MESSAGE }
         messages = []
-        for note in client.get_all_notes(invitation=invitation.id, sort='tcdate:asc'):
+        for note in chat_notes:
             text = note.content.get('message', {}).get('value', '')
             if note.signatures[0] == assistant_id:
                 # skip the replies that were never completed
-                if text not in (THINKING_MESSAGE, ERROR_MESSAGE, LIMIT_MESSAGE, UNAVAILABLE_MESSAGE):
+                if text not in (THINKING_MESSAGE, ERROR_MESSAGE, LIMIT_MESSAGE, UNAVAILABLE_MESSAGE, WAIT_MESSAGE):
                     # without the usage line, the last match since the answer can have its own horizontal rules
                     messages.append({ 'role': 'assistant', 'content': text.rsplit(USAGE_PREFIX, 1)[0] })
-            else:
+            elif note.id not in waiting_message_ids:
                 messages.append({ 'role': 'user', 'content': text })
 
             if note.id == edit.note.id:
@@ -265,6 +305,7 @@ def process(client, edit, invitation):
         print('LLM usage:', usage, 'cost:', cost)
 
         choice = result['choices'][0]
+        cut_off = False
         if choice.get('finish_reason') == 'content_filter':
             # the model declined the request, e.g. its safety classifiers; the response says why when the provider
             # reports it, like the category of a Claude refusal
@@ -275,18 +316,27 @@ def process(client, edit, invitation):
             if isinstance(content, list):
                 content = '\n\n'.join(part.get('text', '') for part in content if part.get('type') == 'text')
             answer = content.strip()
-            if choice.get('finish_reason') == 'length':
-                answer += '\n\n_The answer was cut off because it reached the maximum length._'
+            cut_off = choice.get('finish_reason') == 'length'
 
+        footer = ''
         if show_usage and token_limit:
             used_tokens += count_tokens(usage)
             percent = used_tokens * 100 / token_limit
-            answer += USAGE_FOOTER.format(
+            footer = USAGE_FOOTER.format(
                 percent=f'{percent:.0f}%' if percent >= 1 else 'less than 1%',
                 used=used_tokens,
                 limit=token_limit
             )
-        return answer, model, usage, cost
+
+        # the answer has to fit in the message field of the chat, with the usage line; the chats created before the
+        # field had a maximum length have none
+        max_length = invitation.edit['note']['content']['message']['value']['param'].get('maxLength')
+        if max_length and len(answer + (CUT_OFF_NOTE if cut_off else '') + footer) > max_length:
+            answer = answer[:max_length - len(CUT_OFF_NOTE) - len(footer)]
+            cut_off = True
+        if cut_off:
+            answer += CUT_OFF_NOTE
+        return answer + footer, model, usage, cost
 
     # the reply of an earlier run of this process to the message, the API runs a process again when it is interrupted
     replies = [note for note in client.get_notes(invitation=invitation.id, replyto=edit.note.id) if note.signatures[0] == assistant_id]
