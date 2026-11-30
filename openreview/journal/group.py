@@ -143,6 +143,10 @@ class GroupBuilder(object):
                 content = content.replace("var ACTION_EDITORS_TRACK_ID = '';", "var ACTION_EDITORS_TRACK_ID = '" + self.journal.get_ae_track_id() + "';")
             if self.journal.get_reviewer_roles():
                 content = content.replace("var REVIEWERS_ROLE_ID = '';", "var REVIEWERS_ROLE_ID = '" + self.journal.get_reviewer_role_id() + "';")
+            if self.journal.should_skip_official_recommendation():
+                content = content.replace("var SKIP_OFFICIAL_RECOMMENDATION = false;", "var SKIP_OFFICIAL_RECOMMENDATION = true;")
+            if self.journal.should_skip_camera_ready_revision():
+                content = content.replace("var SKIP_CAMERA_READY_REVISION = false;", "var SKIP_CAMERA_READY_REVISION = true;")
 
             editor_in_chief_group.web = content
             self.post_group(editor_in_chief_group)

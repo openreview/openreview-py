@@ -88,230 +88,6 @@ class TestRLJJournal():
                             'review_release': 'decision_posted',
                             'release_reviews_to_authors_when_posted': False,
                             'disable_comments_after_decision_approval': True,
-                            'submission_additional_fields': {
-                                'is_revision': {
-                                    'order': 8,
-                                    'description': 'Is this a revision of a previous RLJ submission? Answer Yes only if a previous RLJ submission received a Revisions decision and this is your response to it. If Yes, both fields below are required.',
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'enum': [
-                                                'Yes',
-                                                'No'
-                                            ],
-                                            'input': 'radio'
-                                        }
-                                    }
-                                },
-                                'previous_RLJ_submission_url': {
-                                    'order': 9,
-                                    'description': 'Required if this is a revision. Please provide a link to the previous submission (its OpenReview URL).',
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'regex': 'https://.*openreview.net/forum.*',
-                                            'optional': True,
-                                            'deletable': True
-                                        }
-                                    }
-                                },
-                                'human_subjects_reporting': {
-                                    'order': 13,
-                                    'description': 'If the submission reports experiments involving human subjects, provide information available on the approval of these experiments, such as from an Institutional Review Board (IRB). Enter "N/A" if this question isn\'t applicable to your situation.',
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 5000,
-                                            'input': 'textarea'
-                                        }
-                                    },
-                                    'readers': [
-                                        'RLJ',
-                                        'RLJ/Paper${4/number}/Action_Editors',
-                                        'RLJ/Paper${4/number}/Authors'
-                                    ]
-                                },
-                                'competing_interests': None,
-                                'changes_since_last_submission': None,
-                                'letter_to_the_editor': {
-                                    'order': 11,
-                                    'description': 'For revisions only. Upload the letter to the Editor here as a PDF: list all the changes since the last submission and address any concern raised by the Editor. This file is only visible to the Editor and the Editors-in-Chief.',
-                                    'value': {
-                                        'param': {
-                                            'type': 'file',
-                                            'extensions': [
-                                                'pdf'
-                                            ],
-                                            'maxSize': 50,
-                                            'optional': True,
-                                            'deletable': True
-                                        }
-                                    },
-                                    'readers': [
-                                        'RLJ',
-                                        'RLJ/Paper${4/number}/Action_Editors',
-                                        'RLJ/Paper${4/number}/Authors'
-                                    ]
-                                },
-                                'disclosure_of_funding': {
-                                    'order': 12,
-                                    'description': 'Beyond those reflected in the authors\' OpenReview profile, disclose relationships (notably financial) of any author with entities that could potentially be perceived to influence what you wrote in the submitted work, during the last 36 months prior to this submission. This would include engagements with commercial companies or startups (sabbaticals, employments, stipends), honorariums, donations of hardware or cloud computing services. Enter "N/A" if this question isn\'t applicable to your situation.',
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 5000,
-                                            'input': 'textarea'
-                                        }
-                                    },
-                                    'readers': [
-                                        'RLJ',
-                                        'RLJ/Paper${4/number}/Action_Editors',
-                                        'RLJ/Paper${4/number}/Authors'
-                                    ]
-                                }
-                            },
-                            'review_additional_fields': {
-                                'summary_of_contributions': None,
-                                'strengths_and_weaknesses': None,
-                                'requested_changes': None,
-                                'broader_impact_concerns': None,
-                                'claims_and_evidence': None,
-                                'audience': None,
-                                'recommendation': {
-                                    'order': 5,
-                                    'description': 'For senior reviewers only. Your overall recommendation.',
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'enum': [
-                                                'Accept',
-                                                'Reject'
-                                            ],
-                                            'input': 'radio',
-                                            'optional': True,
-                                            'deletable': True
-                                        }
-                                    }
-                                },
-                                'for_technical_reviewer_claimed_contributions': {
-                                    'order': 1,
-                                    'description': 'For technical reviewers only. State the claimed contributions of the paper.',
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True,
-                                            'optional': True,
-                                            'deletable': True,
-                                            'default': 'For each claimed contribution: state the claim in your own words, state what evidence the paper provided for the claim, state whether the evidence was sufficient to establish the claim, and explain why the evidence was or was not sufficient.'
-                                        }
-                                    }
-                                },
-                                'for_technical_reviewer_polish_and_presentation': {
-                                    'order': 2,
-                                    'description': 'For technical reviewers only. Comment on the polish and presentation of the paper.',
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True,
-                                            'optional': True,
-                                            'deletable': True,
-                                            'default': 'Comment on the paper\'s structure, readability, notation consistency, figure readability, references, etc.'
-                                        }
-                                    }
-                                },
-                                'for_technical_reviewer_additional_comments': {
-                                    'order': 3,
-                                    'description': 'For technical reviewers only. List any additional errors or comments.',
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True,
-                                            'optional': True,
-                                            'deletable': True,
-                                            'default': 'List minor errors that do not affect the decision but should be fixed.'
-                                        }
-                                    }
-                                },
-                                'for_senior_reviewer_general_review': {
-                                    'order': 4,
-                                    'description': 'For senior reviewers only. Please write a general review of the paper.',
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True,
-                                            'optional': True,
-                                            'deletable': True,
-                                            'default': 'Review the paper\'s claimed contributions and their evidence, consider whether the results are of interest to a subset of RLJ readers, and reflect on your overall assessment of the paper.'
-                                        }
-                                    }
-                                }
-                            },
-                            'decision_additional_fields': {
-                                'claims_and_evidence': None,
-                                'audience': None,
-                                'rlj_decision': {
-                                    'order': 1,
-                                    'description': 'Accept: the paper is accepted in its current form and only minor changes are required, to the point that no response to the Editor is needed. Revisions: you provide a list of questions or proposed changes; authors are encouraged to respond within 3 months with a modified version of the manuscript and a letter to the editor. Reject: authors may not resubmit similar versions for 6 months unless you state otherwise below. Then set the Recommendation field to \'Accept as is\' for Accept, or \'Reject\' for both Revisions and Reject.',
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'enum': [
-                                                'Accept',
-                                                'Revisions',
-                                                'Reject'
-                                            ],
-                                            'input': 'radio'
-                                        }
-                                    }
-                                },
-                                'meta_review': {
-                                    'order': 2,
-                                    'description': 'Phrase the meta-review primarily in terms of the contributions claimed on the cover page: whether their scope is appropriate, whether they are properly contextualized, and whether the evidence supports them. It need not be a full-length review.',
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                                'required_changes': {
-                                    'order': 3,
-                                    'description': 'For revision only. The list of questions and proposed changes the authors must address. State clearly what must change for the work to be accepted - the authors\' letter to the editor will respond to this list.',
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True,
-                                            'optional': True,
-                                            'deletable': True
-                                        }
-                                    }
-                                },
-                                'resubmission_waiver': {
-                                    'order': 4,
-                                    'description': 'Reject only. Leave blank to apply the standard 6-month wait. Fill in only if the notice of rejection specifies otherwise.',
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 5000,
-                                            'input': 'textarea',
-                                            'optional': True,
-                                            'deletable': True
-                                        }
-                                    }
-                                }
-                            }
                         }
                     }
                 }
@@ -329,6 +105,355 @@ class TestRLJJournal():
             ))
 
         helpers.await_queue_edit(openreview_client, deployment_edit['id'])
+
+        eic_web = openreview_client.get_group('RLJ/Editors_In_Chief').web
+        assert "var SKIP_OFFICIAL_RECOMMENDATION = true;" in eic_web
+
+        openreview_client.post_invitation_edit(
+            invitations='RLJ/-/Submission/Form_Fields',
+            signatures=['RLJ'],
+            content={
+                'content': {
+                    'value': {
+                        'is_revision': {
+                            'order': 8,
+                            'description': 'Is this a revision of a previous RLJ submission? Answer Yes only if a previous RLJ submission received a Revisions decision and this is your response to it. If Yes, both fields below are required.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'enum': [
+                                        'Yes',
+                                        'No'
+                                    ],
+                                    'input': 'radio'
+                                }
+                            }
+                        },
+                        'previous_RLJ_submission_url': {
+                            'order': 9,
+                            'description': 'Required if this is a revision. Please provide a link to the previous submission (its OpenReview URL).',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'regex': 'https://.*openreview.net/forum.*',
+                                    'optional': True,
+                                    'deletable': True
+                                }
+                            }
+                        },
+                        'human_subjects_reporting': {
+                            'order': 13,
+                            'description': 'If the submission reports experiments involving human subjects, provide information available on the approval of these experiments, such as from an Institutional Review Board (IRB). Enter "N/A" if this question isn\'t applicable to your situation.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 5000,
+                                    'input': 'textarea'
+                                }
+                            },
+                            'readers': [
+                                'RLJ',
+                                'RLJ/Paper${4/number}/Action_Editors',
+                                'RLJ/Paper${4/number}/Authors'
+                            ]
+                        },
+                        'competing_interests': { 'delete': True },
+                        'changes_since_last_submission': { 'delete': True },
+                        'letter_to_the_editor': {
+                            'order': 11,
+                            'description': 'For revisions only. Upload the letter to the Editor here as a PDF: list all the changes since the last submission and address any concern raised by the Editor. This file is only visible to the Editor and the Editors-in-Chief.',
+                            'value': {
+                                'param': {
+                                    'type': 'file',
+                                    'extensions': [
+                                        'pdf'
+                                    ],
+                                    'maxSize': 50,
+                                    'optional': True,
+                                    'deletable': True
+                                }
+                            },
+                            'readers': [
+                                'RLJ',
+                                'RLJ/Paper${4/number}/Action_Editors',
+                                'RLJ/Paper${4/number}/Authors'
+                            ]
+                        },
+                        'disclosure_of_funding': {
+                            'order': 12,
+                            'description': 'Beyond those reflected in the authors\' OpenReview profile, disclose relationships (notably financial) of any author with entities that could potentially be perceived to influence what you wrote in the submitted work, during the last 36 months prior to this submission. This would include engagements with commercial companies or startups (sabbaticals, employments, stipends), honorariums, donations of hardware or cloud computing services. Enter "N/A" if this question isn\'t applicable to your situation.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 5000,
+                                    'input': 'textarea'
+                                }
+                            },
+                            'readers': [
+                                'RLJ',
+                                'RLJ/Paper${4/number}/Action_Editors',
+                                'RLJ/Paper${4/number}/Authors'
+                            ]
+                        }
+                    }
+                }
+            }
+        )
+
+        for revision_id in ['RLJ/-/Revision', 'RLJ/-/Camera_Ready_Revision', 'RLJ/-/EIC_Revision']:
+            openreview_client.post_invitation_edit(
+                invitations=f'{revision_id}/Form_Fields',
+                signatures=['RLJ'],
+                content={
+                    'content': {
+                        'value': {
+                            'is_revision': {
+                                'order': 8,
+                                'description': 'Is this a revision of a previous RLJ submission? Answer Yes only if a previous RLJ submission received a Revisions decision and this is your response to it. If Yes, both fields below are required.',
+                                'value': {
+                                    'param': {
+                                        'type': 'string',
+                                        'enum': [
+                                            'Yes',
+                                            'No'
+                                        ],
+                                        'input': 'radio'
+                                    }
+                                }
+                            },
+                            'previous_RLJ_submission_url': {
+                                'order': 9,
+                                'description': 'Required if this is a revision. Please provide a link to the previous submission (its OpenReview URL).',
+                                'value': {
+                                    'param': {
+                                        'type': 'string',
+                                        'regex': 'https://.*openreview.net/forum.*',
+                                        'optional': True,
+                                        'deletable': True
+                                    }
+                                }
+                            },
+                            'human_subjects_reporting': {
+                                'order': 13,
+                                'description': 'If the submission reports experiments involving human subjects, provide information available on the approval of these experiments, such as from an Institutional Review Board (IRB). Enter "N/A" if this question isn\'t applicable to your situation.',
+                                'value': {
+                                    'param': {
+                                        'type': 'string',
+                                        'maxLength': 5000,
+                                        'input': 'textarea'
+                                    }
+                                },
+                                'readers': [
+                                    'RLJ',
+                                    'RLJ/Paper${7/content/noteNumber/value}/Action_Editors',
+                                    'RLJ/Paper${7/content/noteNumber/value}/Authors'
+                                ]
+                            },
+                            'competing_interests': { 'delete': True },
+                            'changes_since_last_submission': { 'delete': True },
+                            'letter_to_the_editor': {
+                                'order': 11,
+                                'description': 'For revisions only. Upload the letter to the Editor here as a PDF: list all the changes since the last submission and address any concern raised by the Editor. This file is only visible to the Editor and the Editors-in-Chief.',
+                                'value': {
+                                    'param': {
+                                        'type': 'file',
+                                        'extensions': [
+                                            'pdf'
+                                        ],
+                                        'maxSize': 50,
+                                        'optional': True,
+                                        'deletable': True
+                                    }
+                                },
+                                'readers': [
+                                    'RLJ',
+                                    'RLJ/Paper${7/content/noteNumber/value}/Action_Editors',
+                                    'RLJ/Paper${7/content/noteNumber/value}/Authors'
+                                ]
+                            },
+                            'disclosure_of_funding': {
+                                'order': 12,
+                                'description': 'Beyond those reflected in the authors\' OpenReview profile, disclose relationships (notably financial) of any author with entities that could potentially be perceived to influence what you wrote in the submitted work, during the last 36 months prior to this submission. This would include engagements with commercial companies or startups (sabbaticals, employments, stipends), honorariums, donations of hardware or cloud computing services. Enter "N/A" if this question isn\'t applicable to your situation.',
+                                'value': {
+                                    'param': {
+                                        'type': 'string',
+                                        'maxLength': 5000,
+                                        'input': 'textarea'
+                                    }
+                                },
+                                'readers': [
+                                    'RLJ',
+                                    'RLJ/Paper${7/content/noteNumber/value}/Action_Editors',
+                                    'RLJ/Paper${7/content/noteNumber/value}/Authors'
+                                ]
+                            }
+                        }
+                    }
+                }
+            )
+
+        openreview_client.post_invitation_edit(
+            invitations='RLJ/-/Review/Form_Fields',
+            signatures=['RLJ'],
+            content={
+                'content': {
+                    'value': {
+                        'summary_of_contributions': { 'delete': True },
+                        'strengths_and_weaknesses': { 'delete': True },
+                        'requested_changes': { 'delete': True },
+                        'broader_impact_concerns': { 'delete': True },
+                        'claims_and_evidence': { 'delete': True },
+                        'audience': { 'delete': True },
+                        'recommendation': {
+                            'order': 5,
+                            'description': 'For senior reviewers only. Your overall recommendation.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'enum': [
+                                        'Accept',
+                                        'Reject'
+                                    ],
+                                    'input': 'radio',
+                                    'optional': True,
+                                    'deletable': True
+                                }
+                            }
+                        },
+                        'for_technical_reviewer_claimed_contributions': {
+                            'order': 1,
+                            'description': 'For technical reviewers only. State the claimed contributions of the paper.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True,
+                                    'optional': True,
+                                    'deletable': True,
+                                    'default': 'For each claimed contribution: state the claim in your own words, state what evidence the paper provided for the claim, state whether the evidence was sufficient to establish the claim, and explain why the evidence was or was not sufficient.'
+                                }
+                            }
+                        },
+                        'for_technical_reviewer_polish_and_presentation': {
+                            'order': 2,
+                            'description': 'For technical reviewers only. Comment on the polish and presentation of the paper.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True,
+                                    'optional': True,
+                                    'deletable': True,
+                                    'default': 'Comment on the paper\'s structure, readability, notation consistency, figure readability, references, etc.'
+                                }
+                            }
+                        },
+                        'for_technical_reviewer_additional_comments': {
+                            'order': 3,
+                            'description': 'For technical reviewers only. List any additional errors or comments.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True,
+                                    'optional': True,
+                                    'deletable': True,
+                                    'default': 'List minor errors that do not affect the decision but should be fixed.'
+                                }
+                            }
+                        },
+                        'for_senior_reviewer_general_review': {
+                            'order': 4,
+                            'description': 'For senior reviewers only. Please write a general review of the paper.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True,
+                                    'optional': True,
+                                    'deletable': True,
+                                    'default': 'Review the paper\'s claimed contributions and their evidence, consider whether the results are of interest to a subset of RLJ readers, and reflect on your overall assessment of the paper.'
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        openreview_client.post_invitation_edit(
+            invitations='RLJ/-/Decision/Form_Fields',
+            signatures=['RLJ'],
+            content={
+                'content': {
+                    'value': {
+                        'claims_and_evidence': { 'delete': True },
+                        'audience': { 'delete': True },
+                        'rlj_decision': {
+                            'order': 1,
+                            'description': 'Accept: the paper is accepted in its current form and only minor changes are required, to the point that no response to the Editor is needed. Revisions: you provide a list of questions or proposed changes; authors are encouraged to respond within 3 months with a modified version of the manuscript and a letter to the editor. Reject: authors may not resubmit similar versions for 6 months unless you state otherwise below. Then set the Recommendation field to \'Accept as is\' for Accept, or \'Reject\' for both Revisions and Reject.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'enum': [
+                                        'Accept',
+                                        'Revisions',
+                                        'Reject'
+                                    ],
+                                    'input': 'radio'
+                                }
+                            }
+                        },
+                        'meta_review': {
+                            'order': 2,
+                            'description': 'Phrase the meta-review primarily in terms of the contributions claimed on the cover page: whether their scope is appropriate, whether they are properly contextualized, and whether the evidence supports them. It need not be a full-length review.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                        'required_changes': {
+                            'order': 3,
+                            'description': 'For revision only. The list of questions and proposed changes the authors must address. State clearly what must change for the work to be accepted - the authors\' letter to the editor will respond to this list.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True,
+                                    'optional': True,
+                                    'deletable': True
+                                }
+                            }
+                        },
+                        'resubmission_waiver': {
+                            'order': 4,
+                            'description': 'Reject only. Leave blank to apply the standard 6-month wait. Fill in only if the notice of rejection specifies otherwise.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 5000,
+                                    'input': 'textarea',
+                                    'optional': True,
+                                    'deletable': True
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        assert openreview_client.get_invitation('RLJ/-/Submission/Form_Fields')
+        assert openreview.tools.get_invitation(openreview_client, 'RLJ/-/Official_Recommendation/Form_Fields') is None
 
         invitation = openreview_client.get_invitation('RLJ/Reviewers/-/Role')
         assert invitation.invitees == ['RLJ', 'RLJ/Editors_In_Chief']

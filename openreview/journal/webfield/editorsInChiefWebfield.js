@@ -21,6 +21,8 @@ var PREFERRED_EMAILS_ID = '';
 var REVIEWER_ACKOWNLEDGEMENT_RESPONSIBILITY_ID = '';
 var ACTION_EDITORS_TRACK_ID = '';
 var REVIEWERS_ROLE_ID = '';
+var SKIP_OFFICIAL_RECOMMENDATION = false;
+var SKIP_CAMERA_READY_REVISION = false;
 var ACTION_EDITOR_ID = VENUE_ID + '/' + ACTION_EDITOR_NAME;
 var REVIEWERS_ID = VENUE_ID + '/' + REVIEWERS_NAME;
 var EDITORS_IN_CHIEF_ID = VENUE_ID + '/' + EDITORS_IN_CHIEF_NAME;
@@ -94,6 +96,14 @@ HEADER.instructions = '<ul class="list-inline mb-0"><li><strong>Assignments Brow
   '<li><a href="' + ae_url + '">Modify Action Editor Assignments</a></li>' +
   '<li><a href="' + reviewers_url + '">Modify Reviewer Assignments</a></li>' +
   '<li><a href="/assignments?group=' + ACTION_EDITOR_ID + '">Action Editor Proposed Assignments</a></li></ul>' +
+  '<ul class="list-inline mb-0"><li><strong>Journal Configuration:</strong></li>' +
+  '<li><a href="/invitation/edit?id=' + SUBMISSION_ID + '">Submission Form</a></li>' +
+  '<li><a href="/invitation/edit?id=' + VENUE_ID + '/-/' + REVIEW_NAME + '">Review Form</a></li>' +
+  (SKIP_OFFICIAL_RECOMMENDATION ? '' : '<li><a href="/invitation/edit?id=' + VENUE_ID + '/-/' + OFFICIAL_RECOMMENDATION_NAME + '">Official Recommendation Form</a></li>') +
+  '<li><a href="/invitation/edit?id=' + VENUE_ID + '/-/' + DECISION_NAME + '">Decision Form</a></li>' +
+  '<li><a href="/invitation/edit?id=' + VENUE_ID + '/-/Revision">Revision Form</a></li>' +
+  (SKIP_CAMERA_READY_REVISION ? '' : '<li><a href="/invitation/edit?id=' + VENUE_ID + '/-/' + CAMERA_READY_REVISION_NAME + '">Camera Ready Revision Form</a></li>') +
+  '<li><a href="/invitation/edit?id=' + VENUE_ID + '/-/EIC_Revision">EIC Revision Form</a></li></ul>' +
   '<ul class="list-inline mb-0"><li><strong>Journal Request Forum:</strong></li>' +
   '<li><a href="/forum?id=' + JOURNAL_REQUEST_ID + '&referrer=' + referrerUrl + '">Recruit Reviewers/Action Editors</a></li></ul>' +
   '<ul class="list-inline mb-0"><li><strong>Reviewers Report:</strong></li>' +

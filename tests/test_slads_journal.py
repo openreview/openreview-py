@@ -76,25 +76,6 @@ class TestSLADSJournal():
                             "camera_ready_verification_period": 1,
                             "archived_action_editors": True,
                             "expert_reviewers": False,
-                            "submission_additional_fields": {
-                                "submission_type": {
-                                "order": 11,
-                                "description": "Please select a category.",
-                                "value": {
-                                    "param": {
-                                    "type": "string",
-                                    "enum": [
-                                        "Research Article",
-                                        "Review",
-                                        "Short Communication",
-                                        "Perspective",
-                                        "Special Issue on Frontiers in Statistical Learning: Data, Networks, and Knowledge Transfer"
-                                    ],
-                                    "input": "select"
-                                    }
-                                }
-                                }
-                            },
                             "eic_decision_notification": True
                             }
                     }
@@ -113,6 +94,34 @@ class TestSLADSJournal():
             ))
 
         helpers.await_queue_edit(openreview_client, deployment_edit['id'])
+
+        openreview_client.post_invitation_edit(
+            invitations='SLADS/-/Submission/Form_Fields',
+            signatures=['SLADS'],
+            content={
+                'content': {
+                    'value': {
+                        "submission_type": {
+                        "order": 11,
+                        "description": "Please select a category.",
+                        "value": {
+                            "param": {
+                            "type": "string",
+                            "enum": [
+                                "Research Article",
+                                "Review",
+                                "Short Communication",
+                                "Perspective",
+                                "Special Issue on Frontiers in Statistical Learning: Data, Networks, and Knowledge Transfer"
+                            ],
+                            "input": "select"
+                            }
+                        }
+                        }
+                    }
+                }
+            }
+        )
 
         under_review_invitation = openreview_client.get_invitation('SLADS/-/Under_Review')
         assert 'assigned_action_editor' not in under_review_invitation.edit['note']['content']

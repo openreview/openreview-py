@@ -127,7 +127,7 @@ class JournalRequest():
             },
             'settings': {
                 'order': 8,
-                'description': 'Journal settings in JSON format. See the available settings and their descriptions in the documentation: https://docs.openreview.net/getting-started/hosting-a-venue-on-openreview/customizing-settings-and-forms-for-a-journal#journal-settings',
+                'description': 'Journal settings in JSON format. See the available settings and their descriptions in the documentation: https://docs.openreview.net/getting-started/hosting-a-venue-on-openreview/customizing-settings-and-forms-for-a-journal#journal-settings\n\nThe Submission, Review, Official Recommendation, Decision, Revision, Camera Ready Revision and EIC Revision forms are created when the journal is deployed, and changing the settings here afterwards does not update them. Edit their fields, and open or close submissions, from the Journal Configuration links in the Editors-in-Chief console. The tracks setting only creates the action editor track invitations: add a field named track to the Submission form, with the track names as options, so authors can select their track.',
                 'value': {
                     'param': {
                         'type': 'json',
@@ -182,12 +182,6 @@ class JournalRequest():
                             'event_certifications': [],
                             'submission_length': [],
                             'website_urls': {},
-                            'submission_additional_fields': {},
-                            'review_additional_fields': {},
-                            'official_recommendation_additional_fields': {},
-                            'official_recommendation_additional_validation': {},
-                            'official_recommendation_description': '',
-                            'decision_additional_fields': {},
                             'issn': None,
                             'min_profile_valid_state': None,
                             'submission_deadline': None,
