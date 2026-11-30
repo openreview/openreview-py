@@ -645,9 +645,9 @@ class SubmissionRevisionStage():
                                 'param': {
                                     'type': 'object{}',
                                     'properties': {
-                                        'name': { 'param': { 'type': 'string', 'optional': True } },
+                                        'name': { 'param': { 'type': 'string' } },
                                         'domain': { 'param': { 'type': 'string' } },
-                                        'country': { 'param': { 'type': 'string', 'optional': True } }
+                                        'country': { 'param': { 'type': 'string' } }
                                     },
                                     'optional': True
                                 }
