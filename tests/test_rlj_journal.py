@@ -493,22 +493,8 @@ class TestRLJJournal():
             )
         )
 
-        revision_edit = openreview_client.post_note_edit(invitation=f'openreview.net/Support/Journal_Request{request_note.number}/-/Revision',
-            signatures = ['openreview.net/Support'],
-            note = Note(
-                id = request_note.id,
-                signatures = ['openreview.net/Support'],
-                content = {
-                    'official_venue_name': {'value': 'Reinforcement Learning Journal'},
-                    'abbreviated_venue_name' : {'value': 'RLJ'},
-                    'contact_info': {'value': 'editors@rlj.org'},
-                    'support_role': {'value': '~Paula_Torres1' },
-                    'editors': {'value': ['~Paula_Torres1', '~Iris_Bauer1'] },
-                    'website': {'value': 'rlj.org' }
-                }
-            ))
-
-        helpers.await_queue_edit(openreview_client, revision_edit['id'])
+        ## the request is closed after deployment, so support re-runs setup directly
+        JournalRequest.get_journal(openreview_client, request_note.id, setup=True)
 
         assignment_email_template = openreview_client.get_group('RLJ/Reviewers').content['assignment_email_template_script']['value']
         assert 'privately visible to {review_readers_before_release}. Then, as soon as {review_release_event},' in assignment_email_template
