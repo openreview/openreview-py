@@ -37,7 +37,7 @@ def process(client, edit, invitation):
             invitee_names.append(name)
 
     valid_email_re = re.compile(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$')
-    valid_profile_id_re = re.compile(r'^~.*\d+$')
+    valid_profile_id_re = re.compile(r'^~[^\d\s]+[1-9][0-9]*$')
 
     candidates = []
     for index, email in enumerate(invitee_emails):
