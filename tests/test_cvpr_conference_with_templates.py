@@ -816,259 +816,24 @@ class TestCVPRConferenceWithTemplates():
 
     def test_enable_llm_chat_interaction(self, openreview_client, helpers):
 
-        # group used to sign the responses of the LLM
-        openreview_client.post_group_edit(
-            invitation='thecvf.com/CVPR/2027/Conference/-/Edit',
-            signatures=['thecvf.com/CVPR/2027/Conference'],
-            group=openreview.api.Group(
-                id='thecvf.com/CVPR/2027/Conference/AI_Review_Assistant',
-                readers=['thecvf.com/CVPR/2027/Conference', 'thecvf.com/CVPR/2027/Conference/AI_Review_Assistant'],
-                writers=['thecvf.com/CVPR/2027/Conference'],
-                signatures=['thecvf.com/CVPR/2027/Conference'],
-                signatories=['thecvf.com/CVPR/2027/Conference'],
-                members=[]
-            )
-        )
+        # the program chairs, members of the venue group, create the stage
+        pc_client = openreview.api.OpenReviewClient(username='pc@cvpr.cc', password=helpers.strong_password)
+        venue = openreview.venue.helpers.get_venue(pc_client, 'thecvf.com/CVPR/2027/Conference', support_user='openreview.net/Support')
+
+        # only the reviewers and the area chairs have chats
+        with pytest.raises(openreview.OpenReviewException, match=r'The LLM chat can only be created for the reviewers or the area chairs'):
+            venue.create_llm_chat_stage(venue.get_senior_area_chairs_id())
+
+        # one call creates the group that signs the answers, the super invitation of the reviewer chats, one per
+        # reviewer anonymous group, with its Dates, Settings and Process invitations, and the reviewer forum tab
+        venue.create_llm_chat_stage(venue.get_reviewers_id())
 
         assert openreview_client.get_group('thecvf.com/CVPR/2027/Conference/AI_Review_Assistant')
+        for suffix in ['/Dates', '/Settings', '/Process']:
+            assert openreview_client.get_invitation(f'thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction{suffix}')
 
         edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(openreview_client, 'thecvf.com/CVPR/2027/Conference')
         llm_chat_process_script = edit_invitations_builder.get_process_content('workflow_process/llm_chat_process.py')
-
-        # super invitation of the reviewer chats, one per reviewer anonymous group: its date process creates them and
-        # they run the process_script stored in its content
-        openreview_client.post_invitation_edit(
-            invitations='thecvf.com/CVPR/2027/Conference/-/Edit',
-            readers=['thecvf.com/CVPR/2027/Conference'],
-            writers=['thecvf.com/CVPR/2027/Conference'],
-            signatures=['thecvf.com/CVPR/2027/Conference'],
-            invitation=openreview.api.Invitation(
-                id='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction',
-                invitees=['thecvf.com/CVPR/2027/Conference'],
-                readers=['thecvf.com/CVPR/2027/Conference'],
-                writers=['thecvf.com/CVPR/2027/Conference'],
-                signatures=['thecvf.com/CVPR/2027/Conference'],
-                description='This step runs automatically at its "activation date", and creates a private chat with an AI assistant for every reviewer assigned to a submission. Configure the LLM gateway and the prompt in "Settings" and the code that answers the messages in "Process".',
-                # not active yet, without a cdate the date process would run right away
-                cdate=openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(days=30)),
-                date_processes=[{
-                    'dates': ['#{4/cdate}'],
-                    'script': edit_invitations_builder.get_process_content('workflow_process/llm_chat_invitations_process.py')
-                }],
-                content={
-                    'process_script': {
-                        'value': edit_invitations_builder.get_process_content('workflow_process/llm_chat_process.py')
-                    },
-                    'llm_prompt': {
-                        'value': '''You are an AI assistant that helps a reviewer of CVPR 2027 understand the submission they were assigned to review. The submission PDF and its metadata are attached to the first message of the conversation.
-
-- Answer the reviewer's questions based on the submission, pointing to the relevant section, figure, table or page when you can.
-- If the submission does not address something, say so instead of guessing.
-- Be concise and format your answers with Markdown.
-- Do not try to identify the authors of the submission.
-- Help the reviewer reason about the paper, but do not write the review or recommend a decision on their behalf.'''
-                    },
-                    'llm_base_url': {
-                        'value': 'https://litellm.openreview.net'
-                    },
-                    # the chats need a model when they are created, before the program chairs save the settings
-                    'llm_model': {
-                        'value': 'claude-sonnet-4-6'
-                    },
-                    'llm_token_limit': {
-                        'value': 1000000
-                    },
-                    'llm_show_usage': {
-                        'value': False
-                    }
-                },
-                edit={
-                    'signatures': ['thecvf.com/CVPR/2027/Conference'],
-                    'readers': ['thecvf.com/CVPR/2027/Conference'],
-                    'writers': ['thecvf.com/CVPR/2027/Conference'],
-                    'content': {
-                        'noteId': {
-                            'value': {
-                                'param': {
-                                    'type': 'string'
-                                }
-                            }
-                        },
-                        'noteNumber': {
-                            'value': {
-                                'param': {
-                                    'type': 'integer'
-                                }
-                            }
-                        },
-                        'anonGroupId': {
-                            'value': {
-                                'param': {
-                                    'type': 'string'
-                                }
-                            }
-                        },
-                        # copied from the super invitation by the date process, the chat keeps its own copy
-                        'llm_model': {
-                            'value': {
-                                'param': {
-                                    'type': 'string'
-                                }
-                            }
-                        },
-                        'llm_token_limit': {
-                            'value': {
-                                'param': {
-                                    'type': 'integer',
-                                    'minimum': 0
-                                }
-                            }
-                        }
-                    },
-                    'invitation': {
-                        'id': '${2/content/anonGroupId/value}/-/LLM_Interaction',
-                        # one message at a time: a new message waits for the answer to the previous one
-                        'preprocess': edit_invitations_builder.get_process_content('workflow_process/llm_chat_preprocess.py'),
-                        # a committee member who sends more than 20 messages in an hour, e.g. through an agent, has to
-                        # pass a human verification challenge; the answers are posted by the venue, which is not counted
-                        'humanVerificationRequired': { 'limit': 20, 'windowMs': 3600000 },
-                        'process': '''def process(client, edit, invitation):
-    import base64
-    import requests
-
-    meta_invitation = client.get_invitation(invitation.invitations[0])
-    script = meta_invitation.content['process_script']['value']
-    funcs = {
-        'openreview': openreview,
-        'datetime': datetime,
-        'base64': base64,
-        'requests': requests
-    }
-    exec(script, funcs)
-    funcs['process'](client, edit, invitation)
-''',
-                        'invitees': [
-                            'thecvf.com/CVPR/2027/Conference/AI_Review_Assistant',
-                            '${3/content/anonGroupId/value}'
-                        ],
-                        'readers': [
-                            'thecvf.com/CVPR/2027/Conference',
-                            'thecvf.com/CVPR/2027/Conference/Submission${3/content/noteNumber/value}/Senior_Area_Chairs',
-                            'thecvf.com/CVPR/2027/Conference/Submission${3/content/noteNumber/value}/Area_Chairs',
-                            'thecvf.com/CVPR/2027/Conference/AI_Review_Assistant',
-                            '${3/content/anonGroupId/value}'
-                        ],
-                        'writers': ['thecvf.com/CVPR/2027/Conference'],
-                        'signatures': ['thecvf.com/CVPR/2027/Conference'],
-                        # the model and the token limit of this chat, the workflow chairs can change them for this
-                        # chat only; readable by the venue only, the committee member can read the chat invitation
-                        'content': {
-                            'llm_model': {
-                                'value': '${4/content/llm_model/value}',
-                                'readers': ['thecvf.com/CVPR/2027/Conference']
-                            },
-                            'llm_token_limit': {
-                                'value': '${4/content/llm_token_limit/value}',
-                                'readers': ['thecvf.com/CVPR/2027/Conference']
-                            }
-                        },
-                        'edit': {
-                            'signatures': {
-                                'param': {
-                                    'items': [
-                                        {'value': '${7/content/anonGroupId/value}', 'optional': True},
-                                        {'value': 'thecvf.com/CVPR/2027/Conference/AI_Review_Assistant', 'optional': True}
-                                    ]
-                                }
-                            },
-                            'readers': [
-                                'thecvf.com/CVPR/2027/Conference',
-                                'thecvf.com/CVPR/2027/Conference/Submission${4/content/noteNumber/value}/Senior_Area_Chairs',
-                                'thecvf.com/CVPR/2027/Conference/Submission${4/content/noteNumber/value}/Area_Chairs',
-                                'thecvf.com/CVPR/2027/Conference/AI_Review_Assistant',
-                                '${4/content/anonGroupId/value}'
-                            ],
-                            'writers': ['thecvf.com/CVPR/2027/Conference'],
-                            # the model and the LLM usage of each answer, readable by the venue only
-                            'content': {
-                                'model': {
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'optional': True
-                                        }
-                                    },
-                                    'readers': ['thecvf.com/CVPR/2027/Conference']
-                                },
-                                # sent before the request to the gateway, then answered or failed, so a run of the
-                                # process after an interruption does not send a request that may have been charged
-                                'gateway_request': {
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'enum': ['sent', 'failed', 'answered'],
-                                            'optional': True
-                                        }
-                                    },
-                                    'readers': ['thecvf.com/CVPR/2027/Conference']
-                                },
-                                'tokens': {
-                                    'value': {
-                                        'param': {
-                                            'type': 'integer',
-                                            'minimum': 0,
-                                            'optional': True
-                                        }
-                                    },
-                                    'readers': ['thecvf.com/CVPR/2027/Conference']
-                                },
-                                'cost': {
-                                    'value': {
-                                        'param': {
-                                            'type': 'float',
-                                            'minimum': 0,
-                                            'optional': True
-                                        }
-                                    },
-                                    'readers': ['thecvf.com/CVPR/2027/Conference']
-                                }
-                            },
-                            'note': {
-                                'forum': '${4/content/noteId/value}',
-                                'replyto': {
-                                    'param': {
-                                        'withForum': '${6/content/noteId/value}'
-                                    }
-                                },
-                                'signatures': ['${3/signatures}'],
-                                'readers': [
-                                    'thecvf.com/CVPR/2027/Conference',
-                                    'thecvf.com/CVPR/2027/Conference/Submission${5/content/noteNumber/value}/Senior_Area_Chairs',
-                                    'thecvf.com/CVPR/2027/Conference/Submission${5/content/noteNumber/value}/Area_Chairs',
-                                    'thecvf.com/CVPR/2027/Conference/AI_Review_Assistant',
-                                    '${5/content/anonGroupId/value}'
-                                ],
-                                'writers': ['thecvf.com/CVPR/2027/Conference'],
-                                'content': {
-                                    'message': {
-                                        'order': 1,
-                                        'description': 'Message',
-                                        'value': {
-                                            'param': {
-                                                'type': 'string',
-                                                'maxLength': 20000,
-                                                'input': 'textarea',
-                                                'markdown': True
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            )
-        )
 
         llm_super_invitation = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')
         assert llm_super_invitation.content['process_script']['value'] == llm_chat_process_script
@@ -1094,11 +859,27 @@ class TestCVPRConferenceWithTemplates():
         # the chats are created when the super invitation is activated
         assert len(openreview_client.get_all_invitations(invitation='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')) == 0
 
+        # the workflow chairs can create a chat before the activation, e.g. with another model or token limit; the
+        # activation then creates the other chats only
+        first_submission = openreview_client.get_notes(invitation='thecvf.com/CVPR/2027/Conference/-/Submission', number=1)[0]
+        first_anon_group = pc_client.get_groups(prefix='thecvf.com/CVPR/2027/Conference/Submission1/Reviewer_')[0]
+        pc_client.post_invitation_edit(
+            invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction',
+            readers=['thecvf.com/CVPR/2027/Conference'],
+            writers=['thecvf.com/CVPR/2027/Conference'],
+            signatures=['thecvf.com/CVPR/2027/Conference'],
+            content={
+                'noteId': { 'value': first_submission.id },
+                'noteNumber': { 'value': first_submission.number },
+                'anonGroupId': { 'value': first_anon_group.id },
+                'llm_model': { 'value': 'claude-sonnet-4-6' },
+                'llm_token_limit': { 'value': 1000000 }
+            }
+        )
+        assert len(openreview_client.get_all_invitations(invitation='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')) == 1
+
         # the program chairs activate the chats through the dates invitation; the date process only runs for an
         # activation date in the future, a past date is never scheduled
-        edit_invitations_builder.set_edit_dates_one_level_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')
-
-        pc_client = openreview.api.OpenReviewClient(username='pc@cvpr.cc', password=helpers.strong_password)
         activation_date = openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(seconds=5))
         pc_client.post_invitation_edit(
             invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Dates',
@@ -1145,7 +926,6 @@ class TestCVPRConferenceWithTemplates():
         assert len(openreview_client.get_all_invitations(invitation='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')) == 26
 
         # the program chairs configure the LLM gateway through the settings invitation, keeping the default prompt
-        edit_invitations_builder.set_edit_llm_chat_settings_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')
         # the reviewer chats get no forum replies
         assert 'llm_reply_invitations' not in openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings').edit['content']
 
@@ -1203,7 +983,6 @@ class TestCVPRConferenceWithTemplates():
 
         # the program chairs edit the process script of the chats through the process invitation, the chats
         # read it from the super invitation every time they run
-        edit_invitations_builder.set_edit_process_script_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')
 
         assert 'MAX_TOKENS = 16000' in llm_chat_process_script
         edited_process_script = llm_chat_process_script.replace('MAX_TOKENS = 16000', 'MAX_TOKENS = 8000')
@@ -1227,244 +1006,9 @@ class TestCVPRConferenceWithTemplates():
         )
         assert openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction').content['process_script']['value'] == llm_chat_process_script
 
-        # super invitation of the area chair chats: the area chairs chat about the submission and the reviews,
-        # rebuttals and comments of the forum
-        openreview_client.post_invitation_edit(
-            invitations='thecvf.com/CVPR/2027/Conference/-/Edit',
-            readers=['thecvf.com/CVPR/2027/Conference'],
-            writers=['thecvf.com/CVPR/2027/Conference'],
-            signatures=['thecvf.com/CVPR/2027/Conference'],
-            invitation=openreview.api.Invitation(
-                id='thecvf.com/CVPR/2027/Conference/Area_Chairs/-/LLM_Interaction',
-                invitees=['thecvf.com/CVPR/2027/Conference'],
-                readers=['thecvf.com/CVPR/2027/Conference'],
-                writers=['thecvf.com/CVPR/2027/Conference'],
-                signatures=['thecvf.com/CVPR/2027/Conference'],
-                description='This step runs automatically at its "activation date", and creates a private chat with an AI assistant for every area chair assigned to a submission. Besides the submission, the assistant gets the reviews, rebuttals and comments of the forum that the area chair can read. Configure the LLM gateway and the prompt in "Settings" and the code that answers the messages in "Process".',
-                # not active yet, without a cdate the date process would run right away
-                cdate=openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(days=30)),
-                date_processes=[{
-                    'dates': ['#{4/cdate}'],
-                    'script': edit_invitations_builder.get_process_content('workflow_process/llm_chat_invitations_process.py')
-                }],
-                content={
-                    'process_script': {
-                        'value': edit_invitations_builder.get_process_content('workflow_process/llm_chat_process.py')
-                    },
-                    'llm_prompt': {
-                        'value': '''You are an AI assistant that helps an area chair of CVPR 2027 assess a submission they oversee and its review record. The submission PDF, its metadata and the reviews, rebuttals and comments of the forum are attached to the first message of the conversation.
-
-- Explain the main strengths and weaknesses raised by each review, and where the reviews agree or disagree.
-- Take into account how the authors' rebuttal and the discussion address each critique.
-- When reviews disagree, weigh each competing critique against the paper, pointing to the sections, figures, tables or pages that support or contradict it.
-- Distinguish factual errors in a review from differences of opinion or emphasis, and say when a criticism is not supported by the paper or when the paper does not address it.
-- Point out issues in the submission that none of the reviews mention, if any.
-- Be concise and format your answers with Markdown.
-- Do not try to identify the authors of the submission or the reviewers.
-- Support the area chair's assessment, but do not write the meta-review or recommend a decision on their behalf.'''
-                    },
-                    'llm_base_url': {
-                        'value': 'https://litellm.openreview.net'
-                    },
-                    # the chats need a model when they are created, before the program chairs save the settings
-                    'llm_model': {
-                        'value': 'claude-sonnet-4-6'
-                    },
-                    'llm_token_limit': {
-                        'value': 1000000
-                    },
-                    'llm_show_usage': {
-                        'value': False
-                    },
-                    # the forum replies of these invitations are sent to the LLM too
-                    'llm_reply_invitations': {
-                        'value': ['Official_Review', 'Author_Rebuttal', 'Official_Comment']
-                    }
-                },
-                edit={
-                    'signatures': ['thecvf.com/CVPR/2027/Conference'],
-                    'readers': ['thecvf.com/CVPR/2027/Conference'],
-                    'writers': ['thecvf.com/CVPR/2027/Conference'],
-                    'content': {
-                        'noteId': {
-                            'value': {
-                                'param': {
-                                    'type': 'string'
-                                }
-                            }
-                        },
-                        'noteNumber': {
-                            'value': {
-                                'param': {
-                                    'type': 'integer'
-                                }
-                            }
-                        },
-                        'anonGroupId': {
-                            'value': {
-                                'param': {
-                                    'type': 'string'
-                                }
-                            }
-                        },
-                        # copied from the super invitation by the date process, the chat keeps its own copy
-                        'llm_model': {
-                            'value': {
-                                'param': {
-                                    'type': 'string'
-                                }
-                            }
-                        },
-                        'llm_token_limit': {
-                            'value': {
-                                'param': {
-                                    'type': 'integer',
-                                    'minimum': 0
-                                }
-                            }
-                        }
-                    },
-                    'invitation': {
-                        'id': '${2/content/anonGroupId/value}/-/LLM_Interaction',
-                        # one message at a time: a new message waits for the answer to the previous one
-                        'preprocess': edit_invitations_builder.get_process_content('workflow_process/llm_chat_preprocess.py'),
-                        # a committee member who sends more than 20 messages in an hour, e.g. through an agent, has to
-                        # pass a human verification challenge; the answers are posted by the venue, which is not counted
-                        'humanVerificationRequired': { 'limit': 20, 'windowMs': 3600000 },
-                        'process': '''def process(client, edit, invitation):
-    import base64
-    import requests
-
-    meta_invitation = client.get_invitation(invitation.invitations[0])
-    script = meta_invitation.content['process_script']['value']
-    funcs = {
-        'openreview': openreview,
-        'datetime': datetime,
-        'base64': base64,
-        'requests': requests
-    }
-    exec(script, funcs)
-    funcs['process'](client, edit, invitation)
-''',
-                        'invitees': [
-                            'thecvf.com/CVPR/2027/Conference/AI_Review_Assistant',
-                            '${3/content/anonGroupId/value}'
-                        ],
-                        'readers': [
-                            'thecvf.com/CVPR/2027/Conference',
-                            'thecvf.com/CVPR/2027/Conference/Submission${3/content/noteNumber/value}/Senior_Area_Chairs',
-                            'thecvf.com/CVPR/2027/Conference/AI_Review_Assistant',
-                            '${3/content/anonGroupId/value}'
-                        ],
-                        'writers': ['thecvf.com/CVPR/2027/Conference'],
-                        'signatures': ['thecvf.com/CVPR/2027/Conference'],
-                        # the model and the token limit of this chat, the workflow chairs can change them for this
-                        # chat only; readable by the venue only, the committee member can read the chat invitation
-                        'content': {
-                            'llm_model': {
-                                'value': '${4/content/llm_model/value}',
-                                'readers': ['thecvf.com/CVPR/2027/Conference']
-                            },
-                            'llm_token_limit': {
-                                'value': '${4/content/llm_token_limit/value}',
-                                'readers': ['thecvf.com/CVPR/2027/Conference']
-                            }
-                        },
-                        'edit': {
-                            'signatures': {
-                                'param': {
-                                    'items': [
-                                        {'value': '${7/content/anonGroupId/value}', 'optional': True},
-                                        {'value': 'thecvf.com/CVPR/2027/Conference/AI_Review_Assistant', 'optional': True}
-                                    ]
-                                }
-                            },
-                            'readers': [
-                                'thecvf.com/CVPR/2027/Conference',
-                                'thecvf.com/CVPR/2027/Conference/Submission${4/content/noteNumber/value}/Senior_Area_Chairs',
-                                'thecvf.com/CVPR/2027/Conference/AI_Review_Assistant',
-                                '${4/content/anonGroupId/value}'
-                            ],
-                            'writers': ['thecvf.com/CVPR/2027/Conference'],
-                            # the model and the LLM usage of each answer, readable by the venue only
-                            'content': {
-                                'model': {
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'optional': True
-                                        }
-                                    },
-                                    'readers': ['thecvf.com/CVPR/2027/Conference']
-                                },
-                                # sent before the request to the gateway, then answered or failed, so a run of the
-                                # process after an interruption does not send a request that may have been charged
-                                'gateway_request': {
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'enum': ['sent', 'failed', 'answered'],
-                                            'optional': True
-                                        }
-                                    },
-                                    'readers': ['thecvf.com/CVPR/2027/Conference']
-                                },
-                                'tokens': {
-                                    'value': {
-                                        'param': {
-                                            'type': 'integer',
-                                            'minimum': 0,
-                                            'optional': True
-                                        }
-                                    },
-                                    'readers': ['thecvf.com/CVPR/2027/Conference']
-                                },
-                                'cost': {
-                                    'value': {
-                                        'param': {
-                                            'type': 'float',
-                                            'minimum': 0,
-                                            'optional': True
-                                        }
-                                    },
-                                    'readers': ['thecvf.com/CVPR/2027/Conference']
-                                }
-                            },
-                            'note': {
-                                'forum': '${4/content/noteId/value}',
-                                'replyto': {
-                                    'param': {
-                                        'withForum': '${6/content/noteId/value}'
-                                    }
-                                },
-                                'signatures': ['${3/signatures}'],
-                                'readers': [
-                                    'thecvf.com/CVPR/2027/Conference',
-                                    'thecvf.com/CVPR/2027/Conference/Submission${5/content/noteNumber/value}/Senior_Area_Chairs',
-                                    'thecvf.com/CVPR/2027/Conference/AI_Review_Assistant',
-                                    '${5/content/anonGroupId/value}'
-                                ],
-                                'writers': ['thecvf.com/CVPR/2027/Conference'],
-                                'content': {
-                                    'message': {
-                                        'order': 1,
-                                        'description': 'Message',
-                                        'value': {
-                                            'param': {
-                                                'type': 'string',
-                                                'maxLength': 20000,
-                                                'input': 'textarea',
-                                                'markdown': True
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            )
-        )
+        # the area chair chats: the area chairs chat about the submission and the reviews, rebuttals and comments of
+        # the forum
+        venue.create_llm_chat_stage(venue.get_area_chairs_id())
 
         ac_llm_super_invitation = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Area_Chairs/-/LLM_Interaction')
         assert ac_llm_super_invitation.content['process_script']['value'] == llm_chat_process_script
@@ -1474,10 +1018,6 @@ class TestCVPRConferenceWithTemplates():
         assert ac_llm_super_invitation.content['llm_base_url']['value'] == 'https://litellm.openreview.net'
         assert ac_llm_super_invitation.content['llm_model']['value'] == 'claude-sonnet-4-6'
         assert len(openreview_client.get_all_invitations(invitation='thecvf.com/CVPR/2027/Conference/Area_Chairs/-/LLM_Interaction')) == 0
-
-        edit_invitations_builder.set_edit_dates_one_level_invitation('thecvf.com/CVPR/2027/Conference/Area_Chairs/-/LLM_Interaction')
-        edit_invitations_builder.set_edit_llm_chat_settings_invitation('thecvf.com/CVPR/2027/Conference/Area_Chairs/-/LLM_Interaction', include_reply_invitations=True)
-        edit_invitations_builder.set_edit_process_script_invitation('thecvf.com/CVPR/2027/Conference/Area_Chairs/-/LLM_Interaction')
 
         activation_date = openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(seconds=5))
         pc_client.post_invitation_edit(
@@ -1552,60 +1092,72 @@ class TestCVPRConferenceWithTemplates():
         save_ac_reply_invitations(['Official_Review', 'Author_Rebuttal', 'Official_Comment'])
         assert openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Area_Chairs/-/LLM_Interaction').content['llm_reply_invitations']['value'] == ['Official_Review', 'Author_Rebuttal', 'Official_Comment']
 
-        # show the chats of each committee in their own forum tab: a tab shows only the replies readable by the
-        # chat it posts to, so a member of both committees of a submission needs both tabs to see both chats
-
-        openreview_client.post_invitation_edit(
-            invitations='thecvf.com/CVPR/2027/Conference/-/Edit',
-            signatures=['thecvf.com/CVPR/2027/Conference'],
-            invitation=openreview.api.Invitation(
-                id='thecvf.com/CVPR/2027/Conference/-/Submission',
-                reply_forum_views=[
-                    {
-                        'id': 'discussion',
-                        'label': 'Discussion',
-                        'filter': '-invitations:thecvf.com/CVPR/2027/Conference/Submission${note.number}/.*/-/LLM_Interaction',
-                        'nesting': 3,
-                        'sort': 'date-desc',
-                        'layout': 'default',
-                        'live': True
-                    },
-                    {
-                        'id': 'reviewer_llm_interaction',
-                        'label': 'Reviewer AI Chat',
-                        # one tab per reviewer chat for the AC and the SACs of the submission, who read them
-                        'tabPerInvitation': True,
-                        # instructions shown above the chat
-                        'message': 'Ask the AI assistant about this submission: it reads the submission PDF and its metadata. **It can make mistakes**, so check its answers against the paper. Write your review yourself, do not ask the assistant to write it.',
-                        'filter': 'invitations:thecvf.com/CVPR/2027/Conference/Submission${note.number}/Reviewer_.*/-/LLM_Interaction',
-                        'nesting': 1,
-                        'sort': 'date-asc',
-                        'layout': 'chat',
-                        'live': True,
-                        'expandedInvitations': ['thecvf.com/CVPR/2027/Conference/Submission${note.number}/Reviewer_.*/-/LLM_Interaction']
-                    },
-                    {
-                        'id': 'area_chair_llm_interaction',
-                        'label': 'Area Chair AI Chat',
-                        # one tab per area chair chat when a submission has more than one AC
-                        'tabPerInvitation': True,
-                        # instructions shown above the chat
-                        'message': 'Ask the AI assistant about this submission and its reviews: it reads the submission PDF, its metadata and the reviews, rebuttals and comments of the forum that you can read. **It can make mistakes**, so check its answers against the paper and the reviews. Write your meta-review yourself, do not ask the assistant to write it or to recommend a decision.',
-                        'filter': 'invitations:thecvf.com/CVPR/2027/Conference/Submission${note.number}/Area_Chair_.*/-/LLM_Interaction',
-                        'nesting': 1,
-                        'sort': 'date-asc',
-                        'layout': 'chat',
-                        'live': True,
-                        'expandedInvitations': ['thecvf.com/CVPR/2027/Conference/Submission${note.number}/Area_Chair_.*/-/LLM_Interaction']
-                    }
-                ]
-            )
-        )
-
+        # each committee has its own forum tab: a tab shows only the replies readable by the chat it posts to, so a
+        # member of both committees of a submission needs both tabs to see both chats
         submission_invitation = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/-/Submission')
         assert [view['id'] for view in submission_invitation.reply_forum_views] == ['discussion', 'reviewer_llm_interaction', 'area_chair_llm_interaction']
         assert [view.get('tabPerInvitation') for view in submission_invitation.reply_forum_views] == [None, True, True]
         assert [bool(view.get('message')) for view in submission_invitation.reply_forum_views] == [False, True, True]
+        assert submission_invitation.reply_forum_views[0]['filter'] == '-invitations:thecvf.com/CVPR/2027/Conference/Submission${note.number}/.*/-/LLM_Interaction'
+        assert [view['label'] for view in submission_invitation.reply_forum_views] == ['Discussion', 'Reviewer AI Chat', 'Area Chair AI Chat']
+        assert [view['filter'] for view in submission_invitation.reply_forum_views[1:]] == [
+            'invitations:thecvf.com/CVPR/2027/Conference/Submission${note.number}/Reviewer_.*/-/LLM_Interaction',
+            'invitations:thecvf.com/CVPR/2027/Conference/Submission${note.number}/Area_Chair_.*/-/LLM_Interaction'
+        ]
+
+        # creating the stage again keeps what the program chairs set: the activation date, the settings and the
+        # process script
+        reviewer_chats = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')
+        pc_client.post_invitation_edit(
+            invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings',
+            content={
+                'llm_api_key': { 'value': 'sk-test-key' },
+                'llm_base_url': { 'value': 'https://litellm.openreview.net' },
+                'llm_model': { 'value': 'claude-sonnet-5-5' },
+                'llm_prompt': { 'value': 'A prompt written by the program chairs.' },
+                'llm_token_limit': { 'value': 500000 },
+                'llm_show_usage': { 'value': True }
+            }
+        )
+        pc_client.post_invitation_edit(
+            invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Process',
+            content={
+                'process_script': { 'value': edited_process_script }
+            }
+        )
+
+        venue.create_llm_chat_stage(venue.get_reviewers_id())
+
+        llm_super_invitation = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')
+        assert llm_super_invitation.cdate == reviewer_chats.cdate
+        assert llm_super_invitation.content['llm_api_key']['value'] == 'sk-test-key'
+        assert llm_super_invitation.content['llm_model']['value'] == 'claude-sonnet-5-5'
+        assert llm_super_invitation.content['llm_prompt']['value'] == 'A prompt written by the program chairs.'
+        assert llm_super_invitation.content['llm_token_limit']['value'] == 500000
+        assert llm_super_invitation.content['llm_show_usage']['value'] == True
+        assert llm_super_invitation.content['process_script']['value'] == edited_process_script
+        assert len(openreview_client.get_all_invitations(invitation='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')) == 26
+        # the tab is replaced, not added again
+        assert [view['id'] for view in openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/-/Submission').reply_forum_views] == ['discussion', 'reviewer_llm_interaction', 'area_chair_llm_interaction']
+
+        # restore the default settings and the original process script
+        pc_client.post_invitation_edit(
+            invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings',
+            content={
+                'llm_api_key': { 'value': 'sk-test-key' },
+                'llm_base_url': { 'value': 'https://litellm.openreview.net' },
+                'llm_model': { 'value': 'claude-sonnet-4-6' },
+                'llm_prompt': { 'value': default_prompt },
+                'llm_token_limit': { 'value': 1000000 },
+                'llm_show_usage': { 'value': False }
+            }
+        )
+        pc_client.post_invitation_edit(
+            invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Process',
+            content={
+                'process_script': { 'value': llm_chat_process_script }
+            }
+        )
 
         # open the review stage together with the chat
         now = datetime.datetime.now()
