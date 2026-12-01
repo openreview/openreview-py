@@ -171,6 +171,7 @@ class Venue(object):
 
         self.preferred_emails_groups = preferred_email_groups
         self.automatic_reviewer_assignment = True
+        self.allow_gurobi_solver = True
 
     def get_id(self):
         return self.venue_id
