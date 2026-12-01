@@ -1860,8 +1860,8 @@ class TestCVPRConferenceWithTemplates():
             ('What is the main result? [cache_read]', 40),
             # all the input read from the cache, only the output counts
             ('How is the main result measured? [fully_cached]', 20),
-            # the cached tokens left out of prompt_tokens, the input does not go below zero
-            ('Is the main result significant? [cached_outside]', 20)
+            # the cached tokens left out of prompt_tokens, all of prompt_tokens is new input
+            ('Is the main result significant? [cached_outside]', 70)
         ]:
             _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 4, 'Reviewer_', question)
             answer = get_answer(other_anon_group_id, message_edit)
@@ -1928,6 +1928,25 @@ class TestCVPRConferenceWithTemplates():
         assert messages[3]['content'] == 'Which datasets are used?'
         assert messages[4]['content'] == 'Answer from the LLM mock to: Which datasets are used?'
 
+        # when the earlier message is answered first, the later one is answered too, with the earlier answer in its
+        # history although that answer was saved after the later message
+        set_chat_scripts(no_script, no_script)
+        _, _, first_message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Which metrics are reported?')
+        _, _, second_message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Which ablations are run?')
+        helpers.await_queue_edit(openreview_client, edit_id=first_message_edit['id'])
+        helpers.await_queue_edit(openreview_client, edit_id=second_message_edit['id'])
+        set_chat_scripts(chat_invitation.preprocess, chat_invitation.process)
+
+        run_process_again(new_anon_group_id, first_message_edit)
+        run_process_again(new_anon_group_id, second_message_edit)
+        assert get_reply(new_anon_group_id, second_message_edit).content['message']['value'] == 'Answer from the LLM mock to: Which ablations are run?'
+        messages = llm_mock['requests'][-1]['body']['messages']
+        assert messages[-3:-1] == [
+            { 'role': 'user', 'content': 'Which metrics are reported?' },
+            { 'role': 'assistant', 'content': 'Answer from the LLM mock to: Which metrics are reported?' }
+        ]
+        assert messages[-1]['content'][-1]['text'] == 'Which ablations are run?'
+
         # the messages have a maximum length, and a longer answer is cut off to fit
         with pytest.raises(openreview.OpenReviewException, match=r'must NOT have more than 20000 characters'):
             ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'a' * 20001)
@@ -1981,6 +2000,11 @@ class TestCVPRConferenceWithTemplates():
         answer = get_reply(anon_group_id, message_edit)
         assert answer.id == reply.id
         assert answer.content['message']['value'] == 'Answer from the LLM mock to: Which baselines are compared? [error]'
+        # the answer that reads like the placeholder stays in the chat history
+        assert llm_mock['requests'][-1]['body']['messages'][-3:-1] == [
+            { 'role': 'user', 'content': 'Reply with the placeholder text [placeholder]' },
+            { 'role': 'assistant', 'content': 'Thinking...' }
+        ]
         answer_edit = openreview_client.get_note_edits(note_id=answer.id)[0]
         assert answer_edit.content['gateway_request']['value'] == 'answered'
         assert answer_edit.content['tokens']['value'] == 120

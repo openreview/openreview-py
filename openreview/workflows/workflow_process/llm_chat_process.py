@@ -74,9 +74,12 @@ def process(client, edit, invitation):
         # the input tokens read from the prompt cache are not counted: every message sends the PDF and the metadata
         # again, so counting them would use up the limit a little more with each message; the input tokens written
         # to the cache, the rest of the input and the output tokens are counted
+        prompt_tokens = usage.get('prompt_tokens') or 0
         cached_tokens = (usage.get('prompt_tokens_details') or {}).get('cached_tokens') or usage.get('cache_read_input_tokens') or 0
-        # never below zero, in case a provider leaves the cached tokens out of prompt_tokens
-        return max(0, (usage.get('prompt_tokens') or 0) - cached_tokens) + (usage.get('completion_tokens') or 0)
+        # the LiteLLM output includes the cached tokens in prompt_tokens; a provider that leaves them out can report
+        # more cached tokens than prompt_tokens, and then all of prompt_tokens is new input
+        input_tokens = prompt_tokens - cached_tokens if cached_tokens <= prompt_tokens else prompt_tokens
+        return input_tokens + (usage.get('completion_tokens') or 0)
 
     def get_cost(headers):
         # the cost of the call in USD reported by the gateway, after its discount and margin
@@ -99,16 +102,25 @@ def process(client, edit, invitation):
         reply_edit.note.id = None
         client.post_edit(reply_edit)
 
-    def get_used_tokens():
+    def get_used_tokens(reply_edits):
         # the tokens of the answers in this chat, the committee member's chat about the submission; the edits
         # without usage, like the placeholder, have the content fields without a value
-        return sum(
-            (chat_edit.content or {}).get('tokens', {}).get('value') or 0
-            for chat_edit in client.get_note_edits(invitation=invitation.id)
-            if chat_edit.signatures[0] == assistant_id
-        )
+        return sum((reply_edit.content or {}).get('tokens', {}).get('value') or 0 for reply_edit in reply_edits)
 
-    def get_pending_message(chat_notes, chat_replies):
+    # the state of a reply of the assistant: an answer can read like the placeholder, the apology or the wait message,
+    # e.g. when the committee member asked for that text, so the state of the request recorded in the reply edit
+    # decides; the replies without a request, like the limit message, and the answers of the chats created before
+    # gateway_request only have their text
+    def is_pending(reply, request_state):
+        return reply.content['message']['value'] == THINKING_MESSAGE and request_state != 'answered'
+
+    def is_answer(reply, request_state):
+        return request_state == 'answered' or (request_state is None and reply.content['message']['value'] not in (THINKING_MESSAGE, ERROR_MESSAGE, LIMIT_MESSAGE, UNAVAILABLE_MESSAGE, WAIT_MESSAGE))
+
+    def is_wait_reply(reply, request_state):
+        return request_state is None and reply.content['message']['value'] == WAIT_MESSAGE
+
+    def get_pending_message(chat_notes, chat_replies, request_states):
         # an earlier message of the chat still waiting for its answer; both runs of two messages sent at the same time
         # order them the same way, by creation date and then by id, so one of them is answered
         message = next((note for note in chat_notes if note.id == edit.note.id), None)
@@ -119,11 +131,7 @@ def process(client, edit, invitation):
             if note.signatures[0] == assistant_id or (note.tcdate, note.id) >= (message.tcdate, message.id) or now - note.tcdate >= PENDING_TIMEOUT:
                 continue
             reply = chat_replies.get(note.id)
-            if not reply:
-                return note
-            # an answer can read like the placeholder, e.g. when the committee member asked for that text, but the
-            # edit of the reply records the answered request
-            if reply.content['message']['value'] == THINKING_MESSAGE and (client.get_note_edits(note_id=reply.id)[0].content or {}).get('gateway_request', {}).get('value') != 'answered':
+            if not reply or is_pending(reply, request_states.get(reply.id)):
                 return note
         return None
 
@@ -133,8 +141,11 @@ def process(client, edit, invitation):
         chat_notes = client.get_all_notes(invitation=invitation.id, sort='tcdate:asc')
         # the reply of the assistant to each message
         chat_replies = { note.replyto: note for note in chat_notes if note.signatures[0] == assistant_id }
+        # the edits of the replies record the state of their request and their usage
+        reply_edits = [chat_edit for chat_edit in client.get_note_edits(invitation=invitation.id) if chat_edit.signatures[0] == assistant_id]
+        request_states = { reply_edit.note.id: (reply_edit.content or {}).get('gateway_request', {}).get('value') for reply_edit in reply_edits }
 
-        pending_message = get_pending_message(chat_notes, chat_replies)
+        pending_message = get_pending_message(chat_notes, chat_replies, request_states)
         if pending_message:
             print(f'the earlier message {pending_message.id} is waiting for its answer, this message is not answered')
             return WAIT_MESSAGE, None, None, None
@@ -156,7 +167,7 @@ def process(client, edit, invitation):
 
         used_tokens = 0
         if token_limit is not None:
-            used_tokens = get_used_tokens()
+            used_tokens = get_used_tokens(reply_edits)
             print(f'tokens used in the chat: {used_tokens} of {token_limit}')
             if used_tokens >= token_limit:
                 return LIMIT_MESSAGE, None, None, None
@@ -232,22 +243,22 @@ def process(client, edit, invitation):
 
             context.append({ 'type': 'text', 'text': 'Forum replies:\n\n' + ('\n\n---\n\n'.join(replies) if replies else 'There are no replies in the forum yet.') })
 
-        # the conversation up to and including the message being answered, oldest first
-        # the messages sent while another one was waiting for its answer are left out, they are sent again
-        waiting_message_ids = { message_id for message_id, reply in chat_replies.items() if reply.content['message']['value'] == WAIT_MESSAGE }
+        # the conversation up to and including the message being answered, oldest first: each earlier message with its
+        # answer, which is saved after a later message when two messages are sent at the same time. The messages sent
+        # while another one was waiting for its answer are left out, they are sent again
         messages = []
         for note in chat_notes:
-            text = note.content.get('message', {}).get('value', '')
             if note.signatures[0] == assistant_id:
-                # skip the replies that were never completed
-                if text not in (THINKING_MESSAGE, ERROR_MESSAGE, LIMIT_MESSAGE, UNAVAILABLE_MESSAGE, WAIT_MESSAGE):
-                    # without the usage line, the last match since the answer can have its own horizontal rules
-                    messages.append({ 'role': 'assistant', 'content': text.rsplit(USAGE_PREFIX, 1)[0] })
-            elif note.id not in waiting_message_ids:
-                messages.append({ 'role': 'user', 'content': text })
-
+                continue
+            reply = chat_replies.get(note.id)
+            if reply and is_wait_reply(reply, request_states.get(reply.id)):
+                continue
+            messages.append({ 'role': 'user', 'content': note.content.get('message', {}).get('value', '') })
             if note.id == edit.note.id:
                 break
+            if reply and is_answer(reply, request_states.get(reply.id)):
+                # without the usage line, the last match since the answer can have its own horizontal rules
+                messages.append({ 'role': 'assistant', 'content': reply.content['message']['value'].rsplit(USAGE_PREFIX, 1)[0] })
 
         if messages and messages[0]['role'] == 'user':
             messages[0]['content'] = context + [{ 'type': 'text', 'text': messages[0]['content'] }]
