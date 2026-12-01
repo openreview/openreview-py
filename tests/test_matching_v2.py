@@ -940,3 +940,15 @@ class TestMatching():
         affinity_scores = pc_client.get_edges_count(invitation=venue.id + '/Reviewers_Mentors/-/Affinity_Score')
         assert affinity_scores == 6
 
+    def test_bad_affinity_scores_keep_existing_scores(self, venue, pc_client):
+
+        byte_stream = '~Reviewer_Venue1,ac1_venue@cmu.edu,0.5\nr2_venue@google.com,ac2_venue@umass.edu,not_a_score\n'.encode()
+
+        with pytest.raises(ValueError, match='not_a_score'):
+            venue.setup_committee_matching(committee_id=venue.id + '/Reviewers_Mentors',
+            compute_affinity_scores=byte_stream,
+            alternate_matching_group=venue.id + '/Reviewers_Mentees')
+
+        affinity_scores = pc_client.get_edges_count(invitation=venue.id + '/Reviewers_Mentors/-/Affinity_Score')
+        assert affinity_scores == 6
+
