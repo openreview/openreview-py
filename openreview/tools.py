@@ -256,7 +256,7 @@ def get_profiles(client, ids_or_emails, with_publications=False, with_relations=
     profile_by_id_or_email = {}
 
     def process_profile(profile, email=None):
-        profile_by_id[profile.id] = profile
+        profile = profile_by_id.setdefault(profile.id, profile)
         for name in profile.content.get("names", []):
             if name.get("username"):
                 profile_by_id_or_email[name.get("username")] = profile

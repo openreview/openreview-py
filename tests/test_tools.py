@@ -964,6 +964,113 @@ class TestTools():
         assert profiles['test_user@mail.com'].id == 'test_user@mail.com'
         assert profiles['~Test_Name1'] is None
 
+    def test_get_profiles_aliases_share_publications_and_relations(self, openreview_client):
+
+        openreview_client.post_group_edit(
+            invitation = 'openreview.net/-/Edit',
+            signatures = ['~Super_User1'],
+            group = openreview.api.Group(
+                id = 'ProfileAliases',
+                members = [],
+                signatures = ['~Super_User1'],
+                signatories = ['ProfileAliases'],
+                readers = ['everyone'],
+                writers = ['ProfileAliases']
+            ))
+
+        openreview_client.post_invitation_edit(
+            invitations = 'openreview.net/-/Edit',
+            readers = ['everyone'],
+            writers = ['~Super_User1'],
+            signatures = ['~Super_User1'],
+            invitation = openreview.api.Invitation(
+                id = 'ProfileAliases/-/Submission',
+                readers = ['everyone'],
+                writers = ['~Super_User1'],
+                signatures = ['~Super_User1'],
+                invitees = ['everyone'],
+                edit = {
+                    'readers': ['everyone'],
+                    'writers': ['~Super_User1'],
+                    'signatures': { 'param': { 'regex': '~.*' } },
+                    'note': {
+                        'readers': ['everyone'],
+                        'writers': ['~Super_User1'],
+                        'signatures': ['~Super_User1'],
+                        'content': {
+                            'title': {
+                                'value': {
+                                    'param': {
+                                        'type': 'string',
+                                        'regex': '.*'
+                                    }
+                                }
+                            },
+                            'authorids': {
+                                'value': {
+                                    'param': {
+                                        'type': 'string[]',
+                                        'regex': '~.*'
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+        )
+
+        note_edit = openreview_client.post_note_edit(
+            invitation = 'ProfileAliases/-/Submission',
+            signatures = ['~Super_User1'],
+            note = openreview.api.Note(
+                content = {
+                    'title': { 'value': 'Paper by a profile with two confirmed emails' },
+                    'authorids': { 'value': ['~SomeFirstName_User1', '~First_Last1'] }
+                }
+            )
+        )
+        publication_id = note_edit['note']['id']
+
+        profile = openreview_client.get_profile('~SomeFirstName_User1')
+        profile.content['relations'] = profile.content.get('relations', []) + [{
+            'relation': 'Coauthor',
+            'name': 'First Last',
+            'email': 'user@gmail.com',
+            'start': 2020,
+            'end': None
+        }]
+        openreview_client.post_profile(profile)
+
+        profiles = openreview.tools.get_profiles(
+            openreview_client,
+            ['test@mail.com', 'alternate@mail.com', '~Another_Name1'],
+            with_publications=True,
+            with_relations=True,
+            as_dict=True,
+            publications_select=openreview.tools.CONFLICT_PUBLICATION_FIELDS
+        )
+        profile = profiles['~Another_Name1']
+        assert profile.id == '~SomeFirstName_User1'
+        assert profiles['test@mail.com'] is profile
+        assert profiles['alternate@mail.com'] is profile
+        assert publication_id in [publication.id for publication in profile.content['publications']]
+        coauthor_relation = [relation for relation in profile.content['relations'] if relation.get('email') == 'user@gmail.com'][0]
+        assert coauthor_relation['profile_id'] == '~First_Last1'
+
+        coauthor_conflict_index = openreview.tools.build_conflict_index(openreview.tools.get_profiles_info(openreview_client, ['~First_Last1']).values())
+
+        for emails in [['test@mail.com', 'alternate@mail.com'], ['alternate@mail.com', 'test@mail.com']]:
+            profiles_info = openreview.tools.get_profiles_info(openreview_client, emails + ['~SomeFirstName_User1', '~Another_Name1'], batch_size=2)
+            info = profiles_info['~SomeFirstName_User1']
+            assert info['id'] == '~SomeFirstName_User1'
+            assert publication_id in info['publications']
+            assert '~First_Last1' in info['relations']
+            assert profiles_info['test@mail.com'] is info
+            assert profiles_info['alternate@mail.com'] is info
+            assert profiles_info['~Another_Name1'] is info
+            assert openreview.tools.get_conflicted_ids(coauthor_conflict_index, [profiles_info[emails[0]]]) == {'~First_Last1'}
+
 
     def test_filter_by_publications(self, test_client):
         
