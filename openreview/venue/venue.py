@@ -2153,9 +2153,9 @@ Total Errors: {len(errors)}
 
             for assignment in assignments:
 
-                submission = submission_by_id[assignment['head']]
+                submission = submission_by_id.get(assignment['head'])
 
-                if submission.content['venueid']['value'] in ignore_venue_ids:
+                if not submission or submission.content['venueid']['value'] in ignore_venue_ids:
                     continue
 
                 anon_group_id = reviewer_anon_groups[f'{venue_id}/{submission_name}{submission.number}/{reviewer_id}']
@@ -2304,9 +2304,9 @@ Total Errors: {len(errors)}
 
             for assignment in assignments:
 
-                submission = submission_by_id[assignment['head']]
+                submission = submission_by_id.get(assignment['head'])
 
-                if submission.content['venueid']['value'] in ignore_venue_ids:
+                if not submission or submission.content['venueid']['value'] in ignore_venue_ids:
                     continue
 
                 if 'cdate' not in assignment:
