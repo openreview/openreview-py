@@ -163,6 +163,22 @@ class TestMatching():
         venue.submission_stage.exp_date = datetime.datetime.now() + datetime.timedelta(seconds = 90)
         venue.create_submission_stage()
         helpers.await_queue_edit(openreview_client, f'{venue.id}/-/Post_Submission-0-0')
+
+        celeste_profile = openreview.tools.get_profiles(openreview_client, ['~Celeste_MartinezG1'], with_publications=True, publications_select=openreview.tools.CONFLICT_PUBLICATION_FIELDS)[0]
+        assert len(celeste_profile.content['publications']) == 3
+        for publication in celeste_profile.content['publications']:
+            assert publication.tcdate
+            assert list(publication.content.keys()) == ['venueid']
+            assert publication.content['venueid']['value'] == venue.get_submission_venue_id()
+
+        profiles_info = openreview.tools.get_profiles_info(openreview_client, ['~Celeste_MartinezG1', 'celeste@mailten.com', '~Author_A1', '~Not_Found1'], batch_size=2)
+        assert set(profiles_info.keys()) == {'~Celeste_MartinezG1', 'celeste@mailten.com', '~Author_A1'}
+        assert profiles_info['~Celeste_MartinezG1'] is profiles_info['celeste@mailten.com']
+        assert profiles_info['~Celeste_MartinezG1']['publications'] == { publication.id for publication in celeste_profile.content['publications'] }
+        assert profiles_info['~Author_A1']['id'] == '~Author_A1'
+        assert profiles_info['~Author_A1']['publications'] == { note_1['note']['id'] }
+        assert 'cmu.edu' in profiles_info['~Author_A1']['domains']
+
         # Set up reviewer matching
         venue.setup_committee_matching(committee_id=venue.get_area_chairs_id())
         venue.setup_committee_matching(committee_id=venue.get_reviewers_id(), compute_conflicts=True)

@@ -883,6 +883,37 @@ class TestTools():
         conflicts = openreview.tools.get_conflicts([independent_and_affiliated], independent1)
         assert len(conflicts) == 0
 
+    def test_conflict_index(self):
+
+        users_info = [
+            { 'id': '~Same_Domain1', 'domains': ['cmu.edu'], 'relations': set(), 'publications': set() },
+            { 'id': '~Coauthor_Of_Author1', 'domains': ['mit.edu'], 'relations': set(), 'publications': {'paper1'} },
+            { 'id': '~Related_To_Author1', 'domains': [], 'relations': {'~Author_One1'}, 'publications': set() },
+            { 'id': '~Author_Relation1', 'domains': [], 'relations': set(), 'publications': set() },
+            { 'id': '~Author_Two1', 'domains': [], 'relations': set(), 'publications': set() },
+            { 'id': '~No_Conflict1', 'domains': ['umass.edu'], 'relations': {'~Someone_Else1'}, 'publications': {'paper2'} },
+            { 'id': '~Same_Domain1', 'domains': ['cmu.edu'], 'relations': set(), 'publications': set() }
+        ]
+
+        conflict_index = openreview.tools.build_conflict_index(users_info)
+        assert conflict_index['domains']['cmu.edu'] == ['~Same_Domain1']
+
+        authors_info = [
+            { 'id': '~Author_One1', 'domains': ['cs.cmu.edu', 'cmu.edu'], 'relations': {'~Author_Relation1'}, 'publications': {'paper1', 'paper3'} },
+            { 'id': '~Author_Two1', 'domains': [], 'relations': set(), 'publications': set() }
+        ]
+
+        assert openreview.tools.get_conflicted_ids(conflict_index, authors_info) == {
+            '~Same_Domain1',
+            '~Coauthor_Of_Author1',
+            '~Related_To_Author1',
+            '~Author_Relation1',
+            '~Author_Two1'
+        }
+
+        assert openreview.tools.get_conflicted_ids(conflict_index, []) == set()
+        assert openreview.tools.get_conflicted_ids(openreview.tools.build_conflict_index([]), authors_info) == set()
+
     def test_group(self, openreview_client):
 
         assert openreview.tools.get_group(openreview_client, '~Super_User1')
@@ -1012,6 +1043,15 @@ class TestTools():
 
         filtered_publications = openreview.tools.filter_publications_by_year(publications, 2018)
         assert len(filtered_publications) == 0
+
+        publications_without_content = [
+            openreview.api.Note(
+                id = '7',
+                cdate = openreview.tools.datetime_millis(datetime.datetime(2016, 4, 30))
+            )
+        ]
+        assert openreview.tools.filter_publications_by_year(publications_without_content, 2015) == {'7'}
+        assert openreview.tools.filter_publications_by_year(publications_without_content, 2016) == set()
 
     def test_percentile_empty_data_raises(self):
         with pytest.raises(ValueError, match="data must be non-empty"):

@@ -320,119 +320,105 @@ class Matching(object):
         invitation = self.venue.invitation_builder.save_invitation(invitation, replacement=True)
         return invitation
 
-    def _build_conflicts(self, submissions, user_profiles, get_profile_info, compute_conflicts_n_years):
+    def _build_conflicts(self, submissions, policy, compute_conflicts_n_years):
         if self.alternate_matching_group:
             return
-        return self._build_note_conflicts(submissions, user_profiles, get_profile_info, compute_conflicts_n_years)
+        return self._build_note_conflicts(submissions, policy, compute_conflicts_n_years)
 
-    def _build_note_conflicts(self, submissions, user_profiles, get_profile_info, compute_conflicts_n_years):
+    def _build_note_conflicts(self, submissions, policy, compute_conflicts_n_years):
         invitation = self._create_edge_invitation(self.venue.get_conflict_score_id(self.match_group.id))
-        invitation_id = invitation.id
-        print(invitation_id)
-        # Get profile info from the match group
-        info_function = tools.info_function_builder(get_profile_info)
-        user_profiles_info = [info_function(p, compute_conflicts_n_years) for p in user_profiles]
-        # Get profile info from all the authors
-        all_authorids = []
-        for submission in submissions:
-            authorids = submission.authorids
-            all_authorids = all_authorids + authorids
+        print(invitation.id)
 
-        author_profile_by_id = tools.get_profiles(self.client, list(set(all_authorids)), with_publications=True, with_relations=True, as_dict=True)
+        user_ids, heads, tails = self._compute_note_conflicts(submissions, policy, compute_conflicts_n_years)
 
-        ## for AC conflicts, check SAC conflicts too
-        sac_user_info_by_id = {}
+        self.client.delete_edges(invitation.id)
+
+        openreview.tools.post_bulk_edges_from_iterator(client=self.client, edges=self._iter_conflict_edges(invitation, submissions, user_ids, heads, tails))
+
+        return invitation
+
+    def _compute_note_conflicts(self, submissions, policy, compute_conflicts_n_years):
+        user_info_by_id = tools.get_profiles_info(self.client, self.match_group.members, policy, compute_conflicts_n_years)
+        user_conflict_index = tools.build_conflict_index(user_info_by_id.values())
+        user_ids = list(dict.fromkeys(info['id'] for info in user_info_by_id.values()))
+        user_index_by_id = { user_id: index for index, user_id in enumerate(user_ids) }
+
+        author_info_by_id = tools.get_profiles_info(self.client, [authorid for submission in submissions for authorid in submission.authorids], policy, compute_conflicts_n_years)
+
+        acs_by_sac = {}
+        sacs_by_pc = {}
+        sac_conflict_index = None
+        pc_conflict_index = None
         if self.is_area_chair:
-            sacs_by_ac =  { g['id']['head']: [v['tail'] for v in g['values']] for g in self.client.get_grouped_edges(invitation=self.venue.get_assignment_id(self.senior_area_chairs_id, deployed=True), groupby='head', select=None, domain=self.venue.venue_id) }
-            if sacs_by_ac:
-                sac_user_profiles = openreview.tools.get_profiles(self.client, self.client.get_group(self.senior_area_chairs_id).members, with_publications=True, with_relations=True)
+            sacs_by_ac = { g['id']['head']: [v['tail'] for v in g['values']] for g in self.client.get_grouped_edges(invitation=self.venue.get_assignment_id(self.senior_area_chairs_id, deployed=True), groupby='head', select=None, domain=self.venue.venue_id) }
+            for ac, sacs in sacs_by_ac.items():
+                if ac in user_index_by_id:
+                    for sac in sacs:
+                        acs_by_sac.setdefault(sac, []).append(ac)
+
+            if acs_by_sac:
+                sac_members = self.client.get_group(self.senior_area_chairs_id).members
                 if self.sac_profile_info:
-                    info_funcion = tools.info_function_builder(self.sac_profile_info)
-                    sac_user_info_by_id = { p.id: info_funcion(p, self.sac_n_years, self.venue.get_submission_venue_id()) for p in sac_user_profiles }
+                    sac_info_by_id = tools.get_profiles_info(self.client, sac_members, self.sac_profile_info, self.sac_n_years, self.venue.get_submission_venue_id(), publications_select=None)
                 else:
-                    sac_user_info_by_id = { p.id: info_function(p, compute_conflicts_n_years) for p in sac_user_profiles }
+                    sac_info_by_id = tools.get_profiles_info(self.client, sac_members, policy, compute_conflicts_n_years)
+                sac_conflict_index = tools.build_conflict_index(sac_info_by_id.values())
 
-            pcs_by_sac = { g['id']['head']: g['values'][0]['tail'] for g in self.client.get_grouped_edges(invitation=self.venue.get_assignment_id(self.venue.get_program_chairs_id(), deployed=True), groupby='head', select=None, domain=self.venue.venue_id) }
-            if pcs_by_sac:
-                pc_user_profiles = openreview.tools.get_profiles(self.client, self.client.get_group(self.venue.get_program_chairs_id()).members, with_publications=True, with_relations=True)   
-                pc_user_info_by_id = { p.id: info_function(p, compute_conflicts_n_years) for p in pc_user_profiles }
+                pcs_by_sac = { g['id']['head']: g['values'][0]['tail'] for g in self.client.get_grouped_edges(invitation=self.venue.get_assignment_id(self.venue.get_program_chairs_id(), deployed=True), groupby='head', select=None, domain=self.venue.venue_id) }
+                for sac, pc in pcs_by_sac.items():
+                    if sac in acs_by_sac:
+                        sacs_by_pc.setdefault(pc, []).append(sac)
 
-        edges = []
+                if sacs_by_pc:
+                    pc_info_by_id = tools.get_profiles_info(self.client, self.client.get_group(self.venue.get_program_chairs_id()).members, policy, compute_conflicts_n_years)
+                    pc_conflict_index = tools.build_conflict_index(pc_info_by_id.values())
 
-        for submission in tqdm(submissions, total=len(submissions), desc='_build_conflicts'):
-            # Get author profiles
-            authorids = submission.authorids
-
-            # Extract domains from each authorprofile
-            author_ids = set()
-            author_domains = set()
-            author_relations = set()
-            author_publications = set()
-            for authorid in authorids:
-                if author_profile_by_id.get(authorid):
-                    author_info = info_function(author_profile_by_id[authorid], compute_conflicts_n_years)
-                    author_ids.add(author_info['id'])
-                    author_domains.update(author_info['domains'])
-                    author_relations.update(author_info['relations'])
-                    author_publications.update(author_info['publications'])
+        heads = array('I')
+        tails = array('I')
+        for submission_index, submission in enumerate(tqdm(submissions, desc='_build_conflicts')):
+            authors_info = []
+            for authorid in submission.authorids:
+                author_info = author_info_by_id.get(authorid)
+                if author_info:
+                    authors_info.append(author_info)
                 else:
                     print(f'Profile not found: {authorid}')
 
-            # Compute conflicts for each user and all the paper authors
-            for user_info in user_profiles_info:
-                conflicts = set()
-                conflicts.update(author_ids.intersection(set([user_info['id']])))
-                conflicts.update(author_domains.intersection(user_info['domains']))
-                conflicts.update(author_relations.intersection([user_info['id']]))
-                conflicts.update(author_ids.intersection(user_info['relations']))
-                conflicts.update(author_publications.intersection(user_info['publications']))
+            conflicted_ids = tools.get_conflicted_ids(user_conflict_index, authors_info)
 
-                ## Transfer SAC conflicts
-                if len(conflicts) == 0 and self.is_area_chair:
-                    assigned_sacs = sacs_by_ac.get(user_info['id'], [])
-                    for sac in assigned_sacs:
-                        sac_info = sac_user_info_by_id.get(sac)
-                        if sac_info:
-                            conflicts.update(author_ids.intersection(set([sac_info['id']])))
-                            conflicts.update(author_domains.intersection(sac_info['domains']))
-                            conflicts.update(author_relations.intersection([sac_info['id']]))
-                            conflicts.update(author_ids.intersection(sac_info['relations']))
-                            conflicts.update(author_publications.intersection(sac_info['publications']))
+            if sac_conflict_index:
+                for sac in tools.get_conflicted_ids(sac_conflict_index, authors_info):
+                    conflicted_ids.update(acs_by_sac.get(sac, []))
 
-                ## Transfer PC conflicts
-                if len(conflicts) == 0 and self.is_area_chair and pcs_by_sac:
-                    assigned_pcs = [pcs_by_sac.get(sac) for sac in assigned_sacs]
-                    for pc in assigned_pcs:
-                        pc_info = pc_user_info_by_id.get(pc)
-                        if pc_info:
-                            conflicts.update(author_ids.intersection(set([pc_info['id']])))                            
-                            conflicts.update(author_domains.intersection(pc_info['domains']))
-                            conflicts.update(author_relations.intersection([pc_info['id']]))
-                            conflicts.update(author_ids.intersection(pc_info['relations']))
-                            conflicts.update(author_publications.intersection(pc_info['publications']))
+            if pc_conflict_index:
+                for pc in tools.get_conflicted_ids(pc_conflict_index, authors_info):
+                    for sac in sacs_by_pc.get(pc, []):
+                        conflicted_ids.update(acs_by_sac[sac])
 
-                if conflicts:
-                    edges.append(Edge(
-                        invitation=invitation_id,
-                        head=submission.id,
-                        tail=user_info['id'],
-                        weight=-1,
-                        label='Conflict',
-                        readers=self._get_edge_readers(
-                            invitation=invitation,
-                            tail=user_info['id'],
-                            number=submission.number
-                        ),
-                        writers=[self.venue.id],
-                        signatures=[self.venue.id]
-                    ))
+            for user_index in sorted(user_index_by_id[user_id] for user_id in conflicted_ids):
+                heads.append(submission_index)
+                tails.append(user_index)
 
-        ## Delete previous conflicts
-        self.client.delete_edges(invitation_id)
+        return user_ids, heads, tails
 
-        openreview.tools.post_bulk_edges(client=self.client, edges=edges)
-
-        return invitation
+    def _iter_conflict_edges(self, invitation, submissions, user_ids, heads, tails):
+        for submission_index, user_index in zip(heads, tails):
+            submission = submissions[submission_index]
+            user_id = user_ids[user_index]
+            yield Edge(
+                invitation=invitation.id,
+                head=submission.id,
+                tail=user_id,
+                weight=-1,
+                label='Conflict',
+                readers=self._get_edge_readers(
+                    invitation=invitation,
+                    tail=user_id,
+                    number=submission.number
+                ),
+                writers=[self.venue.id],
+                signatures=[self.venue.id]
+            )
 
     def _build_custom_max_papers(self, user_profiles):
         invitation=self._create_edge_invitation(self.venue.get_custom_max_papers_id(self.match_group.id))
@@ -1033,7 +1019,7 @@ class Matching(object):
                 'WARNING: not all reviewers have been converted to profile IDs.',
                 'Members without profiles will not have metadata created.')
 
-        user_profiles = openreview.tools.get_profiles(client, self.match_group.members, with_publications=compute_conflicts, with_relations=compute_conflicts)
+        user_profiles = openreview.tools.get_profiles(client, self.match_group.members)
 
         submissions = self._get_submissions()
 
@@ -1094,7 +1080,7 @@ class Matching(object):
 
         if compute_conflicts:
             func_to_get_profile = openreview.tools.get_neurips_profile_info if compute_conflicts == 'NeurIPS' else openreview.tools.get_comprehensive_profile_info if compute_conflicts == 'Comprehensive' else openreview.tools.get_profile_info
-            self._build_conflicts(submissions, user_profiles, func_to_get_profile, compute_conflicts_n_years)
+            self._build_conflicts(submissions, func_to_get_profile, compute_conflicts_n_years)
 
         if venue.automatic_reviewer_assignment:
             invitation = self._create_edge_invitation(venue.get_assignment_id(self.match_group.id))
