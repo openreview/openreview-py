@@ -1825,7 +1825,8 @@ class OpenReviewClient(object):
             details = None,
             sort = None,
             with_count=None,
-            stream=None
+            stream=None,
+            select=None
             ):
         """
         Gets list of Note objects based on the filters provided. The Notes that will be returned match all the criteria passed in the parameters.
@@ -1873,6 +1874,8 @@ class OpenReviewClient(object):
         :type details: optional
         :param sort: Sorts the output by field depending on the string passed. Possible values: number, cdate, ddate, tcdate, tmdate, replyCount (Invitation id needed in the invitation field).
         :type sort: str, optional
+        :param select: Comma-separated list of fields to include in each Note, e.g. ``id,cdate,content.year``.
+        :type select: str, optional
 
         :return: List of Notes
         :rtype: list[Note]
@@ -1929,6 +1932,8 @@ class OpenReviewClient(object):
             params['count'] = with_count
         if stream is not None:
             params['stream'] = stream
+        if select is not None:
+            params['select'] = select
 
         response = self.session.get(self.notes_url, params=tools.format_params(params), headers = self.headers)
         response = self.__handle_response(response)
