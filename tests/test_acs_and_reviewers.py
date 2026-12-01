@@ -826,8 +826,6 @@ For more details, please check the following links:
         assert openreview_client.get_invitation('EFGH.cc/2025/Conference/-/Action_Editors_Assignment_Deployment/Dates')
         assert openreview_client.get_invitation('EFGH.cc/2025/Conference/-/Action_Editors_Assignment_Deployment/Match')
 
-        assert False
-
         #submit Assignment_Configuration
         config_note = openreview_client.post_note_edit(
             invitation='EFGH.cc/2025/Conference/Action_Editors/-/Assignment_Configuration',
