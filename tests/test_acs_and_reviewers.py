@@ -43,7 +43,7 @@ class TestSimpleDualAnonymous():
                     'venue_website_url': { 'value': 'https://efgh.cc/Conferences/2025' },
                     'location': { 'value': 'Minnetonka, Minnesota' },
                     'venue_start_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(weeks=52)) },
-                    'program_chair_emails': { 'value': ['programchair@efgh.cc'] },
+                    'program_chair_emails': { 'value': ['~ProgramChair_EFGH1'] },
                     'contact_email': { 'value': 'efgh2025.programchairs@gmail.com' },
                     'submission_start_date': { 'value': openreview.tools.datetime_millis(now) },
                     'submission_deadline': { 'value': openreview.tools.datetime_millis(due_date) },
@@ -112,7 +112,7 @@ class TestSimpleDualAnonymous():
         group = openreview.tools.get_group(openreview_client, 'EFGH.cc')
 
         group = openreview.tools.get_group(openreview_client, 'EFGH.cc/2025/Conference/Program_Chairs')
-        assert group.members == ['programchair@efgh.cc']
+        assert group.members == ['~ProgramChair_EFGH1']
         assert group.domain == 'EFGH.cc/2025/Conference'
 
         group = openreview.tools.get_group(openreview_client, 'EFGH.cc/2025/Conference/Automated_Administrator')
@@ -820,6 +820,8 @@ For more details, please check the following links:
         assert openreview_client.get_invitation('EFGH.cc/2025/Conference/Action_Editors/-/Custom_User_Demands')
         inv =  openreview_client.get_invitation('EFGH.cc/2025/Conference/Action_Editors/-/Assignment_Configuration')
         assert inv and inv.content['committee_name']['value'] == 'Action_Editors'
+        assert 'FairIR' in inv.edit['note']['content']['solver']['value']['param']['enum']
+        assert 'constraints_specification' in inv.edit['note']['content']
         assert openreview_client.get_invitation('EFGH.cc/2025/Conference/-/Action_Editors_Assignment_Deployment')
         assert openreview_client.get_invitation('EFGH.cc/2025/Conference/-/Action_Editors_Assignment_Deployment/Dates')
         assert openreview_client.get_invitation('EFGH.cc/2025/Conference/-/Action_Editors_Assignment_Deployment/Match')

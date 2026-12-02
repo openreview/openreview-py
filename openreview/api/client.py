@@ -94,7 +94,6 @@ class OpenReviewClient(object):
         self.reference_url = self.baseurl + '/references'
         self.tilde_url = self.baseurl + '/tildeusername'
         self.pdf_url = self.baseurl + '/pdf'
-        self.pdf_revisions_url = self.baseurl + '/references/pdf'
         self.messages_url = self.baseurl + '/messages'
         self.messages_requests_url = self.baseurl + '/messages/requests'
         self.messages_direct_url = self.baseurl + '/messages/direct'
@@ -791,15 +790,15 @@ class OpenReviewClient(object):
 
     def get_pdf(self, id, is_reference=False):
         """
-        Gets the binary content of a pdf using the provided note/reference id
+        Gets the binary content of a pdf using the provided note/note edit id
         If the pdf is not found then this returns an error message with "status":404.
 
-        Use the note id when trying to get the latest pdf version and reference id
+        Use the note id when trying to get the latest pdf version and the note edit id
         when trying to get a previous version of the pdf
 
-        :param id: Note id or Reference id of the pdf
+        :param id: Note id or note edit id of the pdf
         :type id: str
-        :param is_reference: Indicates that the passed id is a reference id instead of a note id
+        :param is_reference: Indicates that the passed id is a note edit id instead of a note id
         :type is_reference: bool, optional
 
         :return: The binary content of a pdf
@@ -817,29 +816,38 @@ class OpenReviewClient(object):
         headers = self.headers.copy()
         headers['content-type'] = 'application/pdf'
 
-        url = self.pdf_revisions_url if is_reference else self.pdf_url
+        url = self.note_edits_url + '/pdf' if is_reference else self.pdf_url
 
         response = self.session.get(url, params=tools.format_params(params), headers = headers)
         response = self.__handle_response(response)
         return response.content
 
-    def get_attachment(self, field_name, id=None, ids=None, group_id=None, invitation_id=None):
+    def get_attachment(self, field_name, id=None, ids=None, group_id=None, invitation_id=None, note_edit_id=None, group_edit_id=None, invitation_edit_id=None):
         """
-        Gets the binary content of a attachment using the provided note id
-        If the pdf is not found then this returns an error message with "status":404.
+        Gets the binary content of an attachment stored in a note, group, invitation or edit
+        If the attachment is not found then this returns an error message with "status":404.
+
+        Use the note, group or invitation id to get the current attachment and an edit id
+        to get the attachment as it was posted in that edit, e.g. a previous version of a pdf
 
         :param field_name: name of the field associated with the attachment file
         :type field_name: str
-        :param id: Note id or Reference id of the pdf
+        :param id: Id of note where attachment is stored
         :type id: str
-        :param ids: List of Note ids or Reference ids. The max number of ids is 50
-        :type id: list[str]
+        :param ids: List of Note ids. The max number of ids is 50
+        :type ids: list[str]
         :param group_id: Id of group where attachment is stored
         :type group_id: str
         :param invitation_id: Id of invitation where attachment is stored
         :type invitation_id: str
+        :param note_edit_id: Id of note edit where attachment is stored
+        :type note_edit_id: str
+        :param group_edit_id: Id of group edit where attachment is stored
+        :type group_edit_id: str
+        :param invitation_edit_id: Id of invitation edit where attachment is stored
+        :type invitation_edit_id: str
 
-        :return: The binary content of a pdf
+        :return: The binary content of the attachment
         :rtype: bytes
 
         Example:
@@ -847,10 +855,12 @@ class OpenReviewClient(object):
         >>> f = get_attachment(id='Place Note-ID here', field_name='pdf')
         >>> with open('output.pdf','wb') as op: op.write(f)
 
+        >>> f = get_attachment(note_edit_id='Place Note-Edit-ID here', field_name='pdf')
+
         """
 
-        if not any([id, ids, group_id, invitation_id]):
-            raise OpenReviewException('Provide exactly one of the following: id, ids, group_id, invitation_id')
+        if not any([id, ids, group_id, invitation_id, note_edit_id, group_edit_id, invitation_edit_id]):
+            raise OpenReviewException('Provide exactly one of the following: id, ids, group_id, invitation_id, note_edit_id, group_edit_id, invitation_edit_id')
 
         params = {}
         params['name'] = field_name
@@ -867,6 +877,15 @@ class OpenReviewClient(object):
         elif invitation_id:
             url = self.invitations_url
             params['id'] = invitation_id
+        elif note_edit_id:
+            url = self.note_edits_url
+            params['id'] = note_edit_id
+        elif group_edit_id:
+            url = self.group_edits_url
+            params['id'] = group_edit_id
+        elif invitation_edit_id:
+            url = self.invitation_edits_url
+            params['id'] = invitation_edit_id
 
         response = self.session.get(url + '/attachment', params=tools.format_params(params), headers = self.headers)
         response = self.__handle_response(response)
@@ -3624,15 +3643,13 @@ class OpenReviewClient(object):
             }
         }
 
+        dataset = {}
         if weight:
-            expertise_request['dataset'] = {
-                'weightSpecification': weight
-            }
-        
+            dataset['weightSpecification'] = weight
         if top_recent_pubs:
-            expertise_request['dataset'] = {
-                'topRecentPubs': top_recent_pubs
-            }
+            dataset['topRecentPubs'] = top_recent_pubs
+        if dataset:
+            expertise_request['dataset'] = dataset
 
         if percentile_selection:
             expertise_request['model']['percentileSelect'] = percentile_selection

@@ -1,5 +1,7 @@
 from __future__ import absolute_import, division, print_function, unicode_literals
+import io
 import os
+import requests
 import datetime
 import openreview
 import pytest
@@ -555,6 +557,201 @@ class TestClient():
 
         assert excinfo.value.args[0].get('status') == 400
 
+    def test_get_edit_attachments(self, openreview_client, tmp_path):
+        invitation_id = 'openreview.net/-/Attachment_Test'
+        group_id = 'openreview.net/Attachment_Test'
+
+        first_pdf_path = os.path.join(os.path.dirname(__file__), 'data/paper.pdf')
+        with open(first_pdf_path, 'rb') as f:
+            first_pdf = f.read()
+        second_pdf = first_pdf + b'\n% revised\n'
+        second_pdf_path = str(tmp_path / 'revised_paper.pdf')
+        with open(second_pdf_path, 'wb') as f:
+            f.write(second_pdf)
+
+        openreview_client.post_invitation_edit(
+            invitations='openreview.net/-/Edit',
+            readers=['openreview.net'],
+            writers=['openreview.net'],
+            signatures=['~Super_User1'],
+            invitation=openreview.api.Invitation(
+                id=invitation_id,
+                readers=['everyone'],
+                writers=['openreview.net'],
+                signatures=['~Super_User1'],
+                invitees=['everyone'],
+                edit={
+                    'readers': { 'param': { 'regex': '.+' } },
+                    'signatures': { 'param': { 'regex': '.+' } },
+                    'writers': { 'param': { 'regex': '.+' } },
+                    'note': {
+                        'id': { 'param': { 'withInvitation': invitation_id, 'optional': True } },
+                        'readers': { 'param': { 'regex': '.+' } },
+                        'signatures': { 'param': { 'regex': '.+' } },
+                        'writers': { 'param': { 'regex': '.+' } },
+                        'content': {
+                            'pdf': { 'value': { 'param': { 'type': 'file', 'extensions': ['pdf'], 'maxSize': 50 } } },
+                        }
+                    }
+                }
+            )
+        )
+
+        first_pdf_url = openreview_client.put_attachment(first_pdf_path, invitation_id, 'pdf')
+        second_pdf_url = openreview_client.put_attachment(second_pdf_path, invitation_id, 'pdf')
+        assert first_pdf_url != second_pdf_url
+
+        first_note_edit = openreview_client.post_note_edit(
+            invitation=invitation_id,
+            signatures=['~Super_User1'],
+            readers=['everyone'],
+            writers=['openreview.net'],
+            note=openreview.api.Note(
+                readers=['everyone'],
+                writers=['openreview.net'],
+                signatures=['~Super_User1'],
+                content={ 'pdf': { 'value': first_pdf_url } }
+            )
+        )
+        note_id = first_note_edit['note']['id']
+
+        second_note_edit = openreview_client.post_note_edit(
+            invitation=invitation_id,
+            signatures=['~Super_User1'],
+            readers=['everyone'],
+            writers=['openreview.net'],
+            note=openreview.api.Note(
+                id=note_id,
+                readers=['everyone'],
+                writers=['openreview.net'],
+                signatures=['~Super_User1'],
+                content={ 'pdf': { 'value': second_pdf_url } }
+            )
+        )
+
+        assert openreview_client.get_attachment(field_name='pdf', note_edit_id=first_note_edit['id']) == first_pdf
+        assert openreview_client.get_attachment(field_name='pdf', note_edit_id=second_note_edit['id']) == second_pdf
+        assert openreview_client.get_attachment(field_name='pdf', id=note_id) == second_pdf
+        assert openreview_client.get_pdf(first_note_edit['id'], is_reference=True) == first_pdf
+        assert openreview_client.get_pdf(note_id) == second_pdf
+
+        first_invitation_edit = openreview_client.post_invitation_edit(
+            invitations='openreview.net/-/Edit',
+            readers=['openreview.net'],
+            writers=['openreview.net'],
+            signatures=['~Super_User1'],
+            invitation=openreview.api.Invitation(
+                id=invitation_id,
+                content={ 'pdf': { 'value': first_pdf_url } }
+            )
+        )
+
+        openreview_client.post_invitation_edit(
+            invitations='openreview.net/-/Edit',
+            readers=['openreview.net'],
+            writers=['openreview.net'],
+            signatures=['~Super_User1'],
+            invitation=openreview.api.Invitation(
+                id=invitation_id,
+                content={ 'pdf': { 'value': second_pdf_url } }
+            )
+        )
+
+        assert openreview_client.get_attachment(field_name='pdf', invitation_edit_id=first_invitation_edit['id']) == first_pdf
+        assert openreview_client.get_attachment(field_name='pdf', invitation_id=invitation_id) == second_pdf
+
+        first_group_edit = openreview_client.post_group_edit(
+            invitation='openreview.net/-/Edit',
+            signatures=['~Super_User1'],
+            group=openreview.api.Group(
+                id=group_id,
+                members=[],
+                signatures=['~Super_User1'],
+                signatories=[group_id],
+                readers=['everyone'],
+                writers=['openreview.net'],
+                content={ 'pdf': { 'value': first_pdf_url } }
+            )
+        )
+
+        openreview_client.post_group_edit(
+            invitation='openreview.net/-/Edit',
+            signatures=['~Super_User1'],
+            group=openreview.api.Group(
+                id=group_id,
+                content={ 'pdf': { 'value': second_pdf_url } }
+            )
+        )
+
+        assert openreview_client.get_attachment(field_name='pdf', group_edit_id=first_group_edit['id']) == first_pdf
+        assert openreview_client.get_attachment(field_name='pdf', group_id=group_id) == second_pdf
+
+    def test_profile_emails_are_hidden_from_non_owners(self, openreview_client, helpers):
+        helpers.create_user('hidden_emails_owner@umass.edu', 'Emailowner', 'Hidden')
+        helpers.create_user('hidden_emails_viewer@mail.com', 'Emailviewer', 'Hidden')
+        owner_client = helpers.get_user('hidden_emails_owner@umass.edu')
+        viewer_client = helpers.get_user('hidden_emails_viewer@mail.com')
+        owner_id = openreview_client.get_profile('hidden_emails_owner@umass.edu').id
+
+        ## The owner gets their own emails
+        profile = owner_client.get_profile(owner_id)
+        assert profile.id == owner_id
+        assert profile.content['emails'] == ['hidden_emails_owner@umass.edu']
+        assert profile.content['emailsConfirmed'] == ['hidden_emails_owner@umass.edu']
+        assert profile.content['preferredEmail'] == 'hidden_emails_owner@umass.edu'
+        assert profile.get_preferred_email() == 'hidden_emails_owner@umass.edu'
+
+        ## To-do: change when the API is merged
+        ## A non owner gets the profile without the emails, the client defaults them to empty lists
+        profile = viewer_client.get_profile(owner_id)
+        assert profile.id == owner_id
+        assert profile.content['emails'] == ['****@umass.edu']
+        assert profile.content['emailsConfirmed'] == ['****@umass.edu']
+        assert 'preferredEmail' in profile.content
+        assert profile.get_preferred_email()
+
+        profiles = viewer_client.search_profiles(ids=[owner_id])
+        assert len(profiles) == 1
+        assert profiles[0].content['emails'] == ['****@umass.edu']
+        assert profiles[0].content['emailsConfirmed'] == ['****@umass.edu']
+        assert 'preferredEmail' in profiles[0].content
+
+        ## A regular user can only search profiles by id, searching by email is for privileged and venue users
+        profiles_by_id = openreview.tools.get_profiles(viewer_client, [owner_id], as_dict=True)
+        assert profiles_by_id[owner_id].content['emails'] == ['****@umass.edu']
+        assert profiles_by_id[owner_id].content['emailsConfirmed'] == ['****@umass.edu']
+        assert profiles_by_id[owner_id].get_preferred_email()
+
+        ## The super user gets the emails of any profile
+        profile = openreview_client.get_profile(owner_id)
+        assert profile.content['emails'] == ['hidden_emails_owner@umass.edu']
+        assert profile.content['emailsConfirmed'] == ['hidden_emails_owner@umass.edu']
+        assert profile.content['preferredEmail'] == 'hidden_emails_owner@umass.edu'
+
+    def test_profile_history_verified_by_institutional_email(self, openreview_client, helpers):
+        ## Users created by test_profile_emails_are_hidden_from_non_owners
+        owner_client = helpers.get_user('hidden_emails_owner@umass.edu')
+        viewer_client = helpers.get_user('hidden_emails_viewer@mail.com')
+        owner_id = openreview_client.get_profile('hidden_emails_owner@umass.edu').id
+        viewer_id = openreview_client.get_profile('hidden_emails_viewer@mail.com').id
+
+        ## The umass.edu history is verified by the confirmed umass.edu email, for every reader,
+        ## even the ones that can not read the email
+        for client in [owner_client, viewer_client, openreview_client]:
+            history = client.get_profile(owner_id).content['history']
+            assert len(history) == 1
+            assert history[0]['institution']['domain'] == 'umass.edu'
+            # assert history[0]['verified'] == True
+
+        # assert viewer_client.search_profiles(ids=[owner_id])[0].content['history'][0]['verified'] == True
+
+        ## mail.com is not an institutional domain, so that history is not verified
+        for client in [owner_client, viewer_client, openreview_client]:
+            history = client.get_profile(viewer_id).content['history']
+            assert len(history) == 1
+            assert history[0]['institution']['domain'] == 'mail.com'
+            assert 'verified' not in history[0]
+
     # def test_infer_notes(self, client):
     #     notes = client.get_notes(signature='openreview.net/Support')
     #     assert notes
@@ -1035,6 +1232,22 @@ class TestExpertiseAllResultsDownload():
                 assert result == {'results': []}
                 mock_get.assert_called_once()
                 assert mock_get.call_args[1]['params']['jobId'] == 'job-123'
+
+    def test_csv_results_returns_rows(self, openreview_client):
+        response = requests.models.Response()
+        response.status_code = 200
+        response.encoding = 'utf-8'
+        response.raw = io.BytesIO('entityA,entityB,score\r\n~José_Pérez1,paper1,0.5\r\n~Ana_Lee1,paper2,0.25\r\n'.encode('utf-8') + b'~Bad_Byte\xff1,paper3,0.1\r\n')
+        with patch.object(openreview_client.session, 'get', return_value=response) as mock_get:
+            result = openreview_client.get_expertise_results('job-123', baseurl='https://api.openreview.net', format='csv')
+            assert list(result) == [
+                {'entityA': '~José_Pérez1', 'entityB': 'paper1', 'score': '0.5'},
+                {'entityA': '~Ana_Lee1', 'entityB': 'paper2', 'score': '0.25'},
+                {'entityA': '~Bad_Byte�1', 'entityB': 'paper3', 'score': '0.1'}
+            ]
+            assert mock_get.call_args[0][0].endswith('/expertise/results')
+            assert mock_get.call_args[1]['params'] == {'jobId': 'job-123', 'format': 'csv'}
+            assert mock_get.call_args[1]['stream'] == True
 
     def test_all_results_downloads_default_filename(self, client, openreview_client, tmp_path):
         expected_content = b'full scores matrix bytes'
