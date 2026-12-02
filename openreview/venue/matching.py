@@ -335,9 +335,13 @@ class Matching(object):
 
         user_profiles_info = list({ info_by_id_or_email[member]['id']: info_by_id_or_email[member] for member in self.match_group.members if member in info_by_id_or_email }.values())
         print(f'Computing conflicts of {len(submissions)} submissions with {len(user_profiles_info)} committee members')
+        users_conflict_index = self._build_conflict_index(user_profiles_info)
 
         ## for AC conflicts, check SAC conflicts too
-        sac_user_info_by_id = {}
+        sac_profiles_info = []
+        pc_profiles_info = []
+        user_indexes_by_sac = {}
+        user_indexes_by_pc = {}
         if self.is_area_chair:
             sacs_by_ac =  { g['id']['head']: [v['tail'] for v in g['values']] for g in self.client.get_grouped_edges(invitation=self.venue.get_assignment_id(self.senior_area_chairs_id, deployed=True), groupby='head', select=None, domain=self.venue.venue_id) }
             if sacs_by_ac:
@@ -345,15 +349,26 @@ class Matching(object):
                 sac_user_profiles =openreview.tools.get_profiles(self.client, self.client.get_group(self.senior_area_chairs_id).members, with_publications=True, with_relations=True, publications_select=None if self.sac_profile_info else tools.CONFLICT_PUBLICATION_FIELDS)
                 if self.sac_profile_info:
                     info_funcion = tools.info_function_builder(self.sac_profile_info)
-                    sac_user_info_by_id = { p.id: info_funcion(p, self.sac_n_years, self.venue.get_submission_venue_id()) for p in sac_user_profiles }
+                    sac_profiles_info = [ info_funcion(p, self.sac_n_years, self.venue.get_submission_venue_id()) for p in sac_user_profiles ]
                 else:
-                    sac_user_info_by_id = { p.id: info_function(p, compute_conflicts_n_years) for p in sac_user_profiles }
+                    sac_profiles_info = [ info_function(p, compute_conflicts_n_years) for p in sac_user_profiles ]
 
             pcs_by_sac = { g['id']['head']: g['values'][0]['tail'] for g in self.client.get_grouped_edges(invitation=self.venue.get_assignment_id(self.venue.get_program_chairs_id(), deployed=True), groupby='head', select=None, domain=self.venue.venue_id) }
             if pcs_by_sac:
                 print('Getting the conflict info of the program chairs')
                 pc_user_profiles =openreview.tools.get_profiles(self.client, self.client.get_group(self.venue.get_program_chairs_id()).members, with_publications=True, with_relations=True, publications_select=tools.CONFLICT_PUBLICATION_FIELDS)
-                pc_user_info_by_id = { p.id: info_function(p, compute_conflicts_n_years) for p in pc_user_profiles }
+                pc_profiles_info = [ info_function(p, compute_conflicts_n_years) for p in pc_user_profiles ]
+
+            for ac, assigned_sacs in sacs_by_ac.items():
+                for user_index in users_conflict_index['id'].get(ac, ()):
+                    for sac in assigned_sacs:
+                        user_indexes_by_sac.setdefault(sac, []).append(user_index)
+                        pc = pcs_by_sac.get(sac)
+                        if pc:
+                            user_indexes_by_pc.setdefault(pc, []).append(user_index)
+
+        sacs_conflict_index = self._build_conflict_index(sac_profiles_info)
+        pcs_conflict_index = self._build_conflict_index(pc_profiles_info)
 
         heads = array('I')
         tails = array('I')
@@ -377,42 +392,19 @@ class Matching(object):
                 else:
                     print(f'Profile not found: {authorid}')
 
-            # Compute conflicts for each user and all the paper authors
-            for user_index, user_info in enumerate(user_profiles_info):
-                conflicts = set()
-                conflicts.update(author_ids.intersection(set([user_info['id']])))
-                conflicts.update(author_domains.intersection(user_info['domains']))
-                conflicts.update(author_relations.intersection([user_info['id']]))
-                conflicts.update(author_ids.intersection(user_info['relations']))
-                conflicts.update(author_publications.intersection(user_info['publications']))
+            conflicted_user_indexes = self._get_conflicted_indexes(users_conflict_index, author_ids, author_domains, author_relations, author_publications)
 
-                ## Transfer SAC conflicts
-                if len(conflicts) == 0 and self.is_area_chair:
-                    assigned_sacs = sacs_by_ac.get(user_info['id'], [])
-                    for sac in assigned_sacs:
-                        sac_info = sac_user_info_by_id.get(sac)
-                        if sac_info:
-                            conflicts.update(author_ids.intersection(set([sac_info['id']])))
-                            conflicts.update(author_domains.intersection(sac_info['domains']))
-                            conflicts.update(author_relations.intersection([sac_info['id']]))
-                            conflicts.update(author_ids.intersection(sac_info['relations']))
-                            conflicts.update(author_publications.intersection(sac_info['publications']))
+            ## Transfer SAC conflicts
+            for sac_index in self._get_conflicted_indexes(sacs_conflict_index, author_ids, author_domains, author_relations, author_publications):
+                conflicted_user_indexes.update(user_indexes_by_sac.get(sac_profiles_info[sac_index]['id'], ()))
 
-                ## Transfer PC conflicts
-                if len(conflicts) == 0 and self.is_area_chair and pcs_by_sac:
-                    assigned_pcs = [pcs_by_sac.get(sac) for sac in assigned_sacs]
-                    for pc in assigned_pcs:
-                        pc_info = pc_user_info_by_id.get(pc)
-                        if pc_info:
-                            conflicts.update(author_ids.intersection(set([pc_info['id']])))                            
-                            conflicts.update(author_domains.intersection(pc_info['domains']))
-                            conflicts.update(author_relations.intersection([pc_info['id']]))
-                            conflicts.update(author_ids.intersection(pc_info['relations']))
-                            conflicts.update(author_publications.intersection(pc_info['publications']))
+            ## Transfer PC conflicts
+            for pc_index in self._get_conflicted_indexes(pcs_conflict_index, author_ids, author_domains, author_relations, author_publications):
+                conflicted_user_indexes.update(user_indexes_by_pc.get(pc_profiles_info[pc_index]['id'], ()))
 
-                if conflicts:
-                    heads.append(submission_index)
-                    tails.append(user_index)
+            for user_index in sorted(conflicted_user_indexes):
+                heads.append(submission_index)
+                tails.append(user_index)
 
         print(f'Found {len(heads)} conflicts, deleting the previous conflicts')
         ## Delete previous conflicts
@@ -422,6 +414,27 @@ class Matching(object):
         openreview.tools.post_bulk_edges_from_iterator(client=self.client, edges=self._iter_conflict_edges(invitation, submissions, user_profiles_info, heads, tails))
 
         return invitation
+
+    def _build_conflict_index(self, profiles_info):
+        conflict_index = { 'id': {}, 'domains': {}, 'relations': {}, 'publications': {} }
+        for profile_index, profile_info in enumerate(profiles_info):
+            conflict_index['id'].setdefault(profile_info['id'], []).append(profile_index)
+            for field in ['domains', 'relations', 'publications']:
+                for value in profile_info[field]:
+                    conflict_index[field].setdefault(value, []).append(profile_index)
+        return conflict_index
+
+    def _get_conflicted_indexes(self, conflict_index, author_ids, author_domains, author_relations, author_publications):
+        conflicted_indexes = set()
+        for value in author_ids | author_relations:
+            conflicted_indexes.update(conflict_index['id'].get(value, ()))
+        for value in author_domains:
+            conflicted_indexes.update(conflict_index['domains'].get(value, ()))
+        for value in author_ids:
+            conflicted_indexes.update(conflict_index['relations'].get(value, ()))
+        for value in author_publications:
+            conflicted_indexes.update(conflict_index['publications'].get(value, ()))
+        return conflicted_indexes
 
     def _iter_conflict_edges(self, invitation, submissions, user_profiles_info, heads, tails):
         for submission_index, user_index in zip(heads, tails):
