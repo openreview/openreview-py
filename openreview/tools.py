@@ -1585,15 +1585,18 @@ def get_profiles_info(client, ids_or_emails, policy=None, n_years=None, submissi
     """
     info_function = info_function_builder(policy or get_profile_info)
     ids_or_emails = list(dict.fromkeys(ids_or_emails))
+    print(f'Getting the conflict info of {len(ids_or_emails)} ids and emails in batches of {batch_size}')
     info_by_profile_id = {}
     info_by_id_or_email = {}
     for i in range(0, len(ids_or_emails), batch_size):
+        print(f'Loading profiles {i + 1} to {min(i + batch_size, len(ids_or_emails))} of {len(ids_or_emails)}')
         profiles = get_profiles(client, ids_or_emails[i:i+batch_size], with_publications=True, with_relations=True, as_dict=True, publications_select=publications_select)
         for id_or_email, profile in profiles.items():
             if profile:
                 if profile.id not in info_by_profile_id:
                     info_by_profile_id[profile.id] = info_function(profile, n_years, submission_venueid)
                 info_by_id_or_email[id_or_email] = info_by_profile_id[profile.id]
+    print(f'Got the conflict info of {len(info_by_profile_id)} profiles, {len(ids_or_emails) - len(info_by_id_or_email)} ids not found')
     return info_by_id_or_email
 
 def get_conflicts(author_profiles, user_profile, policy='default', n_years=None):
