@@ -373,7 +373,7 @@ class Matching(object):
         heads = array('I')
         tails = array('I')
 
-        for submission_index, submission in enumerate(tqdm(submissions, total=len(submissions), desc='_build_conflicts')):
+        for submission_index, submission in enumerate(tools.progress_bar(submissions, total=len(submissions), desc='_build_conflicts')):
             # Get author profiles
             authorids = submission.authorids
 
@@ -411,7 +411,7 @@ class Matching(object):
         self.client.delete_edges(invitation_id)
 
         print(f'Posting {len(heads)} conflict edges')
-        openreview.tools.post_bulk_edges_from_iterator(client=self.client, edges=self._iter_conflict_edges(invitation, submissions, user_profiles_info, heads, tails))
+        openreview.tools.post_bulk_edges_from_iterator(client=self.client, edges=self._iter_conflict_edges(invitation, submissions, user_profiles_info, heads, tails), total=len(heads))
 
         return invitation
 

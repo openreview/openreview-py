@@ -8,6 +8,7 @@ import io
 import json
 import os
 import shutil
+import sys
 import zipfile
 
 import openreview
@@ -138,6 +139,54 @@ def format_params(params):
 
     return params
 
+class PercentageProgress(tqdm):
+    """
+    tqdm progress bar that prints a full line each time the progress passes a multiple of ``step`` percent, instead of redrawing the bar with carriage returns. When the total is unknown, it prints the count at most once a minute. It also prints the last count when it is closed.
+
+    :param step: percentage between two printed lines.
+    :type step: int
+    """
+    def __init__(self, *args, step=10, **kwargs):
+        self.step = step
+        self.closing = False
+        self.last_bucket = None
+        self.last_n = None
+        kwargs.setdefault('file', sys.stdout)
+        kwargs['leave'] = False
+        super().__init__(*args, **kwargs)
+
+    def close(self):
+        self.closing = True
+        super().close()
+
+    def display(self, msg=None, pos=None):
+        format_dict = self.format_dict
+        if self.total:
+            bucket = int(self.n * 100 // self.total) // self.step
+            bar_format = '{desc}: {percentage:3.0f}% {n_fmt}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}]'
+        else:
+            bucket = int(format_dict['elapsed'] // 60)
+            bar_format = '{desc}: {n_fmt} [{elapsed}, {rate_fmt}]'
+        if bucket != self.last_bucket or (self.closing and self.n != self.last_n):
+            self.last_bucket = bucket
+            self.last_n = self.n
+            print(self.format_meter(**{**format_dict, 'bar_format': bar_format}), file=self.fp, flush=True)
+
+def progress_bar(iterable=None, **kwargs):
+    """
+    Returns a tqdm progress bar. When the OPENREVIEW_PROGRESS_STEP environment variable is set to a positive number, it returns a PercentageProgress that prints one line every OPENREVIEW_PROGRESS_STEP percent, for logs that do not render carriage returns, such as Cloud Run.
+
+    :param iterable: iterable to decorate with the progress bar.
+    :type iterable: iterable, optional
+
+    :return: the progress bar, which also accepts every tqdm keyword argument.
+    :rtype: tqdm
+    """
+    step = int(os.environ.get('OPENREVIEW_PROGRESS_STEP') or 0)
+    if step > 0:
+        return PercentageProgress(iterable, step=step, **kwargs)
+    return tqdm(iterable, **kwargs)
+
 def concurrent_requests(request_func, params, desc='Gathering Responses', max_workers=None, return_exceptions=False, retries=0, retry_max_workers=None):
     """
     Returns a list of results given for each request_func param execution. It shows a progress bar to know the progress of the task.
@@ -169,7 +218,7 @@ def concurrent_requests(request_func, params, desc='Gathering Responses', max_wo
 
     def run_batch(batch_params, workers, batch_desc):
         futures = []
-        gathering_responses = tqdm(total=len(batch_params), desc=batch_desc)
+        gathering_responses = progress_bar(total=len(batch_params), desc=batch_desc)
         batch_results = []
 
         with ThreadPoolExecutor(max_workers=workers) as executor:
@@ -1940,7 +1989,7 @@ def post_bulk_edges(client, edges, batch_size = 50000):
         end = min(i + batch_size, num_edges)
         client.post_edges(edges[i:end])
 
-def post_bulk_edges_from_iterator(client, edges, batch_size = 50000):
+def post_bulk_edges_from_iterator(client, edges, batch_size = 50000, total = None):
     """Post Edges from an iterator in batches with a progress bar.
 
     Takes ``batch_size`` Edges at a time from ``edges`` and posts each chunk
@@ -1954,9 +2003,11 @@ def post_bulk_edges_from_iterator(client, edges, batch_size = 50000):
     :type edges: Iterable[Edge]
     :param batch_size: Number of edges per batch. Default: 50000.
     :type batch_size: int, optional
+    :param total: Number of Edges the iterator yields, used to show the percentage in the progress bar.
+    :type total: int, optional
     """
     edges_iterator = iter(edges)
-    with tqdm(unit='edges') as progress:
+    with progress_bar(total=total, unit='edges', desc='Posting edges') as progress:
         while batch := list(itertools.islice(edges_iterator, batch_size)):
             client.post_edges(batch)
             progress.update(len(batch))

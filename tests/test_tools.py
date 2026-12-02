@@ -392,6 +392,50 @@ class TestTools():
         openreview.tools.post_bulk_edges_from_iterator(client, [0, 1], batch_size=3)
         assert [call.args[0] for call in client.post_edges.call_args_list] == [[0, 1]]
 
+    def test_progress_bar(self, monkeypatch, capsys):
+        monkeypatch.delenv('OPENREVIEW_PROGRESS_STEP', raising=False)
+        progress = openreview.tools.progress_bar(total=8, desc='Loading')
+        assert type(progress) is openreview.tools.tqdm
+        progress.close()
+
+        monkeypatch.setenv('OPENREVIEW_PROGRESS_STEP', '0')
+        progress = openreview.tools.progress_bar(total=8, desc='Loading')
+        assert type(progress) is openreview.tools.tqdm
+        progress.close()
+        capsys.readouterr()
+
+        monkeypatch.setenv('OPENREVIEW_PROGRESS_STEP', '25')
+        progress = openreview.tools.progress_bar(total=8, desc='Loading', mininterval=0, miniters=1)
+        assert type(progress) is openreview.tools.PercentageProgress
+        for _ in range(8):
+            progress.update(1)
+        progress.close()
+        output = capsys.readouterr().out
+        assert '\r' not in output
+        lines = output.splitlines()
+        assert all(line.startswith('Loading: ') for line in lines)
+        assert [line.split()[1:3] for line in lines] == [['0%', '0/8'], ['25%', '2/8'], ['50%', '4/8'], ['75%', '6/8'], ['100%', '8/8']]
+
+        for value in openreview.tools.progress_bar(range(10), desc='Stopping', mininterval=0, miniters=1):
+            if value == 4:
+                break
+        lines = capsys.readouterr().out.splitlines()
+        assert [line.split()[1:3] for line in lines] == [['0%', '0/10'], ['30%', '3/10'], ['40%', '4/10']]
+
+        progress = openreview.tools.progress_bar(desc='Counting', unit='edges', mininterval=0, miniters=1)
+        progress.update(5)
+        progress.update(5)
+        progress.close()
+        lines = capsys.readouterr().out.splitlines()
+        assert [line.split()[1] for line in lines] == ['0', '10']
+
+        client = MagicMock()
+        openreview.tools.post_bulk_edges_from_iterator(client, (edge for edge in range(6)), batch_size=3, total=6)
+        assert [call.args[0] for call in client.post_edges.call_args_list] == [[0, 1, 2], [3, 4, 5]]
+        lines = capsys.readouterr().out.splitlines()
+        assert lines[0].split()[2:4] == ['0%', '0/6']
+        assert lines[-1].split()[2:4] == ['100%', '6/6']
+
     def test_replace_members_with_ids(self, openreview_client, test_client):
         test_client = openreview.api.OpenReviewClient(token=test_client.token)
         test_client.post_profile(openreview.Profile(
