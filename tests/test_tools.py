@@ -330,11 +330,6 @@ class TestTools():
         assert { note.content['title']['value'] for note in selected_notes } == { 'Test Note ' + str(number) for number in num_array }
         assert all(note.cdate is None for note in selected_notes)
 
-        profile = openreview.tools.get_profiles(openreview_client, ['~SomeFirstName_User1'], with_publications=True, publications_select='cdate,content.year')[0]
-        publication_ids = [publication.id for publication in profile.content['publications']]
-        assert all(publication_ids)
-        assert len(publication_ids) == len(set(publication_ids))
-
     def test_get_preferred_name(self, openreview_client, test_client):
         superuser_profile = openreview_client.get_profile('test@mail.com')
         preferred_name = openreview.tools.get_preferred_name(superuser_profile)
@@ -1056,6 +1051,11 @@ class TestTools():
                 assert publication_id in profile_info['publications']
                 assert '~First_Last1' in profile_info['relations']
 
+        profile = openreview.tools.get_profiles(openreview_client, ['~SomeFirstName_User1'], with_publications=True, publications_select='cdate,content.year')[0]
+        publication_ids = [publication.id for publication in profile.content['publications']]
+        assert publication_ids.count(publication_id) == 1
+        assert len(publication_ids) == len(set(publication_ids))
+        assert all(publication.cdate for publication in profile.content['publications'])
 
     def test_filter_by_publications(self, test_client):
         
