@@ -1558,6 +1558,44 @@ def info_function_builder(policy_function):
         return result
     return inner
 
+def get_profiles_info(client, ids_or_emails, policy=None, n_years=None, submission_venueid=None, publications_select=CONFLICT_PUBLICATION_FIELDS, batch_size=1000):
+    """
+    Gets the conflict information (id, domains, relations and publications) of many users without keeping their Profiles in memory.
+
+    Profiles are loaded ``batch_size`` at a time with their publications and relations, each Profile is turned into its
+    conflict information by ``policy`` once, and the batch is dropped before the next one is loaded.
+
+    :param client: Client used to get the Profiles and their publications
+    :type client: Client
+    :param ids_or_emails: Profile ids or emails
+    :type ids_or_emails: list[str]
+    :param policy: Function that returns the domains, relations and publications of a Profile. Default: :func:`get_profile_info`
+    :type policy: function, optional
+    :param n_years: Number of years of history and publications to consider
+    :type n_years: int, optional
+    :param submission_venueid: Submission venue id, passed to policies that accept it
+    :type submission_venueid: str, optional
+    :param publications_select: Publication fields to fetch. The default covers the policies in this module; pass None to fetch every field for a policy that reads others.
+    :type publications_select: str, optional
+    :param batch_size: Number of Profiles loaded at a time. Default: 1000.
+    :type batch_size: int, optional
+
+    :return: Conflict information keyed by each id or email that has a Profile. An email without a Profile gets the information of its email domain. Ids and emails of the same Profile share one entry.
+    :rtype: dict
+    """
+    info_function = info_function_builder(policy or get_profile_info)
+    ids_or_emails = list(dict.fromkeys(ids_or_emails))
+    info_by_profile_id = {}
+    info_by_id_or_email = {}
+    for i in range(0, len(ids_or_emails), batch_size):
+        profiles = get_profiles(client, ids_or_emails[i:i+batch_size], with_publications=True, with_relations=True, as_dict=True, publications_select=publications_select)
+        for id_or_email, profile in profiles.items():
+            if profile:
+                if profile.id not in info_by_profile_id:
+                    info_by_profile_id[profile.id] = info_function(profile, n_years, submission_venueid)
+                info_by_id_or_email[id_or_email] = info_by_profile_id[profile.id]
+    return info_by_id_or_email
+
 def get_conflicts(author_profiles, user_profile, policy='default', n_years=None):
     """
     Finds conflicts between the passed user Profile and the author Profiles passed as arguments

@@ -1051,6 +1051,16 @@ class TestTools():
                 assert publication_id in profile_info['publications']
                 assert '~First_Last1' in profile_info['relations']
 
+        for emails in [['test@mail.com', 'alternate@mail.com'], ['alternate@mail.com', 'test@mail.com']]:
+            profiles_info = openreview.tools.get_profiles_info(openreview_client, emails + ['~SomeFirstName_User1', '~Another_Name1'], batch_size=2)
+            info = profiles_info['~SomeFirstName_User1']
+            assert info['id'] == '~SomeFirstName_User1'
+            assert publication_id in info['publications']
+            assert '~First_Last1' in info['relations']
+            assert profiles_info['test@mail.com'] is info
+            assert profiles_info['alternate@mail.com'] is info
+            assert profiles_info['~Another_Name1'] is info
+
         profile = openreview.tools.get_profiles(openreview_client, ['~SomeFirstName_User1'], with_publications=True, publications_select='cdate,content.year')[0]
         publication_ids = [publication.id for publication in profile.content['publications']]
         assert publication_ids.count(publication_id) == 1
