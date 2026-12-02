@@ -5577,7 +5577,27 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
         assert joelle_client.get_edges_count(invitation='TMLR/Reviewers/-/Pending_Reviews') == 5
         assert joelle_client.get_edges(invitation='TMLR/Reviewers/-/Pending_Reviews', tail='~David_Belanger1')[0].weight == 1
 
+        ## Remove the previous submission url with a revision, the preprocess must accept {'delete': True} as the value of the field
+        assert openreview_client.get_note(note_id_10).content['previous_TMLR_submission_url']['value'] == f'https://openreview.net/forum?id={rejected_submission.id}'
+
+        revision_note = test_client.post_note_edit(invitation='TMLR/Paper10/-/Revision',
+            signatures=['TMLR/Paper10/Authors'],
+            note=Note(
+                content={
+                    'title': { 'value': 'Paper title 4' },
+                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
+                    'human_subjects_reporting': { 'value': 'Not applicable'},
+                    'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'},
+                    'previous_TMLR_submission_url': { 'value': { 'delete': True } }
+                }
+            ))
+
+        helpers.await_queue_edit(openreview_client, edit_id=revision_note['id'])
+
         note = openreview_client.get_note(note_id_10)
+        assert 'previous_TMLR_submission_url' not in note.content
+
         journal.invitation_builder.expire_paper_invitations(note)
 
         ## Check pending review edges
