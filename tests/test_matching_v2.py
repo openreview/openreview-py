@@ -1016,3 +1016,83 @@ class TestMatching():
         ) == { 0, 1, 2, 3, 4, 5 }
         assert matching._get_conflicted_indexes(matching._build_conflict_index([]), { '~Member_Author1' }, { 'shared.edu' }, { '~Member_Related1' }, { 'shared_note' }) == set()
 
+    def test_conflict_transfer_from_program_chairs(self, venue, openreview_client, helpers):
+
+        helpers.create_user('sac1_venue@sacs.org', 'SeniorAreaChair', 'Venue')
+        helpers.create_user('pc4_venue@mit.edu', 'ProgramChair', 'Venue')
+
+        openreview_client.post_group_edit(
+            invitation=f'{venue.id}/-/Edit',
+            readers=[venue.id],
+            writers=[venue.id],
+            signatures=[venue.id],
+            group=Group(
+                id=venue.get_senior_area_chairs_id(),
+                readers=[venue.id],
+                writers=[venue.id],
+                signatures=[venue.id],
+                signatories=[venue.id],
+                members=['~SeniorAreaChair_Venue1']
+            )
+        )
+        openreview_client.add_members_to_group(venue.get_program_chairs_id(), ['~ProgramChair_Venue1'])
+
+        for committee_id in [venue.get_senior_area_chairs_id(), venue.get_program_chairs_id()]:
+            openreview_client.post_invitation_edit(
+                invitations=f'{venue.id}/-/Edit',
+                readers=[venue.id],
+                writers=[venue.id],
+                signatures=[venue.id],
+                invitation=openreview.api.Invitation(
+                    id=venue.get_assignment_id(committee_id, deployed=True),
+                    readers=[venue.id],
+                    writers=[venue.id],
+                    signatures=[venue.id],
+                    invitees=[venue.id],
+                    edge={
+                        'readers': [venue.id],
+                        'writers': [venue.id],
+                        'signatures': [venue.id],
+                        'head': { 'param': { 'type': 'profile' } },
+                        'tail': { 'param': { 'type': 'profile' } },
+                        'weight': { 'param': { 'minimum': -1 } }
+                    }
+                )
+            )
+
+        openreview_client.post_edge(Edge(
+            invitation=venue.get_assignment_id(venue.get_senior_area_chairs_id(), deployed=True),
+            head='~AreaChair_Venue1',
+            tail='~SeniorAreaChair_Venue1',
+            weight=1,
+            readers=[venue.id],
+            writers=[venue.id],
+            signatures=[venue.id]
+        ))
+
+        notes = venue.get_submissions(sort='number:asc')
+        assert len(notes) == 3
+        conflict_id = venue.get_conflict_score_id(venue.get_area_chairs_id())
+
+        venue.setup_committee_matching(committee_id=venue.get_area_chairs_id(), compute_conflicts=True)
+
+        assert openreview_client.get_edges_count(invitation=conflict_id) == 2
+        assert [edge.head for edge in openreview_client.get_edges(invitation=conflict_id, tail='~AreaChair_Venue1')] == [notes[0].id]
+        assert [edge.head for edge in openreview_client.get_edges(invitation=conflict_id, tail='ac2_venue@umass.edu')] == [notes[2].id]
+
+        openreview_client.post_edge(Edge(
+            invitation=venue.get_assignment_id(venue.get_program_chairs_id(), deployed=True),
+            head='~SeniorAreaChair_Venue1',
+            tail='~ProgramChair_Venue1',
+            weight=1,
+            readers=[venue.id],
+            writers=[venue.id],
+            signatures=[venue.id]
+        ))
+
+        venue.setup_committee_matching(committee_id=venue.get_area_chairs_id(), compute_conflicts=True)
+
+        assert openreview_client.get_edges_count(invitation=conflict_id) == 3
+        assert sorted(edge.head for edge in openreview_client.get_edges(invitation=conflict_id, tail='~AreaChair_Venue1')) == sorted([notes[0].id, notes[1].id])
+        assert [edge.head for edge in openreview_client.get_edges(invitation=conflict_id, tail='ac2_venue@umass.edu')] == [notes[2].id]
+

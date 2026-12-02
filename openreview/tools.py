@@ -1596,6 +1596,7 @@ def get_profiles_info(client, ids_or_emails, policy=None, n_years=None, submissi
                 if profile.id not in info_by_profile_id:
                     info_by_profile_id[profile.id] = info_function(profile, n_years, submission_venueid)
                 info_by_id_or_email[id_or_email] = info_by_profile_id[profile.id]
+        profiles = profile = None
     print(f'Got the conflict info of {len(info_by_profile_id)} profiles, {len(ids_or_emails) - len(info_by_id_or_email)} ids not found')
     return info_by_id_or_email
 
