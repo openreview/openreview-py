@@ -883,37 +883,6 @@ class TestTools():
         conflicts = openreview.tools.get_conflicts([independent_and_affiliated], independent1)
         assert len(conflicts) == 0
 
-    def test_conflict_index(self):
-
-        users_info = [
-            { 'id': '~Same_Domain1', 'domains': ['cmu.edu'], 'relations': set(), 'publications': set() },
-            { 'id': '~Coauthor_Of_Author1', 'domains': ['mit.edu'], 'relations': set(), 'publications': {'paper1'} },
-            { 'id': '~Related_To_Author1', 'domains': [], 'relations': {'~Author_One1'}, 'publications': set() },
-            { 'id': '~Author_Relation1', 'domains': [], 'relations': set(), 'publications': set() },
-            { 'id': '~Author_Two1', 'domains': [], 'relations': set(), 'publications': set() },
-            { 'id': '~No_Conflict1', 'domains': ['umass.edu'], 'relations': {'~Someone_Else1'}, 'publications': {'paper2'} },
-            { 'id': '~Same_Domain1', 'domains': ['cmu.edu'], 'relations': set(), 'publications': set() }
-        ]
-
-        conflict_index = openreview.tools.build_conflict_index(users_info)
-        assert conflict_index['domains']['cmu.edu'] == ['~Same_Domain1']
-
-        authors_info = [
-            { 'id': '~Author_One1', 'domains': ['cs.cmu.edu', 'cmu.edu'], 'relations': {'~Author_Relation1'}, 'publications': {'paper1', 'paper3'} },
-            { 'id': '~Author_Two1', 'domains': [], 'relations': set(), 'publications': set() }
-        ]
-
-        assert openreview.tools.get_conflicted_ids(conflict_index, authors_info) == {
-            '~Same_Domain1',
-            '~Coauthor_Of_Author1',
-            '~Related_To_Author1',
-            '~Author_Relation1',
-            '~Author_Two1'
-        }
-
-        assert openreview.tools.get_conflicted_ids(conflict_index, []) == set()
-        assert openreview.tools.get_conflicted_ids(openreview.tools.build_conflict_index([]), authors_info) == set()
-
     def test_group(self, openreview_client):
 
         assert openreview.tools.get_group(openreview_client, '~Super_User1')
@@ -1058,18 +1027,23 @@ class TestTools():
         coauthor_relation = [relation for relation in profile.content['relations'] if relation.get('email') == 'user@gmail.com'][0]
         assert coauthor_relation['profile_id'] == '~First_Last1'
 
-        coauthor_conflict_index = openreview.tools.build_conflict_index(openreview.tools.get_profiles_info(openreview_client, ['~First_Last1']).values())
-
-        for emails in [['test@mail.com', 'alternate@mail.com'], ['alternate@mail.com', 'test@mail.com']]:
-            profiles_info = openreview.tools.get_profiles_info(openreview_client, emails + ['~SomeFirstName_User1', '~Another_Name1'], batch_size=2)
-            info = profiles_info['~SomeFirstName_User1']
-            assert info['id'] == '~SomeFirstName_User1'
-            assert publication_id in info['publications']
-            assert '~First_Last1' in info['relations']
-            assert profiles_info['test@mail.com'] is info
-            assert profiles_info['alternate@mail.com'] is info
-            assert profiles_info['~Another_Name1'] is info
-            assert openreview.tools.get_conflicted_ids(coauthor_conflict_index, [profiles_info[emails[0]]]) == {'~First_Last1'}
+        for ids_or_emails in [['test@mail.com'], ['alternate@mail.com'], ['~Another_Name1'], ['~SomeFirstName_User1'], ['alternate@mail.com', 'test@mail.com', '~SomeFirstName_User1']]:
+            profiles = openreview.tools.get_profiles(
+                openreview_client,
+                ids_or_emails,
+                with_publications=True,
+                with_relations=True,
+                as_dict=True,
+                publications_select=openreview.tools.CONFLICT_PUBLICATION_FIELDS
+            )
+            for id_or_email in ids_or_emails:
+                profile = profiles[id_or_email]
+                assert profile.id == '~SomeFirstName_User1'
+                assert publication_id in [publication.id for publication in profile.content['publications']]
+                assert '~First_Last1' in [relation.get('profile_id') for relation in profile.content['relations']]
+                profile_info = openreview.tools.info_function_builder(openreview.tools.get_profile_info)(profile)
+                assert publication_id in profile_info['publications']
+                assert '~First_Last1' in profile_info['relations']
 
 
     def test_filter_by_publications(self, test_client):

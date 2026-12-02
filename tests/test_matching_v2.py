@@ -171,14 +171,6 @@ class TestMatching():
             assert list(publication.content.keys()) == ['venueid']
             assert publication.content['venueid']['value'] == venue.get_submission_venue_id()
 
-        profiles_info = openreview.tools.get_profiles_info(openreview_client, ['~Celeste_MartinezG1', 'celeste@mailten.com', '~Author_A1', '~Not_Found1'], batch_size=2)
-        assert set(profiles_info.keys()) == {'~Celeste_MartinezG1', 'celeste@mailten.com', '~Author_A1'}
-        assert profiles_info['~Celeste_MartinezG1'] is profiles_info['celeste@mailten.com']
-        assert profiles_info['~Celeste_MartinezG1']['publications'] == { publication.id for publication in celeste_profile.content['publications'] }
-        assert profiles_info['~Author_A1']['id'] == '~Author_A1'
-        assert profiles_info['~Author_A1']['publications'] == { note_1['note']['id'] }
-        assert 'cmu.edu' in profiles_info['~Author_A1']['domains']
-
         # Set up reviewer matching
         venue.setup_committee_matching(committee_id=venue.get_area_chairs_id())
         venue.setup_committee_matching(committee_id=venue.get_reviewers_id(), compute_conflicts=True)

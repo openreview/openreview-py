@@ -324,18 +324,13 @@ def get_profiles(client, ids_or_emails, with_publications=False, with_relations=
             relation_profile_ids.update(relation_usernames)
             relation_profile_ids.update(relation_emails)
 
-        relation_profile_id_by_id_or_email = {}
-        relation_profile_ids = list(relation_profile_ids)
-        for i in range(0, len(relation_profile_ids), batch_size):
-            for id_or_email, relation_profile in get_profiles(client, relation_profile_ids[i:i+batch_size], as_dict=True).items():
-                if relation_profile:
-                    relation_profile_id_by_id_or_email[id_or_email] = relation_profile.id
+        relation_profiles_by_id = get_profiles(client, list(relation_profile_ids), as_dict=True)
 
         for profile in profiles:
             for relation in profile.content.get('relations', []):
-                relation_profile_id = relation_profile_id_by_id_or_email.get(relation.get('username')) or relation_profile_id_by_id_or_email.get(relation.get('email'))
-                if relation_profile_id:
-                    relation['profile_id'] = relation_profile_id
+                relation_profile = relation_profiles_by_id.get(relation.get('username')) or relation_profiles_by_id.get(relation.get('email'))
+                if relation_profile:
+                    relation['profile_id'] = relation_profile.id
 
     if with_preferred_emails is not None:
 
@@ -1535,12 +1530,12 @@ def get_all_venues(client):
     return client.get_group("host").members
 
 def info_function_builder(policy_function):
-    accepts_submission_venueid = 'submission_venueid' in inspect.getfullargspec(policy_function).args
     def inner(profile, n_years=None, submission_venueid=None):
         common_domains = ['gmail.com', 'qq.com', '126.com', '163.com',
                     'outlook.com', 'hotmail.com', 'yahoo.com', 'foxmail.com', 'aol.com', 'msn.com', 'ymail.com', 'googlemail.com', 'live.com',
                     'independent-researcher.org']
-        if accepts_submission_venueid:
+        argspec = inspect.getfullargspec(policy_function)
+        if 'submission_venueid' in argspec.args:
             result = policy_function(profile, n_years, submission_venueid)
         else:
             result = policy_function(profile, n_years)
@@ -1559,106 +1554,6 @@ def info_function_builder(policy_function):
         result['domains'] = list(domains)
         return result
     return inner
-
-def get_profiles_info(client, ids_or_emails, policy=None, n_years=None, submission_venueid=None, publications_select=CONFLICT_PUBLICATION_FIELDS, batch_size=1000):
-    """
-    Gets the conflict information (id, domains, relations and publications) of each Profile, without keeping the Profiles.
-
-    Profiles are loaded ``batch_size`` at a time with their publications and relations, turned into their conflict
-    information by ``policy`` and dropped, so only one batch of Profiles is in memory at a time.
-
-    :param client: Client used to get the Profiles and their publications
-    :type client: Client
-    :param ids_or_emails: Profile ids or emails
-    :type ids_or_emails: list[str]
-    :param policy: Function that returns the domains, relations and publications of a Profile. Default: :func:`get_profile_info`
-    :type policy: function, optional
-    :param n_years: Number of years to consider when getting the profile information
-    :type n_years: int, optional
-    :param submission_venueid: Submission venue id passed to policies that accept it
-    :type submission_venueid: str, optional
-    :param publications_select: Publication fields to fetch. The default covers the policies in this module; pass None to fetch every field for a policy that reads others.
-    :type publications_select: str, optional
-    :param batch_size: Number of Profiles loaded at a time. Default: 1000.
-    :type batch_size: int, optional
-
-    :return: Dictionary of conflict information keyed by each id or email that has a Profile. Ids and emails of the same Profile share one entry.
-    :rtype: dict
-    """
-    info_function = info_function_builder(policy or get_profile_info)
-    ids_or_emails = list(dict.fromkeys(ids_or_emails))
-    info_by_profile_id = {}
-    info_by_id_or_email = {}
-    for i in range(0, len(ids_or_emails), batch_size):
-        profiles = get_profiles(client, ids_or_emails[i:i+batch_size], with_publications=True, with_relations=True, as_dict=True, publications_select=publications_select)
-        for id_or_email, profile in profiles.items():
-            if profile:
-                if profile.id not in info_by_profile_id:
-                    info_by_profile_id[profile.id] = info_function(profile, n_years, submission_venueid)
-                info_by_id_or_email[id_or_email] = info_by_profile_id[profile.id]
-    return info_by_id_or_email
-
-def build_conflict_index(profiles_info):
-    """
-    Indexes the conflict information of a group of users by id, domain, relation and publication, so the users
-    in conflict with a set of authors are found with lookups instead of comparing the authors with every user.
-
-    :param profiles_info: Conflict information of the users, as returned by :func:`get_profiles_info`
-    :type profiles_info: Iterable[dict]
-
-    :return: Conflict index to pass to :func:`get_conflicted_ids`
-    :rtype: dict
-    """
-    conflict_index = {
-        'ids': set(),
-        'domains': {},
-        'relations': {},
-        'publications': {}
-    }
-    for info in profiles_info:
-        profile_id = info['id']
-        if profile_id in conflict_index['ids']:
-            continue
-        conflict_index['ids'].add(profile_id)
-        for field in ['domains', 'relations', 'publications']:
-            for value in info[field]:
-                conflict_index[field].setdefault(value, []).append(profile_id)
-    return conflict_index
-
-def get_conflicted_ids(conflict_index, authors_info):
-    """
-    Finds the users of a conflict index that are in conflict with a group of authors. A user is in conflict when
-    the user is an author, is related to an author, shares a domain or a publication with an author, or an author
-    is related to the user.
-
-    :param conflict_index: Conflict index of the users, as returned by :func:`build_conflict_index`
-    :type conflict_index: dict
-    :param authors_info: Conflict information of the authors, as returned by :func:`get_profiles_info`
-    :type authors_info: Iterable[dict]
-
-    :return: Ids of the users in conflict with the authors
-    :rtype: set[str]
-    """
-    author_ids = set()
-    author_domains = set()
-    author_relations = set()
-    author_publications = set()
-    for author_info in authors_info:
-        author_ids.add(author_info['id'])
-        author_domains.update(author_info['domains'])
-        author_relations.update(author_info['relations'])
-        author_publications.update(author_info['publications'])
-
-    conflicted_ids = set()
-    conflicted_ids.update(conflict_index['ids'].intersection(author_ids))
-    conflicted_ids.update(conflict_index['ids'].intersection(author_relations))
-    for author_id in author_ids:
-        conflicted_ids.update(conflict_index['relations'].get(author_id, []))
-    for domain in author_domains:
-        conflicted_ids.update(conflict_index['domains'].get(domain, []))
-    for publication in author_publications:
-        conflicted_ids.update(conflict_index['publications'].get(publication, []))
-    return conflicted_ids
 
 def get_conflicts(author_profiles, user_profile, policy='default', n_years=None):
     """
