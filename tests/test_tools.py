@@ -324,6 +324,17 @@ class TestTools():
         assert notes
         assert len(notes) == 1333
 
+        selected_notes = openreview_client.get_all_notes(invitation='GetAllNotes/-/Submission', select='content.title')
+        assert len(selected_notes) == 1333
+        assert { note.id for note in selected_notes } == { note.id for note in notes }
+        assert { note.content['title']['value'] for note in selected_notes } == { 'Test Note ' + str(number) for number in num_array }
+        assert all(note.cdate is None for note in selected_notes)
+
+        profile = openreview.tools.get_profiles(openreview_client, ['~SomeFirstName_User1'], with_publications=True, publications_select='cdate,content.year')[0]
+        publication_ids = [publication.id for publication in profile.content['publications']]
+        assert all(publication_ids)
+        assert len(publication_ids) == len(set(publication_ids))
+
     def test_get_preferred_name(self, openreview_client, test_client):
         superuser_profile = openreview_client.get_profile('test@mail.com')
         preferred_name = openreview.tools.get_preferred_name(superuser_profile)

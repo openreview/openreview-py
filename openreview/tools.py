@@ -902,13 +902,16 @@ class efficient_iterget:
 
     :param get_function: Any of the aforementioned methods
     :type get_function: function
-    :param params: Dictionary containing parameters for the corresponding method. Refer to the passed method documentation for details
+    :param params: Dictionary containing parameters for the corresponding method. Refer to the passed method documentation for details. A ``select`` without ``id`` gets ``id`` added, since the id of the last object of each batch is the cursor for the next one.
     :type params: dict
     """
     def __init__(self, get_function, desc='Gathering Responses', **params):
         self.obj_index = 0
 
         self.params = params
+        select = params.get('select')
+        if select and 'id' not in [field.strip() for field in select.split(',')]:
+            self.params['select'] = 'id,' + select
         self.params.update({
             'with_count': True,
             'sort': params.get('sort') or 'id',
