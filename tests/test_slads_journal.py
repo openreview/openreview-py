@@ -164,6 +164,21 @@ class TestSLADSJournal():
 
         openreview_client.add_members_to_group('SLADS/Reviewers', ['~David_Box1', '~Carlos_Gex1', '~Javier_Bax1'])
 
+        helpers.await_queue_edit(openreview_client, edit_id='SLADS/-/Preferred_Emails-0-0', count=1)
+
+        openreview_client.post_invitation_edit(
+            invitations='SLADS/-/Edit',
+            signatures=['~Super_User1'],
+            invitation=openreview.api.Invitation(
+                id='SLADS/-/Preferred_Emails',
+                cdate=openreview.tools.datetime_millis(datetime.datetime.now()) + 2000,
+            )
+        )
+
+        helpers.await_queue_edit(openreview_client, edit_id='SLADS/-/Preferred_Emails-0-0', count=2)
+
+        assert openreview_client.get_edges(invitation='SLADS/-/Preferred_Emails', head='~Jiashun_Jin1')[0].tail == 'andrew@sladszero.com'
+
         # edit invite email template in reviewers group
         openreview_client.post_group_edit(
             invitation='SLADS/-/Edit',
@@ -583,7 +598,7 @@ note={Under review}
             )
         )
 
-        helpers.await_queue_edit(openreview_client, edit_id='SLADS/-/Preferred_Emails-0-0', count=2)
+        helpers.await_queue_edit(openreview_client, edit_id='SLADS/-/Preferred_Emails-0-0', count=3)
 
         # 1 AE, 3 Reviewers and 2 authors
         assert openreview_client.get_edges_count(invitation='SLADS/-/Preferred_Emails') == 6
