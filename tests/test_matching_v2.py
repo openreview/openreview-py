@@ -171,14 +171,6 @@ class TestMatching():
             assert list(publication.content.keys()) == ['venueid']
             assert publication.content['venueid']['value'] == venue.get_submission_venue_id()
 
-        profiles_info = openreview.tools.get_profiles_info(openreview_client, ['~Celeste_MartinezG1', 'celeste@mailten.com', '~Author_A1', '~Not_Found1'], batch_size=2)
-        assert set(profiles_info.keys()) == {'~Celeste_MartinezG1', 'celeste@mailten.com', '~Author_A1'}
-        assert profiles_info['~Celeste_MartinezG1'] is profiles_info['celeste@mailten.com']
-        assert profiles_info['~Celeste_MartinezG1']['publications'] == { publication.id for publication in celeste_profile.content['publications'] }
-        assert profiles_info['~Author_A1']['id'] == '~Author_A1'
-        assert profiles_info['~Author_A1']['publications'] == { note_1['note']['id'] }
-        assert 'cmu.edu' in profiles_info['~Author_A1']['domains']
-
         # Set up reviewer matching
         venue.setup_committee_matching(committee_id=venue.get_area_chairs_id())
         venue.setup_committee_matching(committee_id=venue.get_reviewers_id(), compute_conflicts=True)
@@ -967,54 +959,6 @@ class TestMatching():
 
         affinity_scores = pc_client.get_edges_count(invitation=venue.id + '/Reviewers_Mentors/-/Affinity_Score')
         assert affinity_scores == 6
-
-    def test_conflict_rules(self, venue, openreview_client):
-
-        matching = openreview.venue.matching.Matching(venue, openreview_client.get_group(venue.get_reviewers_id()))
-
-        members_info = [
-            { 'id': '~Member_Author1', 'domains': ['author.edu'], 'relations': set(), 'publications': set() },
-            { 'id': '~Member_Related1', 'domains': ['related.edu'], 'relations': set(), 'publications': set() },
-            { 'id': '~Member_Relates1', 'domains': ['relates.edu'], 'relations': { '~Paper_Author1' }, 'publications': set() },
-            { 'id': '~Member_Domain1', 'domains': ['shared.edu', 'domain.edu'], 'relations': set(), 'publications': set() },
-            { 'id': '~Member_Domain2', 'domains': ['shared.edu'], 'relations': set(), 'publications': set() },
-            { 'id': '~Member_Publication1', 'domains': ['publication.edu'], 'relations': set(), 'publications': { 'shared_note', 'member_note' } },
-            { 'id': '~Member_Other1', 'domains': ['none.edu'], 'relations': { '~Someone_Else1' }, 'publications': { 'other_note' } }
-        ]
-
-        conflict_index = matching._build_conflict_index(members_info)
-
-        assert conflict_index['id'] == {
-            '~Member_Author1': [0],
-            '~Member_Related1': [1],
-            '~Member_Relates1': [2],
-            '~Member_Domain1': [3],
-            '~Member_Domain2': [4],
-            '~Member_Publication1': [5],
-            '~Member_Other1': [6]
-        }
-        assert conflict_index['domains']['shared.edu'] == [3, 4]
-        assert conflict_index['relations'] == { '~Paper_Author1': [2], '~Someone_Else1': [6] }
-        assert conflict_index['publications'] == { 'shared_note': [5], 'member_note': [5], 'other_note': [6] }
-        assert matching._build_conflict_index([]) == { 'id': {}, 'domains': {}, 'relations': {}, 'publications': {} }
-
-        assert matching._get_conflicted_indexes(conflict_index, { '~Member_Author1' }, set(), set(), set()) == { 0 }
-        assert matching._get_conflicted_indexes(conflict_index, { '~Paper_Author2' }, set(), { '~Member_Related1' }, set()) == { 1 }
-        assert matching._get_conflicted_indexes(conflict_index, { '~Paper_Author1' }, set(), set(), set()) == { 2 }
-        assert matching._get_conflicted_indexes(conflict_index, { '~Paper_Author2' }, { 'shared.edu' }, set(), set()) == { 3, 4 }
-        assert matching._get_conflicted_indexes(conflict_index, { '~Paper_Author2' }, { 'domain.edu' }, set(), set()) == { 3 }
-        assert matching._get_conflicted_indexes(conflict_index, { '~Paper_Author2' }, set(), set(), { 'shared_note' }) == { 5 }
-        assert matching._get_conflicted_indexes(conflict_index, { '~Paper_Author2' }, { 'paper.edu' }, { '~Someone_Else2' }, { 'paper_note' }) == set()
-        assert matching._get_conflicted_indexes(conflict_index, { '~Paper_Author2' }, set(), { '~Paper_Author1' }, set()) == set()
-        assert matching._get_conflicted_indexes(conflict_index, { '~Someone_Else1' }, set(), set(), set()) == { 6 }
-        assert matching._get_conflicted_indexes(
-            conflict_index,
-            { '~Member_Author1', '~Paper_Author1' },
-            { 'shared.edu' },
-            { '~Member_Related1' },
-            { 'shared_note' }
-        ) == { 0, 1, 2, 3, 4, 5 }
-        assert matching._get_conflicted_indexes(matching._build_conflict_index([]), { '~Member_Author1' }, { 'shared.edu' }, { '~Member_Related1' }, { 'shared_note' }) == set()
 
     def test_conflict_transfer_from_program_chairs(self, venue, openreview_client, helpers):
 
