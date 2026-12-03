@@ -119,7 +119,14 @@ class Workflows():
             signatures = [super_id],
             preprocess = self.get_process_content('workflow_process/request_form_preprocess.py'),
             edit = {
-                'signatures': { 'param': { 'regex': '~.*' } },
+                'signatures': {
+                    'param': {
+                        'items': [
+                            { 'value': support_group_id, 'optional': True },
+                            { 'prefix': '~.*', 'optional': True }
+                        ]
+                    }
+                },
                 'writers': ['${2/note/writers}'],
                 'readers': ['${2/note/readers}'],
                 'note': {
@@ -465,7 +472,14 @@ class Workflows():
             signatures = [super_id],
             preprocess = self.get_process_content('workflow_process/request_form_preprocess.py'),
             edit = {
-                'signatures': { 'param': { 'regex': '~.*' } },
+                'signatures': {
+                    'param': {
+                        'items': [
+                            { 'value': support_group_id, 'optional': True },
+                            { 'prefix': '~.*', 'optional': True }
+                        ]
+                    }
+                },
                 'writers': ['${2/note/writers}'],
                 'readers': ['${2/note/readers}'],
                 'note': {

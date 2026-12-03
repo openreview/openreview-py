@@ -8,6 +8,7 @@ import os
 
 from openreview import OpenReviewException
 from openreview.tools import concurrent_requests
+from unittest.mock import MagicMock
 
 class TestTools():
     def test_concurrent_requests(self, openreview_client):
@@ -367,6 +368,23 @@ class TestTools():
         assert openreview.tools.subdomains('ground.ai') == ['ground.ai']
         assert openreview.tools.subdomains('cs.umass.edu') == ['cs.umass.edu', 'umass.edu']
         assert openreview.tools.subdomains('   ') == []
+
+    def test_post_bulk_edges_from_iterator(self):
+        client = MagicMock()
+        openreview.tools.post_bulk_edges_from_iterator(client, iter([]), batch_size=3)
+        client.post_edges.assert_not_called()
+
+        client = MagicMock()
+        openreview.tools.post_bulk_edges_from_iterator(client, (edge for edge in range(6)), batch_size=3)
+        assert [call.args[0] for call in client.post_edges.call_args_list] == [[0, 1, 2], [3, 4, 5]]
+
+        client = MagicMock()
+        openreview.tools.post_bulk_edges_from_iterator(client, (edge for edge in range(7)), batch_size=3)
+        assert [call.args[0] for call in client.post_edges.call_args_list] == [[0, 1, 2], [3, 4, 5], [6]]
+
+        client = MagicMock()
+        openreview.tools.post_bulk_edges_from_iterator(client, [0, 1], batch_size=3)
+        assert [call.args[0] for call in client.post_edges.call_args_list] == [[0, 1]]
 
     def test_replace_members_with_ids(self, openreview_client, test_client):
         test_client = openreview.api.OpenReviewClient(token=test_client.token)

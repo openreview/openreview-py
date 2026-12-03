@@ -101,7 +101,7 @@ class Helpers:
         if super_client is None:
             super_client = openreview.Client(baseurl='http://localhost:3000', username='openreview.net', password=Helpers.strong_password)
         counter = 0
-        wait_time = 0.5
+        wait_time = 0.1
         cycles = 60 * 1 / wait_time # print every 1 minutes
         while True:
             jobs = super_client.get_jobs_status()
@@ -132,7 +132,7 @@ class Helpers:
         finished_status = ['error', 'ok']
         process_logs = []
         counter = 0
-        wait_time = 0.5
+        wait_time = 0.1
         max_iterations = int(timeout / wait_time) or 1
         cycles = 60 * 1 / wait_time # print every 1 minutes
         while counter < max_iterations:
@@ -230,6 +230,8 @@ class Helpers:
                     if not button.is_enabled() and retry < retries - 1:
                         selenium.refresh()
                         break
+                if all(button.is_enabled() for button in buttons):
+                    break
             except Exception as e:
                 if retry < retries - 1:
                     selenium.refresh()
