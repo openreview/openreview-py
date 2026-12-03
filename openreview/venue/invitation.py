@@ -4234,6 +4234,75 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
 
         return invitation
 
+    def set_ethics_submission_release_invitation(self, activation_date):
+        """Create the step that gives the ethics committee access to the submissions flagged for ethics review.
+
+        Its edits add the ethics committee to the readers of a flagged submission and keep the readers it already
+        has. At its activation date, and whenever it is edited, it releases every flagged submission that is not
+        public; a submission flagged after the activation date is released when it is flagged.
+
+        :param activation_date: Timestamp (ms) when the flagged submissions are released
+        :type activation_date: int
+        :return: The release invitation
+        :rtype: openreview.api.Invitation
+        """
+        venue = self.venue
+        venue_id = self.venue_id
+        invitation_id = venue.get_invitation_id(f'{venue.submission_stage.name}_Ethics_Release')
+
+        invitation = Invitation(
+            id=invitation_id,
+            invitees=[f'{venue_id}/Automated_Administrator'],
+            signatures=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            cdate=activation_date,
+            description='This step runs automatically at its "activation date", and gives the ethics committee access to the submissions flagged for ethics review. Submissions flagged after the activation date are released when they are flagged. Here configure which members of the ethics committee can read the flagged submissions.',
+            content={
+                'source': {
+                    'value': {
+                        'venueid': [venue.get_submission_venue_id()],
+                        'content': { 'flagged_for_ethics_review': True }
+                    }
+                }
+            },
+            date_processes=[{
+                'dates': ["#{4/cdate}", self.update_date_string],
+                'script': self.get_process_content('../workflows/process/ethics_submission_release_process.py')
+            }],
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'note': {
+                    'id': {
+                        'param': {
+                            'withInvitation': venue.get_submission_id()
+                        }
+                    },
+                    # the escaped list operation is stored as is, so the Readers edit can replace the readers it
+                    # adds, and each note edit receives { 'add': [...] }; its variables have the same depth as in a
+                    # param const, the paper number is three levels up from the reader (readers/add/<index>)
+                    'readers': {
+                        'const': {
+                            'add': [
+                                venue.get_ethics_chairs_id(),
+                                venue.get_ethics_reviewers_id(number='${{3/id}/number}')
+                            ]
+                        }
+                    }
+                }
+            }
+        )
+
+        self.save_invitation(invitation, replacement=False)
+
+        edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, venue_id)
+        edit_invitations_builder.set_edit_ethics_release_readers_invitation(invitation_id)
+        edit_invitations_builder.set_edit_dates_one_level_invitation(invitation_id)
+
+        return invitation
+
     def set_ethics_review_invitation(self):
 
         venue_id = self.venue_id

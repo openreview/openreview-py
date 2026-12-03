@@ -361,6 +361,60 @@ class EditInvitationsBuilder(object):
         self.save_invitation(invitation, replacement=False)
         return invitation
 
+    def set_edit_ethics_release_readers_invitation(self, invitation_id):
+
+        venue_id = self.venue_id
+        submission_name = self.get_content_value('submission_name', 'Submission')
+        ethics_chairs_id = self.get_content_value('ethics_chairs_id')
+        ethics_reviewers_name = self.get_content_value('ethics_reviewers_name', 'Ethics_Reviewers')
+
+        # the release invitation adds the readers to the ones the note already has, the paper number is three
+        # levels up from where the reader sits in the release edit (readers/add/<index>)
+        readers_items = []
+        if ethics_chairs_id:
+            readers_items.append({'value': ethics_chairs_id, 'optional': True, 'description': 'All Ethics Chairs'})
+        readers_items.append({'value': f'{venue_id}/{submission_name}' + '${{3/id}/number}' + f'/{ethics_reviewers_name}', 'optional': True, 'description': 'Assigned Ethics Reviewers'})
+
+        invitation = Invitation(
+            id = f'{invitation_id}/Readers',
+            invitees = [venue_id],
+            signatures = [venue_id],
+            readers = [venue_id],
+            writers = [venue_id],
+            edit = {
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'content' : {
+                    'readers': {
+                        'value': {
+                            'param': {
+                                'type': 'string[]',
+                                'input': 'select',
+                                'items': readers_items
+                            }
+                        }
+                    }
+                },
+                'invitation': {
+                    'id': invitation_id,
+                    'signatures': [venue_id],
+                    'edit': {
+                        'note': {
+                            'readers': {
+                                'const': {
+                                    'add': ['${8/content/readers/value}']
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        self.save_invitation(invitation, replacement=False)
+        return invitation
+
     def set_edit_submission_field_readers_invitation(self, invitation_id, due_date=None):
 
         venue_id = self.venue_id

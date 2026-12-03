@@ -161,6 +161,25 @@ class TestSimpleDualAnonymous():
             assert 'review_readers' not in invitation.content
             assert invitation.edit['invitation']['edit']['note']['readers'][0] != '${5/content/noteReaders/value}'
 
+        # the flagged submissions are released to the ethics committee when the ethics review starts
+        invitation = openreview_client.get_invitation('ICLR.cc/2026/Conference/-/Submission_Ethics_Release')
+        assert invitation.cdate == openreview_client.get_invitation('ICLR.cc/2026/Conference/-/Ethics_Review').cdate
+        assert invitation.content['source']['value'] == {
+            'venueid': ['ICLR.cc/2026/Conference/Submission'],
+            'content': { 'flagged_for_ethics_review': True }
+        }
+        assert invitation.edit['note']['id'] == { 'param': { 'withInvitation': 'ICLR.cc/2026/Conference/-/Submission' } }
+        assert invitation.edit['note']['readers'] == { 'const': { 'add': [
+            'ICLR.cc/2026/Conference/Ethics_Chairs',
+            'ICLR.cc/2026/Conference/Submission${{3/id}/number}/Ethics_Reviewers'
+        ] } }
+        assert openreview.tools.get_invitation(openreview_client, 'ICLR.cc/2026/Conference/-/Submission_Ethics_Release/Dates')
+        invitation = openreview_client.get_invitation('ICLR.cc/2026/Conference/-/Submission_Ethics_Release/Readers')
+        assert [item['value'] for item in invitation.edit['content']['readers']['value']['param']['items']] == [
+            'ICLR.cc/2026/Conference/Ethics_Chairs',
+            'ICLR.cc/2026/Conference/Submission${{3/id}/number}/Ethics_Reviewers'
+        ]
+
         # the ethics reviewers are matched to the flagged submissions, after the reviewers
         assert 'ethics_reviewers_custom_max_papers_id' not in group.content
         reviewers_affinity_score_inv = openreview_client.get_invitation('ICLR.cc/2026/Conference/Reviewers/-/Affinity_Score')
@@ -2166,6 +2185,39 @@ For more details, please check the following links:
         group = openreview_client.get_group('ICLR.cc/2026/Conference/Submission2/Reviewers')
         assert set(group.members) == {'~Reviewer_ICLROne1', '~Reviewer_ICLRTwo1', '~Reviewer_ICLRThree1'}
 
+    def test_ethics_review_flag(self, client, openreview_client, helpers):
+
+        pc_client = openreview.api.OpenReviewClient(username='programchair@iclr.cc', password=helpers.strong_password)
+
+        def flag_submission(submission, flagged):
+            flag_edit = pc_client.post_note_edit(
+                invitation='ICLR.cc/2026/Conference/-/Ethics_Review_Flag',
+                signatures=['ICLR.cc/2026/Conference'],
+                note=openreview.api.Note(
+                    id=submission.id,
+                    content={
+                        'flagged_for_ethics_review': { 'value': flagged },
+                        'ethics_comments': { 'value': 'Please check the consent for the collected data.' }
+                    }
+                )
+            )
+            helpers.await_queue_edit(openreview_client, edit_id=flag_edit['id'])
+
+        submission = openreview_client.get_notes(invitation='ICLR.cc/2026/Conference/-/Submission', number=[5])[0]
+        submission5_readers = submission.readers
+
+        # the program chairs flag submission 5 for ethics review
+        flag_submission(submission, True)
+
+        assert openreview_client.get_group('ICLR.cc/2026/Conference/Submission5/Ethics_Reviewers')
+        assert openreview_client.get_invitation('ICLR.cc/2026/Conference/Submission5/-/Ethics_Review')
+        assert not openreview.tools.get_group(openreview_client, 'ICLR.cc/2026/Conference/Submission4/Ethics_Reviewers')
+
+        # the submission release is not active yet, so the submission keeps its readers;
+        # the readers the releases add are checked in test_ethics_review_workflow.py, where the submissions stay private
+        assert openreview_client.get_invitation('ICLR.cc/2026/Conference/-/Submission_Ethics_Release').cdate > openreview.tools.datetime_millis(datetime.datetime.now())
+        assert openreview_client.get_notes(invitation='ICLR.cc/2026/Conference/-/Submission', number=[5])[0].readers == submission5_readers
+
     def test_review_stage(self, client, openreview_client, helpers):
 
         pc_client=openreview.api.OpenReviewClient(username='programchair@iclr.cc', password=helpers.strong_password)
@@ -2302,28 +2354,16 @@ note={under review}
             anon_group_id
         ]
 
-    def test_ethics_review_flag(self, client, openreview_client, helpers):
+    def test_ethics_flagged_submission_review(self, client, openreview_client, helpers):
 
         pc_client = openreview.api.OpenReviewClient(username='programchair@iclr.cc', password=helpers.strong_password)
 
-        # the program chairs flag submission 5 for ethics review
+        # submission 5 was flagged for ethics review in test_ethics_review_flag
         submission = openreview_client.get_notes(invitation='ICLR.cc/2026/Conference/-/Submission', number=[5])[0]
-        flag_edit = pc_client.post_note_edit(
-            invitation='ICLR.cc/2026/Conference/-/Ethics_Review_Flag',
-            signatures=['ICLR.cc/2026/Conference'],
-            note=openreview.api.Note(
-                id=submission.id,
-                content={
-                    'flagged_for_ethics_review': { 'value': True },
-                    'ethics_comments': { 'value': 'Please check the consent for the collected data.' }
-                }
-            )
-        )
-        helpers.await_queue_edit(openreview_client, edit_id=flag_edit['id'])
+        assert submission.content['flagged_for_ethics_review']['value'] == True
 
-        assert openreview_client.get_group('ICLR.cc/2026/Conference/Submission5/Ethics_Reviewers')
-        assert openreview_client.get_invitation('ICLR.cc/2026/Conference/Submission5/-/Ethics_Review')
-        assert not openreview.tools.get_group(openreview_client, 'ICLR.cc/2026/Conference/Submission4/Ethics_Reviewers')
+        # the submissions are public now, the ethics committee is not kept as an additional reader
+        assert submission.readers == ['everyone']
 
         # the review invitation of the flagged submission keeps its readers
         invitation = openreview_client.get_invitation('ICLR.cc/2026/Conference/Submission5/-/Official_Review')

@@ -240,11 +240,12 @@ def process(client, edit, invitation):
         )
 
     if venue.ethics_review_stage:
-        # program chairs flag submissions for ethics review, which creates the per-submission ethics reviewers
-        # group and ethics review invitation
         venue.invitation_builder.set_ethics_stage_invitation()
         venue.invitation_builder.set_ethics_paper_groups_invitation()
         venue.invitation_builder.set_ethics_review_invitation()
+        venue.invitation_builder.set_ethics_submission_release_invitation(
+            activation_date=openreview.tools.datetime_millis(venue.ethics_review_stage.start_date)
+        )
 
     venue.create_decision_stage()
 
