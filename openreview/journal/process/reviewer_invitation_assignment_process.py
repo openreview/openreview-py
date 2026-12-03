@@ -26,11 +26,14 @@ def process(client, edge, invitation):
         inviter_id=openreview.tools.pretty_id(edge.signatures[0])
         inviter_profile=openreview.tools.get_profile(client, edge.tauthor)
         inviter_preferred_name=inviter_profile.get_preferred_name(pretty=True) if inviter_profile else edge.signatures[0]
-        inviter_preferred_email_edges=client.get_edges(invitation=journal.get_preferred_emails_invitation_id(), head=edge.tauthor, domain=journal.venue_id)
+        inviter_preferred_email_edges=client.get_edges(invitation=journal.get_preferred_emails_invitation_id(), head=inviter_profile.id, domain=journal.venue_id)
         inviter_reply_to=inviter_preferred_email_edges[0].tail if inviter_preferred_email_edges else journal.contact_info
 
         user_preferred_name=user_profile.get_preferred_name(pretty=True) if user_profile else user
-        reply_to = user_profile.get_preferred_email() if user_profile else user
+        reply_to = user
+        if '@' not in user:
+            user_preferred_email_edges=client.get_edges(invitation=journal.get_preferred_emails_invitation_id(), head=user, domain=journal.venue_id)
+            reply_to = user_preferred_email_edges[0].tail if user_preferred_email_edges else journal.contact_info
 
         if not user_profile:
             user_profile=openreview.Profile(id=user,
