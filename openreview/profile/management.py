@@ -1,4 +1,5 @@
 import os
+import datetime
 import openreview
 from openreview.stages import *
 from .arxiv_subject_areas import *
@@ -243,7 +244,7 @@ return {
         ## Posted by support after reviewing an identity document uploaded by the user:
         ## confirms the name and date of birth as flat values read off the document, and
         ## records which kind of document they were read from. The record is visible to
-        ## the profile owner and the support team only.
+        ## the support team only.
         self.client.post_invitation_edit(
             invitations=self.meta_invitation_id,
             signatures=[self.super_user],
@@ -255,7 +256,7 @@ return {
                 signatures=[self.super_user],
                 assertion={
                     'signatures': [self.support_group_id],
-                    'readers': ['${2/profile/id}', self.support_group_id],
+                    'readers': [self.support_group_id],
                     'writers': [self.support_group_id],
                     'ddate': {
                         'param': {
@@ -331,9 +332,8 @@ return {
         ## compared to the profile field by field. Institution-issued documents
         ## vary: some show identity data and some do not even state the email domain,
         ## so the identity fields and the institution domain are optional -- only the
-        ## affiliation itself is required. The record is visible to the profile owner
-        ## and the support team: making verified affiliations public is a separate
-        ## decision.
+        ## affiliation itself is required. The record is visible to the support team
+        ## only.
         self.client.post_invitation_edit(
             invitations=self.meta_invitation_id,
             signatures=[self.super_user],
@@ -345,7 +345,7 @@ return {
                 signatures=[self.super_user],
                 assertion={
                     'signatures': [self.support_group_id],
-                    'readers': ['${2/profile/id}', self.support_group_id],
+                    'readers': [self.support_group_id],
                     'writers': [self.support_group_id],
                     'ddate': {
                         'param': {
@@ -435,9 +435,8 @@ return {
         )
 
         ## Posted by support after reviewing a parental consent document for a minor:
-        ## confirms the parent relation declared in the profile. Not public because we
-        ## never disclose that a profile belongs to a minor: the record is visible to
-        ## the profile owner and the support team only.
+        ## confirms the parent relation declared in the profile. The record is visible
+        ## to the support team only.
         self.client.post_invitation_edit(
             invitations=self.meta_invitation_id,
             signatures=[self.super_user],
@@ -449,7 +448,7 @@ return {
                 signatures=[self.super_user],
                 assertion={
                     'signatures': [self.support_group_id],
-                    'readers': ['${2/profile/id}', self.support_group_id],
+                    'readers': [self.support_group_id],
                     'writers': [self.support_group_id],
                     'ddate': {
                         'param': {
@@ -2262,9 +2261,12 @@ return {
                     )
                 )
 
-    def set_archive_invitations(self):
+    def set_archive_invitations(self, direct_upload_enabled=None):
 
         archive_group_id = f'{self.super_user}/Archive'
+
+        if direct_upload_enabled is None:
+            direct_upload_enabled = 'localhost' in self.client.baseurl
 
         self.client.post_invitation_edit(invitations=None,
             readers=[archive_group_id],
@@ -2283,7 +2285,10 @@ return {
             readers = ['everyone'],
             writers = [archive_group_id],
             signatures = [self.super_user],
-            signatories = [archive_group_id]
+            signatories = [archive_group_id],
+            content = {
+                'direct_upload_enabled': { 'value': direct_upload_enabled }
+            }
         )
 
         with open(os.path.join(os.path.dirname(__file__), 'webfield/archiveWebfield.js'), 'r') as f:
@@ -2304,6 +2309,7 @@ return {
                 writers=[self.support_group_id],
                 signatures=[archive_group_id],
                 invitees=['~'],
+                expdate={ 'delete': True } if direct_upload_enabled else openreview.tools.datetime_millis(datetime.datetime.now()),
                 humanVerificationRequired=openreview.tools.DEFAULT_HUMAN_VERIFICATION,
                 edit={
                     'readers': ['everyone'],

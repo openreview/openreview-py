@@ -75,7 +75,7 @@ class TestProfileManagement():
                 }
             }
         )
-        assert identity_assertion['readers'] == ['~Gwen_Verified1', 'openreview.net/Support']
+        assert identity_assertion['readers'] == ['openreview.net/Support']
 
         ## The document source is required: it says where the data was read from.
         with pytest.raises(openreview.OpenReviewException):
@@ -90,15 +90,16 @@ class TestProfileManagement():
                 }
             )
 
-        ## The record is visible to the profile owner.
-        assertions = gwen_client.get_profile_assertions(profile_id='~Gwen_Verified1')
+        ## The record is visible to the support team only.
+        assertions = support_client.get_profile_assertions(profile_id='~Gwen_Verified1')
         assert len(assertions) == 1
         assert assertions[0].invitation == 'openreview.net/Support/-/Identity_Verification'
         assert assertions[0].content['source']['value'] == 'Passport'
         assert assertions[0].profile['content']['names']['value']['add'][0]['fullname'] == 'Gwen Verified'
         assert assertions[0].profile['content']['dob']['value'] == helpers.default_dob()
 
-        ## Other users cannot see the identity verification record.
+        ## Neither the profile owner nor other users can see the identity verification record.
+        assert len(gwen_client.get_profile_assertions(profile_id='~Gwen_Verified1')) == 0
         amelia_client = helpers.get_user('amelia@profile.org')
         assertions = amelia_client.get_profile_assertions(profile_id='~Gwen_Verified1')
         assert len(assertions) == 0
@@ -131,7 +132,7 @@ class TestProfileManagement():
             }
         )
 
-        assert affiliation_assertion['readers'] == ['~Gwen_Verified1', 'openreview.net/Support']
+        assert affiliation_assertion['readers'] == ['openreview.net/Support']
         assert affiliation_assertion['content']['source']['value'] == 'Enrollment Letter'
 
         ## The affiliation record is not public either.
@@ -139,7 +140,7 @@ class TestProfileManagement():
         assert len(assertions) == 0
 
         ## 3. The user uploaded a parental consent document: support confirms the parent
-        ## relation. Not public: visible to the profile owner and the support team only.
+        ## relation. Visible to the support team only.
         parent_consent_assertion = support_client.post_profile_assertion(
             invitation='openreview.net/Support/-/Parent_Consent',
             signatures=['openreview.net/Support'],
@@ -159,7 +160,7 @@ class TestProfileManagement():
                 }
             }
         )
-        assert parent_consent_assertion['readers'] == ['~Gwen_Verified1', 'openreview.net/Support']
+        assert parent_consent_assertion['readers'] == ['openreview.net/Support']
         assert parent_consent_assertion['content']['comment']['value'] == 'Consent form signed by the parent on file.'
 
         ## The relation type and the parent's name are mandatory in the consent record.
@@ -202,9 +203,9 @@ class TestProfileManagement():
                 }
             )
 
-        ## The owner and support see all the records, other users none of them.
+        ## Support sees all the records, the owner and other users none of them.
         assertions = gwen_client.get_profile_assertions(profile_id='~Gwen_Verified1')
-        assert len(assertions) == 3
+        assert len(assertions) == 0
         assertions = support_client.get_profile_assertions(profile_id='~Gwen_Verified1')
         assert len(assertions) == 3
         assertions = amelia_client.get_profile_assertions(profile_id='~Gwen_Verified1')
@@ -214,13 +215,12 @@ class TestProfileManagement():
         ## changes the state and records every decision as a Profile_State assertion.
         ## The labels enum in the assertion schema is the controlled
         ## vocabulary of moderation reasons: support manages it by editing the
-        ## invitation, and every record is validated against it. Entries with a
-        ## description are offered by the rejection UI with the description as the
-        ## default message.
+        ## invitation, and every record is validated against it. Every entry carries
+        ## a description, the default message sent with that label.
         invitation = support_client.get_invitation('openreview.net/Support/-/Profile_State')
         label_options = invitation.assertion['content']['labels']['value']['param']['enum']
         assert len(label_options) == 13
-        assert len([option for option in label_options if 'description' in option]) == 11
+        assert len([option for option in label_options if 'description' in option]) == 13
 
         ## A label outside the vocabulary is rejected by the assertion schema.
         with pytest.raises(openreview.OpenReviewException):
@@ -432,11 +432,9 @@ class TestProfileManagement():
         assert len(assertions) == 1
         assert assertions[0].profile['state'] == 'Active Institutional'
         assert assertions[0].content['email']['value'] == 'hugo@umass.edu'
-        assert assertions[0].readers == ['~Hugo_Institutional1', 'openreview.net/Support']
+        assert assertions[0].readers == ['openreview.net/Support']
 
-        assertions = hugo_client.get_profile_assertions(profile_id='~Hugo_Institutional1', invitation='openreview.net/Support/-/Profile_State')
-        assert len(assertions) == 1
-        assert assertions[0].content['email']['value'] == 'hugo@umass.edu'
+        assert len(hugo_client.get_profile_assertions(profile_id='~Hugo_Institutional1', invitation='openreview.net/Support/-/Profile_State')) == 0
 
         amelia_client = helpers.get_user('amelia@profile.org')
         assert len(amelia_client.get_profile_assertions(profile_id='~Hugo_Institutional1', invitation='openreview.net/Support/-/Profile_State')) == 0
@@ -970,7 +968,7 @@ class TestProfileManagement():
             {"fullname": "Andrew McCallum", "username": "~Andrew_McCallum1"}
         ]
 
-        with pytest.raises(openreview.OpenReviewException, match=r'The author username ~Nihar_B._Shah1 from index 0 doesn\'t match with the author name Nihar Shah'): 
+        with pytest.raises(openreview.OpenReviewException, match=r'The author name Nihar Shah doesn\'t match with the author name Nihar B. Shah from index 0'):
             edit = nihar_client.post_note_edit(
                 invitation = 'openreview.net/Public_Article/-/Author_Removal',
                 signatures = ['~Nihar_B._Shah1'],
@@ -2065,6 +2063,111 @@ computation and memory.
         assert note.content['authors']['value'][0] == {'fullname': 'Josiah Couch', 'username': '~Josiah_Couch1'}
         assert note.content['authors']['value'][2] == {'fullname': 'Sarah Racz', 'username': '~Sarah_Racz1'}
 
+    def test_remove_orcid_author_with_credit_name_different_from_profile_name(self, openreview_client, helpers):
+
+        nuzhin_client = helpers.create_user('nuzhin@profile.org', 'Nuzhin', 'E.E.')
+
+        profile = nuzhin_client.get_profile(nuzhin_client.profile.id)
+        profile.content['names'].append({ 'fullname': 'E.E. Nuzhin' })
+        nuzhin_client.post_profile(profile)
+
+        edit = nuzhin_client.post_note_edit(
+            invitation = 'openreview.net/Public_Article/ORCID.org/-/Record',
+            signatures = ['~Nuzhin_E.E.1'],
+            content = {
+                'json': {
+                    'value': {
+                        'created-date': { 'value': 1708964039610 },
+                        'title': { 'title': { 'value': 'Credit Names in ORCID Records' } },
+                        'journal-title': { 'value': 'Phys.Rev.A' },
+                        'type': 'journal-article',
+                        'publication-date': {
+                            'year': { 'value': '2024' },
+                            'month': { 'value': '02' },
+                            'day': { 'value': '20' }
+                        },
+                        'external-ids': {
+                            'external-id': [{
+                                'external-id-type': 'doi',
+                                'external-id-value': '10.1103/PhysRevA.109.099999',
+                                'external-id-relationship': 'self'
+                            }]
+                        },
+                        'contributors': {
+                            'contributor': [{
+                                'contributor-orcid': {
+                                    'uri': 'http://orcid.org/0000-0002-0000-0001',
+                                    'path': '0000-0002-0000-0001',
+                                    'host': 'orcid.org'
+                                },
+                                'credit-name': { 'value': 'Nuzhin, E.E.' },
+                                'contributor-attributes': { 'contributor-sequence': 'first', 'contributor-role': 'author' }
+                            }, {
+                                'contributor-orcid': None,
+                                'credit-name': { 'value': 'Petrov, Ivan' },
+                                'contributor-attributes': { 'contributor-sequence': 'additional', 'contributor-role': 'author' }
+                            }]
+                        },
+                        'visibility': 'public'
+                    }
+                }
+            },
+            note = openreview.api.Note(
+                external_id = 'doi:10.1103/physreva.109.099999',
+                content = {
+                    'title': { 'value': 'Credit Names in ORCID Records' },
+                    'authors': {
+                        'value': [
+                            {'fullname': 'E.E. Nuzhin', 'username': '~Nuzhin_E.E.1'},
+                            {'fullname': 'Petrov, Ivan', 'username': ''},
+                        ]
+                    },
+                    'venue': { 'value': 'Phys.Rev.A' }
+                }
+            )
+        )
+
+        helpers.await_queue_edit(openreview_client, edit_id=edit['id'], process_index=0)
+        helpers.await_queue_edit(openreview_client, edit_id=edit['id'], process_index=1)
+
+        note = nuzhin_client.get_note(edit['note']['id'])
+        assert note.content['authors']['value'] == [
+            {'fullname': 'E.E. Nuzhin', 'username': '~Nuzhin_E.E.1'},
+            {'fullname': 'Ivan Petrov', 'username': 'https://orcid.org/orcid-search/search?searchQuery=Ivan%20Petrov'},
+        ]
+
+        with pytest.raises(openreview.OpenReviewException, match=r'The author name Nuzhin E.E. doesn\'t match with the author name E.E. Nuzhin from index 0'):
+            nuzhin_client.post_note_edit(
+                invitation = 'openreview.net/Public_Article/-/Author_Removal',
+                signatures = ['~Nuzhin_E.E.1'],
+                content = {
+                    'author_index': { 'value': 0 },
+                    'author_id': { 'value': '' },
+                    'author_name': { 'value': 'Nuzhin E.E.' },
+                },
+                note = openreview.api.Note(
+                    id = note.id
+                )
+            )
+
+        nuzhin_client.post_note_edit(
+            invitation = 'openreview.net/Public_Article/-/Author_Removal',
+            signatures = ['~Nuzhin_E.E.1'],
+            content = {
+                'author_index': { 'value': 0 },
+                'author_id': { 'value': '' },
+                'author_name': { 'value': 'E.E. Nuzhin' },
+            },
+            note = openreview.api.Note(
+                id = note.id
+            )
+        )
+
+        assert nuzhin_client.get_note(note.id).content['authors']['value'] == [
+            {'fullname': 'E.E. Nuzhin', 'username': ''},
+            {'fullname': 'Ivan Petrov', 'username': 'https://orcid.org/orcid-search/search?searchQuery=Ivan%20Petrov'},
+        ]
+
 
     def test_import_acl_anthology_notes(self, client, openreview_client, test_client, helpers):
 
@@ -2386,6 +2489,9 @@ computation and memory.
         ## Archive Direct_Upload gets the default human verification rate limit
         direct_upload_invitation = john_client.get_invitation('openreview.net/Archive/-/Direct_Upload')
         assert direct_upload_invitation.humanVerificationRequired == { 'limit': 15, 'windowMs': 3600000 }
+
+        assert direct_upload_invitation.expdate is None
+        assert openreview_client.get_group('openreview.net/Archive').content['direct_upload_enabled']['value'] == True
 
         ## Add publications
         edit = john_client.post_note_edit(
@@ -2839,6 +2945,18 @@ The OpenReview Team.
 
         tags = openreview_client.get_tags(invitation='openreview.net/Support/-/Profile_Moderation_Label', profile='~Ana_Last1')
         assert len(tags) == 1
+
+        ana_assertion = support_client.post_profile_assertion(
+            invitation='openreview.net/Support/-/Identity_Verification',
+            signatures=['openreview.net/Support'],
+            content={ 'source': { 'value': 'Passport' } },
+            profile={
+                'id': '~Ana_Last1',
+                'content': {
+                    'names': { 'value': { 'add': [{ 'fullname': 'Ana Last' }] } }
+                }
+            }
+        )
     
         profile = ana_client.get_profile(ana_client.profile.id)
 
@@ -2995,6 +3113,20 @@ Thanks,
 
 The OpenReview Team.
 '''
+
+        support_client.post_profile_assertion(
+            id=ana_assertion['id'],
+            invitation='openreview.net/Support/-/Identity_Verification',
+            signatures=['openreview.net/Support'],
+            ddate=openreview.tools.datetime_millis(datetime.datetime.now()),
+            content={ 'source': { 'value': 'Passport' } },
+            profile={ 'id': '~Ana_Alternate_Last1' }
+        )
+
+        assertions = support_client.get_profile_assertions(profile_id='~Ana_Alternate_Last1', invitation='openreview.net/Support/-/Identity_Verification', trash=True)
+        assert len(assertions) == 1
+        assert assertions[0].id == ana_assertion['id']
+        assert assertions[0].ddate
 
     def test_request_remove_name_and_decline(self, openreview_client, support_client, helpers):
 
@@ -4929,6 +5061,18 @@ The OpenReview Team.
 
         helpers.create_user('tidus_two@profile.org', 'Tidus', 'Chapa', alternates=[], institution='deepmind.com')
 
+        tidus_assertion = support_client.post_profile_assertion(
+            invitation='openreview.net/Support/-/Identity_Verification',
+            signatures=['openreview.net/Support'],
+            content={ 'source': { 'value': 'Passport' } },
+            profile={
+                'id': '~Tidus_Chapa1',
+                'content': {
+                    'names': { 'value': { 'add': [{ 'fullname': 'Tidus Chapa' }] } }
+                }
+            }
+        )
+
         support_client.merge_profiles('~Tidus_Mondragon1', '~Tidus_Chapa1')
 
         edit = support_client.post_note_edit(
@@ -4948,6 +5092,21 @@ The OpenReview Team.
         profile = tidus_client.get_profile(tidus_client.profile.id)
 
         tidus_client.post_profile(profile)
+
+        assertions = support_client.get_profile_assertions(profile_id='~Tidus_Mondragon1', invitation='openreview.net/Support/-/Identity_Verification')
+        assert len(assertions) == 1
+        assert assertions[0].id == tidus_assertion['id']
+        assert assertions[0].profile['id'] == '~Tidus_Mondragon1'
+
+        support_client.post_profile_assertion(
+            id=tidus_assertion['id'],
+            invitation='openreview.net/Support/-/Identity_Verification',
+            signatures=['openreview.net/Support'],
+            ddate=openreview.tools.datetime_millis(datetime.datetime.now()),
+            content={ 'source': { 'value': 'Passport' } },
+            profile={ 'id': '~Tidus_Mondragon1' }
+        )
+        assert len(support_client.get_profile_assertions(profile_id='~Tidus_Mondragon1', invitation='openreview.net/Support/-/Identity_Verification')) == 0
 
     def test_update_relation_after_signup(self, helpers, support_client):
 
@@ -5323,6 +5482,12 @@ The OpenReview Team.
         voucher_client = helpers.create_user('voucher@umass.edu', 'Voucher', 'User', institution='umass.edu')
         assert openreview_client.get_profile('~Voucher_User1').state == 'Active Institutional'
 
+        moderated_voucher_client = helpers.create_user('moderatedvoucher@asu.edu', 'Moderatedvoucher', 'User', institution='asu.edu')
+        assert openreview_client.get_profile('~Moderatedvoucher_User1').state == 'Active Institutional'
+
+        disallowed_voucher_client = helpers.create_user('disallowedvoucher@umbc.edu', 'Disallowedvoucher', 'User', institution='umbc.edu')
+        assert openreview_client.get_profile('~Disallowedvoucher_User1').state == 'Active Institutional'
+
         def add_voucher_relation(username, name):
             ## The voucher must declare a relation to the user they vouch for
             profile = voucher_client.get_profile(voucher_client.profile.id)
@@ -5381,6 +5546,64 @@ The OpenReview Team.
 
             ## The profile is still rejected
             assert openreview_client.get_profile('~Vouchee_User1').state == 'Rejected'
+
+            moderated_voucher_profile = moderated_voucher_client.get_profile('~Moderatedvoucher_User1')
+            moderated_voucher_profile.content.setdefault('relations', []).append({
+                'relation': 'Colleague',
+                'name': 'Vouchee User',
+                'username': '~Vouchee_User1',
+                'start': 2020,
+                'end': None
+            })
+            moderated_voucher_client.post_profile(moderated_voucher_profile)
+
+            domains_to_moderate = support_client.update_domains_to_moderate(add=['asu.edu'])
+            assert 'asu.edu' in domains_to_moderate
+            assert 'asu.edu' in support_client.get_domains_to_moderate()
+
+            with pytest.raises(openreview.OpenReviewException, match=r'you must have an institutional email in your profile'):
+                moderated_voucher_client.post_tag(
+                    openreview.api.Tag(
+                        invitation='openreview.net/Support/-/Vouch',
+                        signature='~Moderatedvoucher_User1',
+                        profile='~Vouchee_User1'
+                    )
+                )
+
+            assert openreview_client.get_profile('~Vouchee_User1').state == 'Rejected'
+            assert len(openreview_client.get_tags(invitation='openreview.net/Support/-/Vouch', profile='~Vouchee_User1')) == 0
+
+            with pytest.raises(openreview.OpenReviewException, match=r'does not have permission'):
+                moderated_voucher_client.get_domains_to_moderate()
+
+            disallowed_voucher_profile = disallowed_voucher_client.get_profile('~Disallowedvoucher_User1')
+            disallowed_voucher_profile.content.setdefault('relations', []).append({
+                'relation': 'Colleague',
+                'name': 'Vouchee User',
+                'username': '~Vouchee_User1',
+                'start': 2020,
+                'end': None
+            })
+            disallowed_voucher_client.post_profile(disallowed_voucher_profile)
+
+            disallowed_domains = support_client.update_disallowed_domains(add=['umbc.edu'])
+            assert 'umbc.edu' in disallowed_domains
+            assert 'umbc.edu' in support_client.get_disallowed_domains()
+
+            with pytest.raises(openreview.OpenReviewException, match=r'you must have an institutional email in your profile'):
+                disallowed_voucher_client.post_tag(
+                    openreview.api.Tag(
+                        invitation='openreview.net/Support/-/Vouch',
+                        signature='~Disallowedvoucher_User1',
+                        profile='~Vouchee_User1'
+                    )
+                )
+
+            assert openreview_client.get_profile('~Vouchee_User1').state == 'Rejected'
+            assert len(openreview_client.get_tags(invitation='openreview.net/Support/-/Vouch', profile='~Vouchee_User1')) == 0
+
+            with pytest.raises(openreview.OpenReviewException, match=r'does not have permission'):
+                disallowed_voucher_client.get_disallowed_domains()
 
             ## The target profile must exist. Vouching for a non-existent profile is rejected
             ## so it does not pollute the "Vouched Profiles" list or consume the voucher's quota.
@@ -5515,6 +5738,9 @@ The OpenReview Team.
             assert openreview_client.get_profile('~Voucheee_User1').state == 'Rejected'
 
         finally:
+            support_client.update_domains_to_moderate(remove=['asu.edu'])
+            support_client.update_disallowed_domains(remove=['umbc.edu'])
+
             ## Restore moderation to its disabled state so the rest of the suite keeps auto-activating users
             config_note = openreview_client.get_notes(invitation='openreview.net/-/OpenReview_Config')[0]
             support_client.post_note_edit(
@@ -5641,16 +5867,15 @@ The OpenReview Team.
         assert assertions[0].profile['content']['names']['value']['add'][0]['fullname'] == 'Rita Identity'
 
         ## The verification record and the state history recorded by moderate_profile
-        ## are visible to the profile owner
-        assertions = rita_client.get_profile_assertions(profile_id='~Rita_Identity1', sort='tcdate:asc')
-        assert len(assertions) == 3
-        assert assertions[0].invitation == 'openreview.net/Support/-/Profile_State'
+        ## are visible to support only
+        assertions = support_client.get_profile_assertions(profile_id='~Rita_Identity1', invitation='openreview.net/Support/-/Profile_State', sort='tcdate:asc')
+        assert len(assertions) == 2
         assert assertions[0].profile['state'] == 'Rejected'
         assert assertions[0].content['labels']['value'] == ['Documentation / ID requests']
         assert link['url'] in assertions[0].content['reason']['value']
-        assert assertions[1].invitation == 'openreview.net/Support/-/Profile_State'
         assert assertions[1].profile['state'] == 'Active'
-        assert assertions[2].invitation == 'openreview.net/Support/-/Identity_Verification'
+
+        assert len(rita_client.get_profile_assertions(profile_id='~Rita_Identity1')) == 0
 
     def test_profile_identity_documents_kept_for_review(self, openreview_client, support_client, helpers, tmp_path):
 
@@ -5723,3 +5948,82 @@ The OpenReview Team.
         assert 'dob' not in profile.content
         assert 'isMinor' not in profile.content
         assert 'isOver18' not in profile.content
+
+    def test_disable_direct_upload(self, openreview_client, helpers, request_page, selenium):
+
+        uploader_client = helpers.create_user('uploader@profile.org', 'Uploader', 'Archive')
+
+        remote_client = openreview.api.OpenReviewClient(baseurl='http://127.0.0.1:3001', token=openreview_client.token)
+        openreview.profile.ProfileManagement(remote_client, 'openreview.net').set_archive_invitations()
+
+        assert openreview_client.get_group('openreview.net/Archive').content['direct_upload_enabled']['value'] == False
+        assert openreview.tools.get_invitation(uploader_client, 'openreview.net/Archive/-/Direct_Upload') is None
+        invitation = openreview_client.get_invitations(id='openreview.net/Archive/-/Direct_Upload', expired=True)[0]
+        assert invitation.expdate <= openreview.tools.datetime_millis(datetime.datetime.now())
+
+        with pytest.raises(openreview.OpenReviewException, match=r'The Invitation openreview.net/Archive/-/Direct_Upload has expired'):
+            uploader_client.post_note_edit(
+                invitation='openreview.net/Archive/-/Direct_Upload',
+                signatures=['~Uploader_Archive1'],
+                note=openreview.api.Note(
+                    pdate = openreview.tools.datetime_millis(datetime.datetime(2019, 4, 30)),
+                    content = {
+                        'title': { 'value': 'Paper uploaded to the archive' },
+                        'abstract': { 'value': 'Paper abstract' },
+                        'authors': { 'value': ['Uploader Archive'] },
+                        'authorids': { 'value': ['~Uploader_Archive1'] }
+                    },
+                    license = 'CC BY-SA 4.0'
+                )
+            )
+
+        request_page(selenium, 'http://localhost:3030/group?id=openreview.net/Archive', uploader_client, wait_for_element='header')
+        header = selenium.find_element(By.ID, 'header')
+        alert = header.find_element(By.CSS_SELECTOR, '.alert.alert-warning')
+        assert 'Direct upload of publications to the OpenReview Archive is currently disabled.' in alert.text
+        assert 'import papers that are representative of your work from DBLP or ORCID' in alert.text
+        assert alert.find_element(By.LINK_TEXT, 'profile').get_attribute('href') == 'http://localhost:3030/profile'
+        assert alert.find_element(By.LINK_TEXT, 'edit your profile').get_attribute('href') == 'http://localhost:3030/profile/edit'
+        assert 'Updating your Expertise' not in header.text
+        assert 'OpenReview Archive Direct Upload" button below' not in header.text
+        assert 'info@openreview.net' not in header.text
+        assert header.find_element(By.LINK_TEXT, 'contact us').get_attribute('href') == 'http://localhost:3030/contact'
+        assert selenium.find_elements(By.ID, 'invitation') == []
+        assert selenium.find_element(By.CLASS_NAME, 'nav-tabs').find_elements(By.TAG_NAME, 'li') == []
+
+        openreview.profile.ProfileManagement(openreview_client, 'openreview.net').set_archive_invitations()
+
+        assert openreview_client.get_group('openreview.net/Archive').content['direct_upload_enabled']['value'] == True
+        assert openreview_client.get_invitation('openreview.net/Archive/-/Direct_Upload').expdate is None
+
+        edit = uploader_client.post_note_edit(
+            invitation='openreview.net/Archive/-/Direct_Upload',
+            signatures=['~Uploader_Archive1'],
+            note=openreview.api.Note(
+                pdate = openreview.tools.datetime_millis(datetime.datetime(2019, 4, 30)),
+                content = {
+                    'title': { 'value': 'Paper uploaded to the archive' },
+                    'abstract': { 'value': 'Paper abstract' },
+                    'authors': { 'value': ['Uploader Archive'] },
+                    'authorids': { 'value': ['~Uploader_Archive1'] }
+                },
+                license = 'CC BY-SA 4.0'
+            )
+        )
+        assert openreview_client.get_note(edit['note']['id']).content['title']['value'] == 'Paper uploaded to the archive'
+
+        request_page(selenium, 'http://localhost:3030/group?id=openreview.net/Archive', uploader_client, wait_for_element='header')
+        header = selenium.find_element(By.ID, 'header')
+        assert header.find_elements(By.CLASS_NAME, 'alert') == []
+        assert 'currently disabled' not in header.text
+        assert 'OpenReview Archive Direct Upload" button below' in header.text
+        assert 'info@openreview.net' not in header.text
+        assert header.find_element(By.LINK_TEXT, 'contact us').get_attribute('href') == 'http://localhost:3030/contact'
+        assert len(selenium.find_elements(By.ID, 'invitation')) == 1
+        tabs = selenium.find_element(By.CLASS_NAME, 'nav-tabs').find_elements(By.TAG_NAME, 'li')
+        assert len(tabs) == 2
+        assert tabs[0].text == 'Publications'
+        assert tabs[1].text == 'Previous Publications'
+        notes = selenium.find_element(By.ID, 'publications').find_elements(By.CLASS_NAME, 'note')
+        assert len(notes) == 1
+        assert notes[0].find_element(By.TAG_NAME, 'h4').text == 'Paper uploaded to the archive'

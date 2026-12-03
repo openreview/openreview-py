@@ -87,12 +87,13 @@ class OpenReviewClient(object):
         self.profiles_merge_url = self.baseurl + '/profiles/merge'
         self.profiles_rename = self.baseurl + '/profiles/rename'
         self.relation_readers_url = self.baseurl + '/settings/relationReaders'
+        self.domains_to_moderate_url = self.baseurl + '/settings/domainsToModerate'
+        self.disallowed_domains_url = self.baseurl + '/settings/disallowedDomains'
         self.profiles_moderate = self.baseurl + '/profile/moderate'
         self.profile_documents_url = self.baseurl + '/profile-documents'
         self.reference_url = self.baseurl + '/references'
         self.tilde_url = self.baseurl + '/tildeusername'
         self.pdf_url = self.baseurl + '/pdf'
-        self.pdf_revisions_url = self.baseurl + '/references/pdf'
         self.messages_url = self.baseurl + '/messages'
         self.messages_requests_url = self.baseurl + '/messages/requests'
         self.messages_direct_url = self.baseurl + '/messages/direct'
@@ -789,15 +790,15 @@ class OpenReviewClient(object):
 
     def get_pdf(self, id, is_reference=False):
         """
-        Gets the binary content of a pdf using the provided note/reference id
+        Gets the binary content of a pdf using the provided note/note edit id
         If the pdf is not found then this returns an error message with "status":404.
 
-        Use the note id when trying to get the latest pdf version and reference id
+        Use the note id when trying to get the latest pdf version and the note edit id
         when trying to get a previous version of the pdf
 
-        :param id: Note id or Reference id of the pdf
+        :param id: Note id or note edit id of the pdf
         :type id: str
-        :param is_reference: Indicates that the passed id is a reference id instead of a note id
+        :param is_reference: Indicates that the passed id is a note edit id instead of a note id
         :type is_reference: bool, optional
 
         :return: The binary content of a pdf
@@ -815,29 +816,38 @@ class OpenReviewClient(object):
         headers = self.headers.copy()
         headers['content-type'] = 'application/pdf'
 
-        url = self.pdf_revisions_url if is_reference else self.pdf_url
+        url = self.note_edits_url + '/pdf' if is_reference else self.pdf_url
 
         response = self.session.get(url, params=tools.format_params(params), headers = headers)
         response = self.__handle_response(response)
         return response.content
 
-    def get_attachment(self, field_name, id=None, ids=None, group_id=None, invitation_id=None):
+    def get_attachment(self, field_name, id=None, ids=None, group_id=None, invitation_id=None, note_edit_id=None, group_edit_id=None, invitation_edit_id=None):
         """
-        Gets the binary content of a attachment using the provided note id
-        If the pdf is not found then this returns an error message with "status":404.
+        Gets the binary content of an attachment stored in a note, group, invitation or edit
+        If the attachment is not found then this returns an error message with "status":404.
+
+        Use the note, group or invitation id to get the current attachment and an edit id
+        to get the attachment as it was posted in that edit, e.g. a previous version of a pdf
 
         :param field_name: name of the field associated with the attachment file
         :type field_name: str
-        :param id: Note id or Reference id of the pdf
+        :param id: Id of note where attachment is stored
         :type id: str
-        :param ids: List of Note ids or Reference ids. The max number of ids is 50
-        :type id: list[str]
+        :param ids: List of Note ids. The max number of ids is 50
+        :type ids: list[str]
         :param group_id: Id of group where attachment is stored
         :type group_id: str
         :param invitation_id: Id of invitation where attachment is stored
         :type invitation_id: str
+        :param note_edit_id: Id of note edit where attachment is stored
+        :type note_edit_id: str
+        :param group_edit_id: Id of group edit where attachment is stored
+        :type group_edit_id: str
+        :param invitation_edit_id: Id of invitation edit where attachment is stored
+        :type invitation_edit_id: str
 
-        :return: The binary content of a pdf
+        :return: The binary content of the attachment
         :rtype: bytes
 
         Example:
@@ -845,10 +855,12 @@ class OpenReviewClient(object):
         >>> f = get_attachment(id='Place Note-ID here', field_name='pdf')
         >>> with open('output.pdf','wb') as op: op.write(f)
 
+        >>> f = get_attachment(note_edit_id='Place Note-Edit-ID here', field_name='pdf')
+
         """
 
-        if not any([id, ids, group_id, invitation_id]):
-            raise OpenReviewException('Provide exactly one of the following: id, ids, group_id, invitation_id')
+        if not any([id, ids, group_id, invitation_id, note_edit_id, group_edit_id, invitation_edit_id]):
+            raise OpenReviewException('Provide exactly one of the following: id, ids, group_id, invitation_id, note_edit_id, group_edit_id, invitation_edit_id')
 
         params = {}
         params['name'] = field_name
@@ -865,6 +877,15 @@ class OpenReviewClient(object):
         elif invitation_id:
             url = self.invitations_url
             params['id'] = invitation_id
+        elif note_edit_id:
+            url = self.note_edits_url
+            params['id'] = note_edit_id
+        elif group_edit_id:
+            url = self.group_edits_url
+            params['id'] = group_edit_id
+        elif invitation_edit_id:
+            url = self.invitation_edits_url
+            params['id'] = invitation_edit_id
 
         response = self.session.get(url + '/attachment', params=tools.format_params(params), headers = self.headers)
         response = self.__handle_response(response)
@@ -1324,6 +1345,88 @@ class OpenReviewClient(object):
             json = update,
             headers = self.headers)
 
+        response = self.__handle_response(response)
+        return response.json()
+
+    def get_domains_to_moderate(self):
+        """
+        Gets the email domains whose profiles are never activated automatically and always go to the moderation queue. Requires Support permission.
+
+        :return: List of email domains
+        :rtype: list[str]
+
+        Example:
+
+        >>> domains = client.get_domains_to_moderate()
+        """
+        response = self.session.get(self.domains_to_moderate_url, headers = self.headers)
+        response = self.__handle_response(response)
+        return response.json()
+
+    def update_domains_to_moderate(self, add=None, remove=None):
+        """
+        Adds or removes email domains from the list of domains whose profiles always go to the moderation queue. Requires Support permission.
+
+        :param add: Email domains to add to the list
+        :type add: list[str], optional
+        :param remove: Email domains to remove from the list
+        :type remove: list[str], optional
+
+        :return: The new list of email domains
+        :rtype: list[str]
+
+        Example:
+
+        >>> domains = client.update_domains_to_moderate(add=['example.edu'])
+        """
+        update = {}
+        if add:
+            update['add'] = add
+        if remove:
+            update['remove'] = remove
+
+        response = self.session.patch(self.domains_to_moderate_url, json = update, headers = self.headers)
+        response = self.__handle_response(response)
+        return response.json()
+
+    def get_disallowed_domains(self):
+        """
+        Gets the email domains that cannot be used to create an account. Requires Support permission.
+
+        :return: List of email domains
+        :rtype: list[str]
+
+        Example:
+
+        >>> domains = client.get_disallowed_domains()
+        """
+        response = self.session.get(self.disallowed_domains_url, headers = self.headers)
+        response = self.__handle_response(response)
+        return response.json()
+
+    def update_disallowed_domains(self, add=None, remove=None):
+        """
+        Adds or removes email domains from the list of domains that cannot be used to create an account. Requires Support permission.
+
+        :param add: Email domains to add to the list
+        :type add: list[str], optional
+        :param remove: Email domains to remove from the list
+        :type remove: list[str], optional
+
+        :return: The new list of email domains
+        :rtype: list[str]
+
+        Example:
+
+        >>> domains = client.update_disallowed_domains(add=['example.com'])
+        """
+        update = {}
+        if add:
+            update['add'] = add
+        if remove:
+            update['remove'] = remove
+
+        response = self.session.patch(self.disallowed_domains_url, json = update, headers = self.headers)
         response = self.__handle_response(response)
         return response.json()
 
@@ -2075,6 +2178,7 @@ class OpenReviewClient(object):
 
         return edits
 
+
     def get_profile_assertions(self, profile_id = None, invitation = None, with_count = False, sort = None, trash = None, limit = None, signatures = None, domain = None):
         """
         Gets a list of assertions about a profile. Profile assertions record claims
@@ -2098,6 +2202,7 @@ class OpenReviewClient(object):
         :type signatures: list[str], optional
         :param domain: Only return assertions in this domain.
         :type domain: str, optional
+
 
         :return: List of Assertion objects, or a tuple ``(list[Assertion], int)`` when ``with_count`` is True.
         :rtype: list[Assertion] | tuple[list[Assertion], int]
@@ -3060,7 +3165,7 @@ class OpenReviewClient(object):
         response = self.__handle_response(response)
         return response.json()
 
-    def get_messages(self, to = None, subject = None, status = None, offset = None, limit = None):
+    def get_messages(self, to = None, subject = None, status = None, offset = None, limit = None, invitation = None, after = None, sort = None, with_count = None):
         """
         **Only for Super User**. Retrieves all the messages sent to a list of usernames or emails and/or a particular e-mail subject
 
@@ -3070,14 +3175,57 @@ class OpenReviewClient(object):
         :type subject: str, optional
         :param status: Commad separated list of status values corresponding to the message: delivered, bounce, droppped, etc
         :type status: str, optional
+        :param invitation: Invitation ID of the invitation used to send the messages
+        :type invitation: str, optional
+        :param after: Message id to start getting the list of messages from
+        :type after: str, optional
+        :param sort: Field to sort the messages by, for example "id". The server sorts by timestamp descending by default
+        :type sort: str, optional
+        :param with_count: If True and offset is not set, also returns the total number of matching messages
+        :type with_count: bool, optional
 
-        :return: Messages that match the passed parameters
-        :rtype: dict
+        :return: Messages that match the passed parameters, or a tuple of the messages and their count when with_count is True and offset is not set
+        :rtype: list[dict]
         """
 
-        response = self.session.get(self.messages_url, params = { 'to': to, 'subject': subject, 'status': status, 'offset': offset, 'limit': limit }, headers = self.headers)
+        params = { 'to': to, 'subject': subject, 'status': status, 'offset': offset, 'limit': limit, 'invitation': invitation, 'after': after, 'sort': sort, 'count': with_count }
+        response = self.session.get(self.messages_url, params = tools.format_params(params), headers = self.headers)
         response = self.__handle_response(response)
-        return response.json()['messages']
+        messages = response.json()['messages']
+
+        if with_count and offset is None:
+            return messages, response.json()['count']
+
+        return messages
+
+    def get_all_messages(self, to = None, subject = None, status = None, invitation = None):
+        """
+        **Only for Super User**. Retrieves every message that matches the filters, requesting as many pages as needed
+
+        :param to: Tilde user names or emails
+        :type to: list[str], optional
+        :param subject: Subject of the e-mail
+        :type subject: str, optional
+        :param status: Commad separated list of status values corresponding to the message: delivered, bounce, droppped, etc
+        :type status: str, optional
+        :param invitation: Invitation ID of the invitation used to send the messages
+        :type invitation: str, optional
+
+        :return: Messages that match the passed parameters
+        :rtype: list[dict]
+        """
+
+        params = {}
+        if to is not None:
+            params['to'] = to
+        if subject is not None:
+            params['subject'] = subject
+        if status is not None:
+            params['status'] = status
+        if invitation is not None:
+            params['invitation'] = invitation
+
+        return list(tools.efficient_iterget(self.get_messages, desc='Getting V2 Messages', **params))
 
     def get_process_logs(self, id = None, invitation = None, status = None, min_sdate = None):
         """Retrieve process function execution logs.
@@ -3505,15 +3653,13 @@ class OpenReviewClient(object):
             }
         }
 
+        dataset = {}
         if weight:
-            expertise_request['dataset'] = {
-                'weightSpecification': weight
-            }
-        
+            dataset['weightSpecification'] = weight
         if top_recent_pubs:
-            expertise_request['dataset'] = {
-                'topRecentPubs': top_recent_pubs
-            }
+            dataset['topRecentPubs'] = top_recent_pubs
+        if dataset:
+            expertise_request['dataset'] = dataset
 
         if percentile_selection:
             expertise_request['model']['percentileSelect'] = percentile_selection
