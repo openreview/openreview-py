@@ -174,7 +174,7 @@ class PercentageProgress(tqdm):
 
 def progress_bar(iterable=None, **kwargs):
     """
-    Returns a tqdm progress bar. When the OPENREVIEW_PROGRESS_STEP environment variable is set to a positive number, it returns a PercentageProgress that prints one line every OPENREVIEW_PROGRESS_STEP percent, for logs that do not render carriage returns, such as Cloud Run.
+    Returns a tqdm progress bar when the output is interactive, a terminal or a Jupyter kernel. Otherwise, such as in Cloud Run, in process functions or when the output is redirected to a file, it returns a PercentageProgress that prints one line every 10 percent, since logs do not render carriage returns.
 
     :param iterable: iterable to decorate with the progress bar.
     :type iterable: iterable, optional
@@ -182,10 +182,9 @@ def progress_bar(iterable=None, **kwargs):
     :return: the progress bar, which also accepts every tqdm keyword argument.
     :rtype: tqdm
     """
-    step = int(os.environ.get('OPENREVIEW_PROGRESS_STEP') or 0)
-    if step > 0:
-        return PercentageProgress(iterable, step=step, **kwargs)
-    return tqdm(iterable, **kwargs)
+    if 'ipykernel' in sys.modules or (sys.stderr and sys.stderr.isatty()):
+        return tqdm(iterable, **kwargs)
+    return PercentageProgress(iterable, **kwargs)
 
 def concurrent_requests(request_func, params, desc='Gathering Responses', max_workers=None, return_exceptions=False, retries=0, retry_max_workers=None):
     """

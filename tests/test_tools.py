@@ -393,30 +393,33 @@ class TestTools():
         assert [call.args[0] for call in client.post_edges.call_args_list] == [[0, 1]]
 
     def test_progress_bar(self, monkeypatch, capsys):
-        monkeypatch.delenv('OPENREVIEW_PROGRESS_STEP', raising=False)
-        progress = openreview.tools.progress_bar(total=8, desc='Loading')
-        assert type(progress) is openreview.tools.tqdm
-        progress.close()
-
-        monkeypatch.setenv('OPENREVIEW_PROGRESS_STEP', '0')
-        progress = openreview.tools.progress_bar(total=8, desc='Loading')
-        assert type(progress) is openreview.tools.tqdm
-        progress.close()
-        capsys.readouterr()
-
-        monkeypatch.setenv('OPENREVIEW_PROGRESS_STEP', '25')
-        progress = openreview.tools.progress_bar(total=8, desc='Loading', mininterval=0, miniters=1)
+        progress = openreview.tools.progress_bar(total=4, desc='Loading', mininterval=0, miniters=1)
         assert type(progress) is openreview.tools.PercentageProgress
-        for _ in range(8):
+        for _ in range(4):
             progress.update(1)
         progress.close()
         output = capsys.readouterr().out
         assert '\r' not in output
         lines = output.splitlines()
         assert all(line.startswith('Loading: ') for line in lines)
-        assert [line.split()[1:3] for line in lines] == [['0%', '0/8'], ['25%', '2/8'], ['50%', '4/8'], ['75%', '6/8'], ['100%', '8/8']]
+        assert [line.split()[1:3] for line in lines] == [['0%', '0/4'], ['25%', '1/4'], ['50%', '2/4'], ['75%', '3/4'], ['100%', '4/4']]
 
-        for value in openreview.tools.progress_bar(range(10), desc='Stopping', mininterval=0, miniters=1):
+        master, slave = os.openpty()
+        with open(slave, 'w') as terminal, monkeypatch.context() as patch:
+            patch.setattr(sys, 'stderr', terminal)
+            progress = openreview.tools.progress_bar(total=4, desc='Loading')
+            assert type(progress) is openreview.tools.tqdm
+            progress.close()
+        os.close(master)
+
+        with monkeypatch.context() as patch:
+            patch.setitem(sys.modules, 'ipykernel', types.ModuleType('ipykernel'))
+            progress = openreview.tools.progress_bar(total=4, desc='Loading')
+            assert type(progress) is openreview.tools.tqdm
+            progress.close()
+        capsys.readouterr()
+
+        for value in openreview.tools.PercentageProgress(range(10), desc='Stopping', step=25, mininterval=0, miniters=1):
             if value == 4:
                 break
         lines = capsys.readouterr().out.splitlines()
