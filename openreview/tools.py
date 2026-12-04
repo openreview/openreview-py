@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 from __future__ import absolute_import, division, print_function, unicode_literals
 import inspect
+import itertools
 
 import io
 import json
@@ -1887,6 +1888,27 @@ def post_bulk_edges(client, edges, batch_size = 50000):
     for i in tqdm(range(0, num_edges, batch_size), total=(num_edges // batch_size + 1)):
         end = min(i + batch_size, num_edges)
         client.post_edges(edges[i:end])
+
+def post_bulk_edges_from_iterator(client, edges, batch_size = 50000):
+    """Post Edges from an iterator in batches with a progress bar.
+
+    Takes ``batch_size`` Edges at a time from ``edges`` and posts each chunk
+    via ``client.post_edges()``. Pass a generator that builds the Edges
+    lazily so that very large uploads only hold one batch in memory instead
+    of the full list.
+
+    :param client: Client used to post the Edges.
+    :type client: Client
+    :param edges: Iterator or generator of Edge objects to post.
+    :type edges: Iterable[Edge]
+    :param batch_size: Number of edges per batch. Default: 50000.
+    :type batch_size: int, optional
+    """
+    edges_iterator = iter(edges)
+    with tqdm(unit='edges') as progress:
+        while batch := list(itertools.islice(edges_iterator, batch_size)):
+            client.post_edges(batch)
+            progress.update(len(batch))
 
 def post_bulk_tags(client, tags, batch_size = 50000):
     """Post a large list of Tags in batches with a progress bar.

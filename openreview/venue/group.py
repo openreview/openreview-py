@@ -335,6 +335,8 @@ class GroupBuilder(object):
 
         if venue_group.content.get('allow_gurobi_solver'):
             content['allow_gurobi_solver'] = venue_group.content.get('allow_gurobi_solver')
+        else:
+            content['allow_gurobi_solver'] = { 'value': self.venue.allow_gurobi_solver }
 
         if venue_group.content.get('reviewers_conflict_policy'):
             content['reviewers_conflict_policy'] = venue_group.content.get('reviewers_conflict_policy')

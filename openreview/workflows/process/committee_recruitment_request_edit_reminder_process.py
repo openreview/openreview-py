@@ -25,6 +25,10 @@ def process(client, edit, invitation):
     recruitment_message_content = edit.content['invite_message_body_template']['value']
 
     committee_invitee_profiles = openreview.tools.get_profiles(client, invitees, as_dict=True)
+    invitees_by_id = {}
+    for invitee in invitees:
+        invitee_profile = committee_invitee_profiles.get(invitee)
+        invitees_by_id.setdefault(invitee_profile.id if invitee_profile else invitee, invitee)
     committee_profiles = { p.id: p for p in openreview.tools.get_profiles(client, client.get_group(committee_id).members) }
     committee_declined_profiles = { p.id: p for p in openreview.tools.get_profiles(client, client.get_group(committee_declined_id).members)}
     committee_invited_profiles = { p.id: p for p in openreview.tools.get_profiles(client, client.get_group(committee_invited_id).members)}
@@ -58,7 +62,7 @@ def process(client, edit, invitation):
 
         return invitee
         
-    reminded_reviewers = openreview.tools.concurrent_requests(remind_reviewer, invitees, desc='send_recruitment_reminder_invitations')
+    reminded_reviewers = openreview.tools.concurrent_requests(remind_reviewer, list(invitees_by_id.values()), desc='send_recruitment_reminder_invitations')
     recruitment_status['reminded'] = [r for r in reminded_reviewers if r is not None]
 
     print("Recruitment status:", recruitment_status)
