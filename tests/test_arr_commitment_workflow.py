@@ -144,7 +144,6 @@ class TestARRCommitmentWorkflow():
                     'submission_deadline': { 'value': openreview.tools.datetime_millis(due_date) },
                     'area_chairs_support': { 'value': True },
                     'publication_chairs_support': { 'value': True },
-                    'publication_chairs_emails': { 'value': ['commitment_pubchair@abcd.cc'] },
                     'expected_submissions': { 'value': 100 },
                     'venue_organizer_agreement': { 'value': [
                         'OpenReview natively supports a wide variety of reviewing workflow configurations. However, if we want significant reviewing process customizations or experiments, we will detail these requests to the OpenReview staff at least three months in advance.',
@@ -232,12 +231,22 @@ class TestARRCommitmentWorkflow():
         release_invitation = openreview_client.get_invitation('openreview.net/Support/Venue_Request/ARR_Commitment_Workflow/-/ARR_Release')
         assert release_invitation.invitees == ['openreview.net/Support']
 
-        # publication chairs are set up from the request form, as in the conference review workflow
+        # publication chairs group is created empty initially, PCs can use the /Members invitation to add members
         publication_chairs_id = f'{venue_id}/Publication_Chairs'
-        assert openreview_client.get_group(publication_chairs_id).members == ['commitment_pubchair@abcd.cc']
+        assert openreview_client.get_group(publication_chairs_id).members == []
         assert venue_group.content['publication_chairs_id']['value'] == publication_chairs_id
         assert publication_chairs_id in venue_group.content['preferred_emails_groups']['value']
         assert openreview_client.get_invitation(f'{publication_chairs_id}/-/Members')
+
+        openreview_client.post_group_edit(
+            invitation=f'{publication_chairs_id}/-/Members',
+            signatures=[venue_id],
+            group=openreview.api.Group(
+                id=publication_chairs_id,
+                members=['commitment_pubchair@abcd.cc']
+            )
+        )
+        assert openreview_client.get_group(publication_chairs_id).members == ['commitment_pubchair@abcd.cc']
 
         # publication chairs can message the accepted authors
         assert openreview_client.get_group(f'{venue_id}/Authors/Accepted').readers == [venue_id, publication_chairs_id]
@@ -255,7 +264,6 @@ class TestARRCommitmentWorkflow():
         # the publication chairs fields are hidden from the PCs once the venue is deployed
         request_note = openreview_client.get_note(request.id)
         assert request_note.content['publication_chairs_support']['readers'] == ['openreview.net/Support']
-        assert request_note.content['publication_chairs_emails']['readers'] == ['openreview.net/Support']
 
     def test_submit_commitments(self, openreview_client, helpers):
 

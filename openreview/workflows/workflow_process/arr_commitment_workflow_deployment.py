@@ -56,7 +56,7 @@ def process(client, edit, invitation):
         accept_options=['Accept']
     )
 
-    venue.setup(note.content['program_chair_emails']['value'], note.content.get('publication_chairs_emails', {}).get('value', []))
+    venue.setup(note.content['program_chair_emails']['value'])
     venue.invitation_builder.set_venue_template_invitations()
 
     client.post_group_edit(
@@ -197,7 +197,6 @@ def process(client, edit, invitation):
         'submission_deadline',
         'area_chairs_support',
         'publication_chairs_support',
-        'publication_chairs_emails',
         'venue_organizer_agreement'
     ]
     # only hide fields present in the note, otherwise the edit creates value-less stub fields

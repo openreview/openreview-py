@@ -31,7 +31,6 @@ class TestPublicationChairs():
                     'submission_start_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(days=1)) },
                     'submission_deadline': { 'value': openreview.tools.datetime_millis(due_date) },
                     'publication_chairs_support': { 'value': True },
-                    'publication_chairs_emails': { 'value': ['publicationchair@pubc.cc'] },
                     'expected_submissions': { 'value': 20 },
                     'venue_organizer_agreement': {
                         'value': [
@@ -62,10 +61,22 @@ class TestPublicationChairs():
 
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
 
-        # the publication chairs group is created with the emails from the request form
+        # the publication chairs group is created with no members
+        publication_chairs_group = openreview_client.get_group(f'{venue_id}/Publication_Chairs')
+        assert publication_chairs_group.members == []
+        assert publication_chairs_group.domain == venue_id
+
+        openreview_client.post_group_edit(
+            invitation=f'{venue_id}/Publication_Chairs/-/Members',
+            signatures=[venue_id],
+            group=openreview.api.Group(
+                id=f'{venue_id}/Publication_Chairs',
+                members=['publicationchair@pubc.cc']
+            )
+        )
+
         publication_chairs_group = openreview_client.get_group(f'{venue_id}/Publication_Chairs')
         assert publication_chairs_group.members == ['publicationchair@pubc.cc']
-        assert publication_chairs_group.domain == venue_id
 
         # the domain exposes the publication chairs group so later processes know the venue has them
         domain_group = openreview_client.get_group(venue_id)
@@ -94,7 +105,6 @@ class TestPublicationChairs():
         # the publication chairs fields are hidden from the PCs once the venue is deployed
         request_note = openreview_client.get_note(request['note']['id'])
         assert request_note.content['publication_chairs_support']['readers'] == [support_group_id]
-        assert request_note.content['publication_chairs_emails']['readers'] == [support_group_id]
 
     def test_add_and_remove_publication_chairs(self, openreview_client, helpers):
 
