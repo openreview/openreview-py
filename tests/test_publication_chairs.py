@@ -287,3 +287,71 @@ class TestPublicationChairs():
         tabs = notes_panel.find_element(By.CLASS_NAME, 'tabs-container')
         assert tabs.find_element(By.LINK_TEXT, 'Accepted Submissions')
         assert 'Publication chairs paper' in notes_panel.text
+
+        now = datetime.datetime.now()
+        new_cdate = openreview.tools.datetime_millis(now)
+
+        openreview_client.post_invitation_edit(
+            invitations=f'{venue_id}/-/Edit',
+            signatures=[venue_id],
+            invitation=openreview.api.Invitation(
+                id=f'{venue_id}/-/Publication_Chair',
+                cdate=new_cdate
+            )
+        )
+        helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/-/Publication_Chair-0-1', count=2)
+
+        tags = openreview_client.get_tags(invitation=f'{venue_id}/-/Publication_Chair')
+        assert len(tags) == 1
+        assert tags[0].profile == '~PublicationChair_PUBC1'
+        assert datetime.datetime.fromtimestamp(tags[0].cdate / 1000).year == 2026
+
+    def test_camera_ready_revision_keeps_pdf_readers(self, openreview_client, helpers):
+
+        venue_id = 'PUBC.cc/2026/Conference'
+        camera_ready_id = f'{venue_id}/-/Camera_Ready_Revision'
+        pc_client = openreview.api.OpenReviewClient(username='programchair@pubc.cc', password=helpers.strong_password)
+        author_client = openreview.api.OpenReviewClient(username='author@pubc.cc', password=helpers.strong_password)
+
+        # the camera ready revision doesn't set pdf readers, so a revision keeps the readers set by the release
+        # (the publication chairs by default, or whatever the PCs chose through the release's Form_Fields)
+        camera_ready = openreview_client.get_invitation(camera_ready_id)
+        assert 'readers' not in camera_ready.edit['invitation']['edit']['note']['content']['pdf']
+
+        # the camera ready revision was created by the deployment; wait for its first update run so the dates edit
+        # below doesn't cancel it (an edit within 5s of the previous one replaces the update run that is still queued)
+        helpers.await_queue_edit(openreview_client, edit_id=f'{camera_ready_id}-0-1', count=1)
+
+        # open the camera ready revision for the accepted paper
+        now = datetime.datetime.now()
+        pc_client.post_invitation_edit(
+            invitations=f'{camera_ready_id}/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(now) },
+                'due_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(days=3)) },
+                'expiration_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(days=3)) }
+            }
+        )
+        # second update run: creation, then this dates edit, which creates the revision invitation of the accepted paper
+        helpers.await_queue_edit(openreview_client, edit_id=f'{camera_ready_id}-0-1', count=2)
+
+        # the author revises the paper after the release
+        submission = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', number=1)[0]
+        revision_edit = author_client.post_note_edit(
+            invitation=f'{venue_id}/Submission1/-/Camera_Ready_Revision',
+            signatures=[f'{venue_id}/Submission1/Authors'],
+            note=openreview.api.Note(
+                content={
+                    'title': { 'value': submission.content['title']['value'] },
+                    'abstract': { 'value': submission.content['abstract']['value'] + ' Camera ready.' },
+                    'authors': { 'value': submission.content['authors']['value'] },
+                    'keywords': { 'value': submission.content['keywords']['value'] },
+                    'pdf': { 'value': submission.content['pdf']['value'] }
+                }
+            ))
+        helpers.await_queue_edit(openreview_client, edit_id=revision_edit['id'])
+
+        # the revision is applied and the publication chairs can still read the pdf
+        submission = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', number=1)[0]
+        assert submission.content['abstract']['value'].endswith('Camera ready.')
+        assert submission.content['pdf']['readers'] == [venue_id, f'{venue_id}/Submission1/Authors', f'{venue_id}/Publication_Chairs']
