@@ -16,14 +16,10 @@ def process(client, invitation):
     reply_name = invitation.get_content_value('reply_name')
 
     ## the source only matches the active submissions flagged for ethics review; public submissions are included
-    ## since their replies are not necessarily public. The source is checked directly: should_match_invitation_source
-    ## treats an invitation whose edit has content as a forum invitation, and this edit has the noteNumber content
-    source = openreview.tools.get_invitation_source(invitation, domain)
-    def is_flagged(submission):
-        return submission.content['venueid']['value'] in source.get('venueid', []) and all(submission.content.get(key, {}).get('value') == value for key, value in source.get('content', {}).items())
-
+    ## since their replies are not necessarily public. The edit isn't checked, it has the noteNumber content to post
+    ## edits of existing replies, not to create an invitation per submission
     submissions = client.get_all_notes(invitation=submission_id, sort='number:asc', domain=venue_id)
-    flagged_submissions = [submission for submission in submissions if is_flagged(submission)]
+    flagged_submissions = [submission for submission in submissions if openreview.tools.should_match_invitation_source(client, invitation, submission, domain=domain, check_edit=False)]
 
     if not flagged_submissions:
         print(f'No {reply_name} notes were released since there are no flagged submissions')

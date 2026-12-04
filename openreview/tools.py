@@ -2167,9 +2167,13 @@ def get_invitation_source(invitation, domain):
 
     return source
 
-def should_match_invitation_source(client, invitation, submission, note=None, domain=None, compute_note_readers=False):
+def should_match_invitation_source(client, invitation, submission, note=None, domain=None, compute_note_readers=False, check_edit=True):
     """
     Checks if the invitation source matches the submission and note.
+
+    By default it also checks that the edit of the invitation creates an invitation per submission or per reply, from
+    the content its edit declares. Pass check_edit=False for an invitation whose edit has content but posts edits of
+    existing notes instead, such as the ethics releases of reviews and meta reviews, whose edit has the noteNumber content.
     """
 
     if domain is None:
@@ -2224,7 +2228,7 @@ def should_match_invitation_source(client, invitation, submission, note=None, do
             if is_accept_decision(decision_value, accept_options) != with_decision_accept:
                 return False
 
-    if invitation.edit:
+    if check_edit and invitation.edit:
         content_keys = invitation.edit.get('content', {}).keys()
 
         if 'withdrawalId' in content_keys:

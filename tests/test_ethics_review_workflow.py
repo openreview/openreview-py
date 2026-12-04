@@ -383,8 +383,14 @@ class TestEthicsReviewWorkflow():
         submission_readers = submission.readers
         review_readers = openreview_client.get_notes(invitation='ETH.cc/2026/Conference/Submission2/-/Official_Review')[0].readers
 
+        # the ethics review invitation was deleted when the submission was unflagged in test_flag_after_release
+        assert openreview_client.get_invitation('ETH.cc/2026/Conference/Submission2/-/Ethics_Review').ddate
+
         # the reviews of a submission flagged after the review release activates are released when it is flagged
         flag_submission(openreview_client, helpers, submission, True)
+
+        # flagging the submission again restores its ethics review invitation
+        assert not openreview_client.get_invitation('ETH.cc/2026/Conference/Submission2/-/Ethics_Review').ddate
 
         submission = openreview_client.get_notes(invitation='ETH.cc/2026/Conference/-/Submission', number=[2])[0]
         assert submission.readers == submission_readers + [

@@ -12,11 +12,9 @@ def process(client, edit, invitation):
     ## of the meta review invitation. The public ones are already visible to the committee
     if domain.get_content_value('ethics_review_name') and domain.get_content_value('meta_review_name') and not metareview.ddate and 'everyone' not in metareview.readers:
         metareview_release_invitation = openreview.tools.get_invitation(client, f'{venue_id}/-/{domain.get_content_value("meta_review_name")}_Ethics_Release')
-        # the source is checked directly: should_match_invitation_source treats an invitation whose edit has
-        # content as a forum invitation, and the release edit has the noteNumber content
-        source = openreview.tools.get_invitation_source(metareview_release_invitation, domain) if metareview_release_invitation else {}
-        is_flagged = submission.content['venueid']['value'] in source.get('venueid', []) and all(submission.content.get(key, {}).get('value') == value for key, value in source.get('content', {}).items())
-        if metareview_release_invitation and metareview_release_invitation.is_active() and is_flagged:
+        # the release edit isn't checked, it has the noteNumber content to post edits of existing meta reviews,
+        # not to create an invitation per submission
+        if metareview_release_invitation and metareview_release_invitation.is_active() and openreview.tools.should_match_invitation_source(client, metareview_release_invitation, submission, domain=domain, check_edit=False):
             client.post_note_edit(
                 invitation=metareview_release_invitation.id,
                 signatures=[venue_id],

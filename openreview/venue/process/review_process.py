@@ -40,11 +40,9 @@ def process(client, edit, invitation):
     ## the review invitation. The public ones are already visible to the committee
     if domain.get_content_value('ethics_review_name') and not review.ddate and 'everyone' not in review.readers:
         review_release_invitation = openreview.tools.get_invitation(client, f'{venue_id}/-/{domain.get_content_value("review_name")}_Ethics_Release')
-        # the source is checked directly: should_match_invitation_source treats an invitation whose edit has
-        # content as a forum invitation, and the release edit has the noteNumber content
-        source = openreview.tools.get_invitation_source(review_release_invitation, domain) if review_release_invitation else {}
-        is_flagged = submission.content['venueid']['value'] in source.get('venueid', []) and all(submission.content.get(key, {}).get('value') == value for key, value in source.get('content', {}).items())
-        if review_release_invitation and review_release_invitation.is_active() and is_flagged:
+        # the release edit isn't checked, it has the noteNumber content to post edits of existing reviews,
+        # not to create an invitation per submission
+        if review_release_invitation and review_release_invitation.is_active() and openreview.tools.should_match_invitation_source(client, review_release_invitation, submission, domain=domain, check_edit=False):
             client.post_note_edit(
                 invitation=review_release_invitation.id,
                 signatures=[venue_id],
