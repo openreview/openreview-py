@@ -5265,7 +5265,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                         'invitees': committee,
                         'cdate': cdate,
                         'message': {
-                            'replyTo': { 'param': { 'regex': r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})', 'optional': True } },
+                            'replyTo': { 'param': { 'regex': r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})', 'optional': True } },
                             'subject': { 'param': { 'minLength': 1 } },
                             'message': { 'param': { 'minLength': 1 } },
                             'groups': { 'param': { 'inGroup': self.venue.get_reviewers_id('${5/content/noteNumber/value}') } },
@@ -5333,7 +5333,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                         'invitees': committee,
                         'cdate': cdate,
                         'message': {
-                            'replyTo': { 'param': { 'regex': r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})', 'optional': True } },
+                            'replyTo': { 'param': { 'regex': r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})', 'optional': True } },
                             'subject': { 'param': { 'minLength': 1 } },
                             'message': { 'param': { 'minLength': 1 } },
                             'groups': { 'param': { 'inGroup': self.venue.get_area_chairs_id('${5/content/noteNumber/value}') } },
@@ -5359,7 +5359,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                 writers=[venue_id],
                 signatures=[venue_id],
                 message = {
-                    'replyTo': { 'param': { 'regex': r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})', 'optional': True } },
+                    'replyTo': { 'param': { 'regex': r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})', 'optional': True } },
                     'subject': { 'param': { 'minLength': 1 } },
                     'message': { 'param': { 'minLength': 1 } },
                     'groups': { 'param': { 'inGroup': self.venue.get_reviewers_id() } },
@@ -5381,7 +5381,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                 writers=[venue_id],
                 signatures=[venue_id],
                 message = {
-                    'replyTo': { 'param': { 'regex': r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})', 'optional': True } },
+                    'replyTo': { 'param': { 'regex': r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})', 'optional': True } },
                     'subject': { 'param': { 'minLength': 1 } },
                     'message': { 'param': { 'minLength': 1 } },
                     'groups': { 'param': { 'inGroup': self.venue.get_area_chairs_id() } },
