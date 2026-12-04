@@ -934,23 +934,8 @@ class Journal(object):
     def get_tracks(self):
         return self.settings.get('tracks', [])
 
-    def get_submission_additional_fields(self):
-        return self.settings.get('submission_additional_fields', {})
-
-    def get_review_additional_fields(self):
-        return self.settings.get('review_additional_fields', {})
-
-    def get_official_recommendation_additional_fields(self):
-        return self.settings.get('official_recommendation_additional_fields', {})
-
     def get_official_recommendation_additional_validation(self):
         return self.settings.get('official_recommendation_additional_validation', {})
-
-    def get_official_recommendation_description(self):
-        return self.settings.get('official_recommendation_description', '')
-
-    def get_decision_additional_fields(self):
-        return self.settings.get('decision_additional_fields', {})
 
     def should_disable_comments_after_decision_approval(self):
         return self.settings.get('disable_comments_after_decision_approval', False)

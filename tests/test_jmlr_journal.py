@@ -67,6 +67,32 @@ class TestJMLRJournal():
 
         helpers.await_queue_edit(openreview_client, deployment_edit['id'])
 
+        ## The tracks setting only creates the action editor track invitations, the EICs add the track field
+        assert 'track' not in openreview_client.get_invitation('JMLR/-/Submission').edit['note']['content']
+
+        openreview_client.post_invitation_edit(
+            invitations='JMLR/-/Submission/Form_Fields',
+            signatures=['JMLR'],
+            content={
+                'content': {
+                    'value': {
+                        'track': {
+                            'order': 6,
+                            'description': 'Select the track of your submission.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'enum': ['Regular', 'MLOSS'],
+                                    'default': 'Regular',
+                                    'input': 'select'
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
         ## Authors
         helpers.create_user('celeste@jmlrone.com', 'Celeste', 'Azul')
 
