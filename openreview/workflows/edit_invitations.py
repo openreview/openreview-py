@@ -361,19 +361,20 @@ class EditInvitationsBuilder(object):
         self.save_invitation(invitation, replacement=False)
         return invitation
 
-    def set_edit_ethics_release_readers_invitation(self, invitation_id):
+    def set_edit_ethics_release_readers_invitation(self, invitation_id, paper_number='${{3/id}/number}'):
 
         venue_id = self.venue_id
         submission_name = self.get_content_value('submission_name', 'Submission')
         ethics_chairs_id = self.get_content_value('ethics_chairs_id')
         ethics_reviewers_name = self.get_content_value('ethics_reviewers_name', 'Ethics_Reviewers')
 
-        # the release invitation adds the readers to the ones the note already has, the paper number is three
-        # levels up from where the reader sits in the release edit (readers/add/<index>)
+        # the release invitation adds the readers to the ones the note already has; paper_number is how the
+        # release edit refers to the paper number from where the reader sits (readers/add/<index>): the number
+        # of the note three levels up for submissions, the noteNumber of the edit four levels up for replies
         readers_items = []
         if ethics_chairs_id:
             readers_items.append({'value': ethics_chairs_id, 'optional': True, 'description': 'All Ethics Chairs'})
-        readers_items.append({'value': f'{venue_id}/{submission_name}' + '${{3/id}/number}' + f'/{ethics_reviewers_name}', 'optional': True, 'description': 'Assigned Ethics Reviewers'})
+        readers_items.append({'value': f'{venue_id}/{submission_name}{paper_number}/{ethics_reviewers_name}', 'optional': True, 'description': 'Assigned Ethics Reviewers'})
 
         invitation = Invitation(
             id = f'{invitation_id}/Readers',

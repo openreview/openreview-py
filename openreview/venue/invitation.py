@@ -4303,6 +4303,94 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
 
         return invitation
 
+    def set_ethics_review_release_invitation(self, activation_date):
+        """Create the step that gives the ethics committee access to the reviews of the submissions flagged for ethics review.
+
+        The review invitations are not edited: its edits add the ethics committee to the readers of a review and keep
+        the readers it already has. At its activation date, and whenever it is edited, it releases the reviews of every
+        flagged submission that is not public; afterwards, the reviews of a submission are released when the submission
+        is flagged and when a review is posted to a flagged submission.
+
+        :param activation_date: Timestamp (ms) when the reviews of the flagged submissions are released
+        :type activation_date: int
+        :return: The release invitation
+        :rtype: openreview.api.Invitation
+        """
+        venue = self.venue
+        venue_id = self.venue_id
+        review_stage = venue.review_stage
+        invitation_id = venue.get_invitation_id(f'{review_stage.name}_Ethics_Release')
+        # the paper number of the review comes from the noteNumber of the release edit; the param/<key> segments
+        # don't count in the depth, so the edit is four levels up from the reader (note/readers/add/<index>)
+        # and two levels up from the review id (note/id)
+        paper_number = '${4/content/noteNumber/value}'
+
+        invitation = Invitation(
+            id=invitation_id,
+            invitees=[f'{venue_id}/Automated_Administrator'],
+            signatures=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            cdate=activation_date,
+            description='This step runs automatically at its "activation date", and gives the ethics committee access to the reviews of the submissions flagged for ethics review. Reviews of submissions flagged after the activation date are released when the submissions are flagged, and reviews posted afterwards are released when they are posted. Here configure which members of the ethics committee can read the reviews.',
+            content={
+                'source': {
+                    'value': {
+                        'venueid': [venue.get_submission_venue_id()],
+                        'content': { 'flagged_for_ethics_review': True }
+                    }
+                },
+                # name of the review invitation of each submission, used to find the reviews to release
+                'review_name': {
+                    'value': review_stage.child_invitations_name
+                }
+            },
+            date_processes=[{
+                'dates': ["#{4/cdate}", self.update_date_string],
+                'script': self.get_process_content('../workflows/process/ethics_review_release_process.py')
+            }],
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'content': {
+                    'noteNumber': {
+                        'value': {
+                            'param': {
+                                'type': 'integer'
+                            }
+                        }
+                    }
+                },
+                'note': {
+                    'id': {
+                        'param': {
+                            'withInvitation': venue.get_invitation_id(review_stage.child_invitations_name, number='${2/content/noteNumber/value}')
+                        }
+                    },
+                    # the escaped list operation is stored as is, so the Readers edit can replace the readers it
+                    # adds, and each note edit receives { 'add': [...] }; its variables have the same depth as in a
+                    # param const
+                    'readers': {
+                        'const': {
+                            'add': [
+                                venue.get_ethics_chairs_id(),
+                                venue.get_ethics_reviewers_id(number=paper_number)
+                            ]
+                        }
+                    }
+                }
+            }
+        )
+
+        self.save_invitation(invitation, replacement=False)
+
+        edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, venue_id)
+        edit_invitations_builder.set_edit_ethics_release_readers_invitation(invitation_id, paper_number=paper_number)
+        edit_invitations_builder.set_edit_dates_one_level_invitation(invitation_id)
+
+        return invitation
+
     def set_ethics_review_invitation(self):
 
         venue_id = self.venue_id

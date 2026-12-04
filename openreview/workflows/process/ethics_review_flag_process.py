@@ -14,6 +14,12 @@ def process(client, edit, invitation):
     ## the submission and its notes are released to the ethics committee with their own invitations,
     ## this process only uses them; it doesn't change the readers of the submission or its replies directly
     submission_release_invitation = openreview.tools.get_invitation(client, f'{venue_id}/-/{submission_name}_Ethics_Release')
+    review_release_invitation = openreview.tools.get_invitation(client, f'{venue_id}/-/{domain.get_content_value("review_name")}_Ethics_Release')
+
+    def get_reviews():
+        ## the reviews of the submission, found with the review invitation name the review release stores
+        review_name = review_release_invitation.get_content_value('review_name')
+        return client.get_all_notes(forum=submission.id, invitation=f'{venue_id}/{submission_name}{submission.number}/-/{review_name}', domain=venue_id)
 
     if submission.content['flagged_for_ethics_review']['value']:
         print('Flag paper #', submission.number)
@@ -51,20 +57,42 @@ def process(client, edit, invitation):
                     id=submission.id
                 )
             )
+
+        # same for the reviews of the submission once the review release is active, also when the submission is
+        # public since its reviews are not necessarily public; the reviews posted afterwards are released by the review process
+        if review_release_invitation and review_release_invitation.is_active():
+            for review in get_reviews():
+                if 'everyone' not in review.readers:
+                    client.post_note_edit(
+                        invitation=review_release_invitation.id,
+                        signatures=[venue_id],
+                        content={
+                            'noteNumber': { 'value': submission.number }
+                        },
+                        note=openreview.api.Note(
+                            id=review.id
+                        )
+                    )
     else:
         print('Unflag paper #', submission.number)
 
-        # remove the ethics committee from the readers the submission release added
-        released_readers = [reader for reader in [ethics_chairs_id, paper_ethics_reviewers_id] if reader in submission.readers]
-        if released_readers:
-            client.post_note_edit(
-                invitation=meta_invitation_id,
-                signatures=[venue_id],
-                note=openreview.api.Note(
-                    id=submission.id,
-                    readers={ 'remove': released_readers }
+        # remove the ethics committee from the readers the submission and review releases added
+        def remove_released_readers(note):
+            released_readers = [reader for reader in [ethics_chairs_id, paper_ethics_reviewers_id] if reader in note.readers]
+            if released_readers:
+                client.post_note_edit(
+                    invitation=meta_invitation_id,
+                    signatures=[venue_id],
+                    note=openreview.api.Note(
+                        id=note.id,
+                        readers={ 'remove': released_readers }
+                    )
                 )
-            )
+
+        remove_released_readers(submission)
+        if review_release_invitation:
+            for review in get_reviews():
+                remove_released_readers(review)
 
         # delete the ethics review invitation of the submission, the ethics reviewers group is kept with its members
         ethics_invitation = openreview.tools.get_invitation(client, f'{venue_id}/{submission_name}{submission.number}/-/{ethics_review_name}')

@@ -180,6 +180,27 @@ class TestSimpleDualAnonymous():
             'ICLR.cc/2026/Conference/Submission${{3/id}/number}/Ethics_Reviewers'
         ]
 
+        # the reviews of the flagged submissions are released to the ethics committee at the same time; the paper
+        # number comes from the noteNumber of the release edit
+        invitation = openreview_client.get_invitation('ICLR.cc/2026/Conference/-/Official_Review_Ethics_Release')
+        assert invitation.cdate == openreview_client.get_invitation('ICLR.cc/2026/Conference/-/Ethics_Review').cdate
+        assert invitation.content['source']['value'] == {
+            'venueid': ['ICLR.cc/2026/Conference/Submission'],
+            'content': { 'flagged_for_ethics_review': True }
+        }
+        assert invitation.content['review_name']['value'] == 'Official_Review'
+        assert invitation.edit['note']['id'] == { 'param': { 'withInvitation': 'ICLR.cc/2026/Conference/Submission${2/content/noteNumber/value}/-/Official_Review' } }
+        assert invitation.edit['note']['readers'] == { 'const': { 'add': [
+            'ICLR.cc/2026/Conference/Ethics_Chairs',
+            'ICLR.cc/2026/Conference/Submission${4/content/noteNumber/value}/Ethics_Reviewers'
+        ] } }
+        assert openreview.tools.get_invitation(openreview_client, 'ICLR.cc/2026/Conference/-/Official_Review_Ethics_Release/Dates')
+        invitation = openreview_client.get_invitation('ICLR.cc/2026/Conference/-/Official_Review_Ethics_Release/Readers')
+        assert [item['value'] for item in invitation.edit['content']['readers']['value']['param']['items']] == [
+            'ICLR.cc/2026/Conference/Ethics_Chairs',
+            'ICLR.cc/2026/Conference/Submission${4/content/noteNumber/value}/Ethics_Reviewers'
+        ]
+
         # the ethics reviewers are matched to the flagged submissions, after the reviewers
         assert 'ethics_reviewers_custom_max_papers_id' not in group.content
         reviewers_affinity_score_inv = openreview_client.get_invitation('ICLR.cc/2026/Conference/Reviewers/-/Affinity_Score')

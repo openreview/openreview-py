@@ -69,6 +69,14 @@ class TestEthicsReviewWorkflow():
         assert release_inv.cdate == openreview_client.get_invitation('ETH.cc/2026/Conference/-/Ethics_Review').cdate
         assert release_inv.cdate > openreview.tools.datetime_millis(now)
 
+        # the reviews are released at the same time as the submissions by default
+        review_release_inv = openreview_client.get_invitation('ETH.cc/2026/Conference/-/Official_Review_Ethics_Release')
+        assert review_release_inv.cdate == release_inv.cdate
+        assert review_release_inv.edit['note']['readers'] == { 'const': { 'add': [
+            'ETH.cc/2026/Conference/Ethics_Chairs',
+            'ETH.cc/2026/Conference/Submission${4/content/noteNumber/value}/Ethics_Reviewers'
+        ] } }
+
         openreview_client.add_members_to_group('ETH.cc/2026/Conference/Ethics_Chairs', '~EthicsChair_ETH1')
         openreview_client.add_members_to_group('ETH.cc/2026/Conference/Ethics_Reviewers', '~EthicsReviewer_ETH1')
 
@@ -275,6 +283,150 @@ class TestEthicsReviewWorkflow():
             'ETH.cc/2026/Conference/Submission3/Ethics_Reviewers'
         ]
         assert ethics_chair_client.get_note(submission.id)
+
+    def test_post_review_before_review_release(self, openreview_client, helpers):
+
+        pc_client = openreview.api.OpenReviewClient(username='programchair@eth.cc', password=helpers.strong_password)
+        now = datetime.datetime.now()
+
+        # assign a reviewer to every submission, the assignment creates its anonymous reviewer group
+        helpers.create_user('reviewer@eth.cc', 'Reviewer', 'ETH')
+        openreview_client.add_members_to_group('ETH.cc/2026/Conference/Reviewers', '~Reviewer_ETH1')
+
+        submissions = openreview_client.get_notes(invitation='ETH.cc/2026/Conference/-/Submission', sort='number:asc')
+        for submission in submissions:
+            edge = pc_client.post_edge(openreview.api.Edge(
+                invitation='ETH.cc/2026/Conference/Reviewers/-/Assignment',
+                head=submission.id,
+                tail='~Reviewer_ETH1',
+                signatures=['ETH.cc/2026/Conference/Program_Chairs'],
+                weight=1
+            ))
+            helpers.await_queue_edit(openreview_client, edit_id=edge.id)
+
+        due_date = openreview.tools.datetime_millis(now + datetime.timedelta(days=3))
+        pc_client.post_invitation_edit(
+            invitations='ETH.cc/2026/Conference/-/Official_Review/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(now) },
+                'due_date': { 'value': due_date },
+                'expiration_date': { 'value': due_date }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ETH.cc/2026/Conference/-/Official_Review-0-1', count=2)
+
+        # the review release is not active yet, so the review of the flagged submission keeps its readers
+        review, anon_group_id = post_review(openreview_client, helpers, 1)
+        assert review.readers == [
+            'ETH.cc/2026/Conference/Program_Chairs',
+            'ETH.cc/2026/Conference/Submission1/Area_Chairs',
+            anon_group_id
+        ]
+
+        # the ethics chairs can read the flagged submission but not its review yet
+        ethics_chair_client = openreview.api.OpenReviewClient(username='ethicschair@eth.cc', password=helpers.strong_password)
+        with pytest.raises(openreview.OpenReviewException):
+            ethics_chair_client.get_note(review.id)
+
+    def test_release_reviews(self, openreview_client, helpers):
+
+        pc_client = openreview.api.OpenReviewClient(username='programchair@eth.cc', password=helpers.strong_password)
+
+        review = openreview_client.get_notes(invitation='ETH.cc/2026/Conference/Submission1/-/Official_Review')[0]
+        readers = review.readers
+
+        # the program chairs release the reviews of the flagged submissions now
+        pc_client.post_invitation_edit(
+            invitations='ETH.cc/2026/Conference/-/Official_Review_Ethics_Release/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(datetime.datetime.now()) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ETH.cc/2026/Conference/-/Official_Review_Ethics_Release-0-1', count=2)
+
+        # the ethics committee is added to the readers the review already has
+        review = openreview_client.get_notes(invitation='ETH.cc/2026/Conference/Submission1/-/Official_Review')[0]
+        assert review.readers == readers + [
+            'ETH.cc/2026/Conference/Ethics_Chairs',
+            'ETH.cc/2026/Conference/Submission1/Ethics_Reviewers'
+        ]
+        assert 'ETH.cc/2026/Conference/-/Official_Review_Ethics_Release' in review.invitations
+
+        ethics_chair_client = openreview.api.OpenReviewClient(username='ethicschair@eth.cc', password=helpers.strong_password)
+        assert ethics_chair_client.get_note(review.id)
+        ethics_reviewer_client = openreview.api.OpenReviewClient(username='ethicsreviewer@eth.cc', password=helpers.strong_password)
+        assert ethics_reviewer_client.get_note(review.id)
+
+    def test_post_review_after_review_release(self, openreview_client, helpers):
+
+        # a review posted to a flagged submission is released when it is posted
+        review, anon_group_id = post_review(openreview_client, helpers, 3)
+        assert review.readers == [
+            'ETH.cc/2026/Conference/Program_Chairs',
+            'ETH.cc/2026/Conference/Submission3/Area_Chairs',
+            anon_group_id,
+            'ETH.cc/2026/Conference/Ethics_Chairs',
+            'ETH.cc/2026/Conference/Submission3/Ethics_Reviewers'
+        ]
+
+        # a review posted to a submission that is not flagged is not released
+        review, anon_group_id = post_review(openreview_client, helpers, 2)
+        assert review.readers == [
+            'ETH.cc/2026/Conference/Program_Chairs',
+            'ETH.cc/2026/Conference/Submission2/Area_Chairs',
+            anon_group_id
+        ]
+
+    def test_flag_and_unflag_reviews(self, openreview_client, helpers):
+
+        submission = openreview_client.get_notes(invitation='ETH.cc/2026/Conference/-/Submission', number=[2])[0]
+        submission_readers = submission.readers
+        review_readers = openreview_client.get_notes(invitation='ETH.cc/2026/Conference/Submission2/-/Official_Review')[0].readers
+
+        # the reviews of a submission flagged after the review release activates are released when it is flagged
+        flag_submission(openreview_client, helpers, submission, True)
+
+        submission = openreview_client.get_notes(invitation='ETH.cc/2026/Conference/-/Submission', number=[2])[0]
+        assert submission.readers == submission_readers + [
+            'ETH.cc/2026/Conference/Ethics_Chairs',
+            'ETH.cc/2026/Conference/Submission2/Ethics_Reviewers'
+        ]
+        review = openreview_client.get_notes(invitation='ETH.cc/2026/Conference/Submission2/-/Official_Review')[0]
+        assert review.readers == review_readers + [
+            'ETH.cc/2026/Conference/Ethics_Chairs',
+            'ETH.cc/2026/Conference/Submission2/Ethics_Reviewers'
+        ]
+
+        # unflagging the submission removes the ethics committee from the submission and its reviews
+        flag_submission(openreview_client, helpers, submission, False)
+
+        assert openreview_client.get_notes(invitation='ETH.cc/2026/Conference/-/Submission', number=[2])[0].readers == submission_readers
+        assert openreview_client.get_notes(invitation='ETH.cc/2026/Conference/Submission2/-/Official_Review')[0].readers == review_readers
+
+        ethics_chair_client = openreview.api.OpenReviewClient(username='ethicschair@eth.cc', password=helpers.strong_password)
+        with pytest.raises(openreview.OpenReviewException):
+            ethics_chair_client.get_note(review.id)
+
+def post_review(openreview_client, helpers, number):
+
+    reviewer_client = openreview.api.OpenReviewClient(username='reviewer@eth.cc', password=helpers.strong_password)
+    anon_group_id = reviewer_client.get_groups(prefix=f'ETH.cc/2026/Conference/Submission{number}/Reviewer_', signatory='~Reviewer_ETH1')[0].id
+
+    review_edit = reviewer_client.post_note_edit(
+        invitation=f'ETH.cc/2026/Conference/Submission{number}/-/Official_Review',
+        signatures=[anon_group_id],
+        note=openreview.api.Note(
+            content={
+                'title': { 'value': f'Review of paper {number}' },
+                'review': { 'value': 'Good paper, but the consent for the collected data is not clear.' },
+                'rating': { 'value': 8 },
+                'confidence': { 'value': 4 },
+            }
+        )
+    )
+    helpers.await_queue_edit(openreview_client, edit_id=review_edit['id'])
+
+    return openreview_client.get_notes(invitation=f'ETH.cc/2026/Conference/Submission{number}/-/Official_Review')[0], anon_group_id
 
 def flag_submission(openreview_client, helpers, submission, flagged):
 
