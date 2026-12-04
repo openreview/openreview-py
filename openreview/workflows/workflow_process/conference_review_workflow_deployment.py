@@ -249,6 +249,11 @@ def process(client, edit, invitation):
         venue.invitation_builder.set_ethics_review_release_invitation(
             activation_date=openreview.tools.datetime_millis(venue.ethics_review_stage.start_date)
         )
+        # the meta reviews are released at the same time as the submissions and reviews by default
+        if venue.meta_review_stage:
+            venue.invitation_builder.set_ethics_meta_review_release_invitation(
+                activation_date=openreview.tools.datetime_millis(venue.ethics_review_stage.start_date)
+            )
 
     venue.create_decision_stage()
 

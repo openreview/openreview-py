@@ -12,10 +12,11 @@ def process(client, invitation):
     venue_id = domain.id
     submission_id = domain.get_content_value('submission_id')
     submission_name = domain.get_content_value('submission_name')
-    review_name = invitation.get_content_value('review_name')
+    ## name of the reply invitation of each submission, e.g. Official_Review or Meta_Review
+    reply_name = invitation.get_content_value('reply_name')
 
     ## the source only matches the active submissions flagged for ethics review; public submissions are included
-    ## since their reviews are not necessarily public. The source is checked directly: should_match_invitation_source
+    ## since their replies are not necessarily public. The source is checked directly: should_match_invitation_source
     ## treats an invitation whose edit has content as a forum invitation, and this edit has the noteNumber content
     source = openreview.tools.get_invitation_source(invitation, domain)
     def is_flagged(submission):
@@ -25,23 +26,23 @@ def process(client, invitation):
     flagged_submissions = [submission for submission in submissions if is_flagged(submission)]
 
     if not flagged_submissions:
-        print('No reviews were released since there are no flagged submissions')
+        print(f'No {reply_name} notes were released since there are no flagged submissions')
         return
 
-    ## the reviews of each flagged submission, except the public ones that are already visible to the ethics committee
-    reviews = []
+    ## the replies of each flagged submission, except the public ones that are already visible to the ethics committee
+    replies = []
     for submission in flagged_submissions:
-        review_invitation_id = f'{venue_id}/{submission_name}{submission.number}/-/{review_name}'
-        submission_reviews = client.get_all_notes(forum=submission.id, invitation=review_invitation_id, domain=venue_id)
-        reviews.extend([(submission.number, review) for review in submission_reviews if 'everyone' not in review.readers])
+        reply_invitation_id = f'{venue_id}/{submission_name}{submission.number}/-/{reply_name}'
+        submission_replies = client.get_all_notes(forum=submission.id, invitation=reply_invitation_id, domain=venue_id)
+        replies.extend([(submission.number, reply) for reply in submission_replies if 'everyone' not in reply.readers])
 
-    if not reviews:
-        print('No reviews were released since the flagged submissions have no reviews')
+    if not replies:
+        print(f'No {reply_name} notes were released since the flagged submissions have none')
         return
 
-    def release_review(number_and_review):
-        number, review = number_and_review
-        ## the invitation adds the ethics committee to the readers the review already has
+    def release_reply(number_and_reply):
+        number, reply = number_and_reply
+        ## the invitation adds the ethics committee to the readers the reply already has
         client.post_note_edit(
             invitation=invitation.id,
             signatures=[venue_id],
@@ -49,10 +50,10 @@ def process(client, invitation):
                 'noteNumber': { 'value': number }
             },
             note=openreview.api.Note(
-                id=review.id
+                id=reply.id
             )
         )
 
-    print(f'release {len(reviews)} reviews of {len(flagged_submissions)} flagged submissions to the ethics committee')
-    openreview.tools.concurrent_requests(release_review, reviews, desc='release_review_to_ethics_committee', max_workers=32, retries=1)
-    print(f'{len(reviews)} reviews released successfully')
+    print(f'release {len(replies)} {reply_name} notes of {len(flagged_submissions)} flagged submissions to the ethics committee')
+    openreview.tools.concurrent_requests(release_reply, replies, desc='release_reply_to_ethics_committee', max_workers=32, retries=1)
+    print(f'{len(replies)} {reply_name} notes released successfully')

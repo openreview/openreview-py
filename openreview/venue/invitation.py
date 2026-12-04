@@ -4306,23 +4306,47 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
     def set_ethics_review_release_invitation(self, activation_date):
         """Create the step that gives the ethics committee access to the reviews of the submissions flagged for ethics review.
 
-        The review invitations are not edited: its edits add the ethics committee to the readers of a review and keep
-        the readers it already has. At its activation date, and whenever it is edited, it releases the reviews of every
-        flagged submission that is not public; afterwards, the reviews of a submission are released when the submission
-        is flagged and when a review is posted to a flagged submission.
-
         :param activation_date: Timestamp (ms) when the reviews of the flagged submissions are released
+        :type activation_date: int
+        :return: The release invitation
+        :rtype: openreview.api.Invitation
+        """
+        return self.set_ethics_reply_release_invitation(self.venue.review_stage, 'reviews', activation_date)
+
+    def set_ethics_meta_review_release_invitation(self, activation_date):
+        """Create the step that gives the ethics committee access to the meta reviews of the submissions flagged for ethics review.
+
+        :param activation_date: Timestamp (ms) when the meta reviews of the flagged submissions are released
+        :type activation_date: int
+        :return: The release invitation
+        :rtype: openreview.api.Invitation
+        """
+        return self.set_ethics_reply_release_invitation(self.venue.meta_review_stage, 'meta reviews', activation_date)
+
+    def set_ethics_reply_release_invitation(self, stage, replies_label, activation_date):
+        """Create the step that gives the ethics committee access to the replies of a stage, such as the reviews,
+        of the submissions flagged for ethics review.
+
+        The reply invitations are not edited: its edits add the ethics committee to the readers of a reply and keep
+        the readers it already has. At its activation date, and whenever it is edited, it releases the replies of every
+        flagged submission that are not public; afterwards, the replies of a submission are released when the submission
+        is flagged and when a reply is posted or edited on a flagged submission.
+
+        :param stage: Stage of the replies, its name names the release and its child invitations are the ones of the replies
+        :type stage: openreview.stages.ReviewStage or openreview.stages.MetaReviewStage
+        :param replies_label: Name of the replies in the description of the release, e.g. 'reviews'
+        :type replies_label: str
+        :param activation_date: Timestamp (ms) when the replies of the flagged submissions are released
         :type activation_date: int
         :return: The release invitation
         :rtype: openreview.api.Invitation
         """
         venue = self.venue
         venue_id = self.venue_id
-        review_stage = venue.review_stage
-        invitation_id = venue.get_invitation_id(f'{review_stage.name}_Ethics_Release')
-        # the paper number of the review comes from the noteNumber of the release edit; the param/<key> segments
+        invitation_id = venue.get_invitation_id(f'{stage.name}_Ethics_Release')
+        # the paper number of the reply comes from the noteNumber of the release edit; the param/<key> segments
         # don't count in the depth, so the edit is four levels up from the reader (note/readers/add/<index>)
-        # and two levels up from the review id (note/id)
+        # and two levels up from the reply id (note/id)
         paper_number = '${4/content/noteNumber/value}'
 
         invitation = Invitation(
@@ -4332,7 +4356,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             readers=[venue_id],
             writers=[venue_id],
             cdate=activation_date,
-            description='This step runs automatically at its "activation date", and gives the ethics committee access to the reviews of the submissions flagged for ethics review. Reviews of submissions flagged after the activation date are released when the submissions are flagged, and reviews posted afterwards are released when they are posted. Here configure which members of the ethics committee can read the reviews.',
+            description=f'This step runs automatically at its "activation date", and gives the ethics committee access to the {replies_label} of the submissions flagged for ethics review. The {replies_label} of submissions flagged after the activation date are released when the submissions are flagged, and {replies_label} posted afterwards are released when they are posted. Here configure which members of the ethics committee can read the {replies_label}.',
             content={
                 'source': {
                     'value': {
@@ -4340,14 +4364,14 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                         'content': { 'flagged_for_ethics_review': True }
                     }
                 },
-                # name of the review invitation of each submission, used to find the reviews to release
-                'review_name': {
-                    'value': review_stage.child_invitations_name
+                # name of the reply invitation of each submission, used to find the replies to release
+                'reply_name': {
+                    'value': stage.child_invitations_name
                 }
             },
             date_processes=[{
                 'dates': ["#{4/cdate}", self.update_date_string],
-                'script': self.get_process_content('../workflows/process/ethics_review_release_process.py')
+                'script': self.get_process_content('../workflows/process/ethics_reply_release_process.py')
             }],
             edit={
                 'signatures': [venue_id],
@@ -4365,7 +4389,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                 'note': {
                     'id': {
                         'param': {
-                            'withInvitation': venue.get_invitation_id(review_stage.child_invitations_name, number='${2/content/noteNumber/value}')
+                            'withInvitation': venue.get_invitation_id(stage.child_invitations_name, number='${2/content/noteNumber/value}')
                         }
                     },
                     # the escaped list operation is stored as is, so the Readers edit can replace the readers it

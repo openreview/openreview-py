@@ -188,7 +188,7 @@ class TestSimpleDualAnonymous():
             'venueid': ['ICLR.cc/2026/Conference/Submission'],
             'content': { 'flagged_for_ethics_review': True }
         }
-        assert invitation.content['review_name']['value'] == 'Official_Review'
+        assert invitation.content['reply_name']['value'] == 'Official_Review'
         assert invitation.edit['note']['id'] == { 'param': { 'withInvitation': 'ICLR.cc/2026/Conference/Submission${2/content/noteNumber/value}/-/Official_Review' } }
         assert invitation.edit['note']['readers'] == { 'const': { 'add': [
             'ICLR.cc/2026/Conference/Ethics_Chairs',
@@ -200,6 +200,18 @@ class TestSimpleDualAnonymous():
             'ICLR.cc/2026/Conference/Ethics_Chairs',
             'ICLR.cc/2026/Conference/Submission${4/content/noteNumber/value}/Ethics_Reviewers'
         ]
+
+        # and so are the meta reviews
+        invitation = openreview_client.get_invitation('ICLR.cc/2026/Conference/-/Meta_Review_Ethics_Release')
+        assert invitation.cdate == openreview_client.get_invitation('ICLR.cc/2026/Conference/-/Ethics_Review').cdate
+        assert invitation.content['reply_name']['value'] == 'Meta_Review'
+        assert invitation.edit['note']['id'] == { 'param': { 'withInvitation': 'ICLR.cc/2026/Conference/Submission${2/content/noteNumber/value}/-/Meta_Review' } }
+        assert invitation.edit['note']['readers'] == { 'const': { 'add': [
+            'ICLR.cc/2026/Conference/Ethics_Chairs',
+            'ICLR.cc/2026/Conference/Submission${4/content/noteNumber/value}/Ethics_Reviewers'
+        ] } }
+        assert openreview.tools.get_invitation(openreview_client, 'ICLR.cc/2026/Conference/-/Meta_Review_Ethics_Release/Dates')
+        assert openreview.tools.get_invitation(openreview_client, 'ICLR.cc/2026/Conference/-/Meta_Review_Ethics_Release/Readers')
 
         # the ethics reviewers are matched to the flagged submissions, after the reviewers
         assert 'ethics_reviewers_custom_max_papers_id' not in group.content

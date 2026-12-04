@@ -35,6 +35,27 @@ def process(client, edit, invitation):
 
     review = client.get_note(edit.note.id)
 
+    ## once the review release to the ethics committee is active, the reviews of a submission flagged for ethics
+    ## review are released when they are posted; also when they are edited, since each edit sets the readers of
+    ## the review invitation. The public ones are already visible to the committee
+    if domain.get_content_value('ethics_review_name') and not review.ddate and 'everyone' not in review.readers:
+        review_release_invitation = openreview.tools.get_invitation(client, f'{venue_id}/-/{domain.get_content_value("review_name")}_Ethics_Release')
+        # the source is checked directly: should_match_invitation_source treats an invitation whose edit has
+        # content as a forum invitation, and the release edit has the noteNumber content
+        source = openreview.tools.get_invitation_source(review_release_invitation, domain) if review_release_invitation else {}
+        is_flagged = submission.content['venueid']['value'] in source.get('venueid', []) and all(submission.content.get(key, {}).get('value') == value for key, value in source.get('content', {}).items())
+        if review_release_invitation and review_release_invitation.is_active() and is_flagged:
+            client.post_note_edit(
+                invitation=review_release_invitation.id,
+                signatures=[venue_id],
+                content={
+                    'noteNumber': { 'value': submission.number }
+                },
+                note=openreview.api.Note(
+                    id=review.id
+                )
+            )
+
     ## run process function for the first edit only
     review_edits = client.get_note_edits(note_id=review.id, invitation=invitation.id, sort='tcdate:asc')
     if edit.id != review_edits[0].id:
@@ -191,23 +212,3 @@ Paper title: {submission.content['title']['value']}
 
     #create children invitation if applicable
     openreview.tools.create_replyto_invitations(client, submission, review)
-
-    ## once the review release to the ethics committee is active, the reviews posted to a submission flagged
-    ## for ethics review are released when they are posted; the public ones are already visible to the committee
-    if domain.get_content_value('ethics_review_name') and 'everyone' not in review.readers:
-        review_release_invitation = openreview.tools.get_invitation(client, f'{venue_id}/-/{domain.get_content_value("review_name")}_Ethics_Release')
-        # the source is checked directly: should_match_invitation_source treats an invitation whose edit has
-        # content as a forum invitation, and the release edit has the noteNumber content
-        source = openreview.tools.get_invitation_source(review_release_invitation, domain) if review_release_invitation else {}
-        is_flagged = submission.content['venueid']['value'] in source.get('venueid', []) and all(submission.content.get(key, {}).get('value') == value for key, value in source.get('content', {}).items())
-        if review_release_invitation and review_release_invitation.is_active() and is_flagged:
-            client.post_note_edit(
-                invitation=review_release_invitation.id,
-                signatures=[venue_id],
-                content={
-                    'noteNumber': { 'value': submission.number }
-                },
-                note=openreview.api.Note(
-                    id=review.id
-                )
-            )
