@@ -12,7 +12,9 @@ def process(client, edit, invitation):
     if beyond_pdf and 'Beyond PDF submission' not in submission_length:
         raise openreview.OpenReviewException(f'You must select "Beyond PDF submission" as the submission type if your submission contains a Beyond PDF zip file.')
 
-    if not content.get(f'previous_{journal.short_name}_submission_url', {}).get('value'):
+    ## a revision that clears the field sends {'delete': True} instead of a URL, and there is no link to validate then
+    previous_submission_url = content.get(f'previous_{journal.short_name}_submission_url', {}).get('value')
+    if not isinstance(previous_submission_url, str) or not previous_submission_url:
         return
 
     ## use the same error for all the cases so the link can not be used to find out which notes exist
