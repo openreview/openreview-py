@@ -17,7 +17,6 @@ arr_tracks = [
     "Interpretability and Analysis of Models for NLP",
     "Language Diversity and NLP for Low-resourced Languages",
     "Language Modeling",
-    "LLM agents for NLP",
     "Linguistic theories, Cognitive Modeling and Psycholinguistics",
     "Machine Learning for NLP",
     "Machine Translation",
@@ -100,7 +99,7 @@ arr_submission_content = {
     },
     "authorids": {
         "order": 3,
-        "description": "Search for the author profile by first, middle and last name or email address. If the profile is not found, you can add the author by completing first, middle, and last names as well as author email address.\n\n NEW IN OCTOBER 2026: ACL has adopted [sustainable reviewer policy](https://aclrollingreview.org/sustainable-reviewing-2026), which caps individual author submissions to 20 in a single ARR cycle (and no more than 5 as a first or joint-first author). All authors are also required to have complete and accurate OpenReview profiles. While it is possible to initially register a submission with email only, all authors must have a valid and complete OpenReview account by day 8th after submission deadline at the latest, including ORCID and (for authors with prior publication history) DBLP / ACL Anthology links. Non-complying submissions will be desk rejected. Malicious manipulation of account information is subject to publication ethics sanctions.",
+        "description": "Search for the author profile by first, middle and last name or email address. If the profile is not found, you can add the author by completing first, middle, and last names as well as author email address.\n\n NEW IN OCTOBER 2026: ACL has adopted [sustainable reviewer policy](https://aclrollingreview.org/sustainable-reviewing-2026), which caps individual author submissions to 20 in a single ARR cycle (and no more than 5 as a first or joint-first author). All authors are also required to have complete and accurate OpenReview profiles. While it is possible to initially register a submission with email only, **all authors must have a valid and complete OpenReview account by day 8th after submission deadline at the latest, including ORCID and (for authors with prior publication history) DBLP / ACL Anthology links. Non-complying submissions will be desk rejected.** Malicious manipulation of account information is subject to publication ethics sanctions.",
         "value": {
             "param": {
                 "type": "profile{}",
@@ -110,9 +109,9 @@ arr_submission_content = {
     },
     "service_contributor": {
         "order": 4,
-        "description": "NEW IN OCTOBER 2026: ACL has adopted [sustainable reviewer policy](https://aclrollingreview.org/sustainable-reviewing-2026), which caps the submissions to the available reviewing capacity. Submissions without service capacity go into a lottery for whatever spare capacity remains. To be guaranteed reviewing, please provide the OpenReview ID of the designated service contributor, willing and qualified to review. Typically it is one of the authors, but other qualified individuals can also be nominated. See [here](https://aclrollingreview.org/qualifications) for qualification requirements for various service roles, as well as instructions for automated qualification checks and applying for manual verification. \n\n A single contributor can be nominated for at most 2 submissions (to reiterate, non-author qualified colleagues can be recruited when groups find themselves out of capacity). The service contributors must file a registration form 48h after submission deadline at the latest, confirming that they will serve, and that they vouch for the quality of submission. They must have complete and accurate OpenReview profiles incl. ORCID, DBLP, Anthology links. In case of any emergencies the designated service contributors must file an emergency declaration, providing a qualified and willing replacement. Otherwise any submissions they serve as contributors for, or are authors of, will be desk-rejected.\n\n Search for the contributor profile by first, middle and last name or email address.",
+        "description": "NEW IN OCTOBER 2026: ACL has adopted [sustainable reviewer policy](https://aclrollingreview.org/sustainable-reviewing-2026), which caps the submissions to the available reviewing capacity. Submissions without service capacity go into a lottery for whatever spare capacity remains. To be guaranteed reviewing, please provide the OpenReview ID of the designated service contributor, willing and qualified to review. Typically it is one of the authors, but other qualified individuals can also be nominated. See [here](https://aclrollingreview.org/qualifications) for qualification requirements for various service roles, as well as instructions for automated qualification checks and applying for manual verification. For the contributors auto-qualified via publication record, they must be qualified to review for the same track as at least one of the submissions they are vouching for. \n\n A single contributor can be nominated for at most 2 submissions (to reiterate, non-author qualified colleagues can be recruited when groups find themselves out of capacity). **The service contributors will receive a notification that they were nominated. They must confirm that they vouch for the quality of this submission, and file a registration form 48h after submission deadline at the latest, confirming that they will serve. By the same time, they must also have complete and accurate OpenReview profiles incl. ORCID, DBLP, Anthology links.** In case of any emergencies the designated service contributors must file an emergency declaration, providing a qualified and willing replacement. Otherwise any submissions they serve as contributors for, or are authors of, will be desk-rejected.\n\n Search for the contributor profile by first, middle and last name or email address.",
         "value": {
-            "param": {
+            "param": { 
                 "type": "profile{}",
                 "optional": True,
                 "regex": "^~\\S+$|([a-z0-9_\\-\\.]{1,}@[a-z0-9_\\-\\.]{2,}\\.[a-z]{2,},){0,}([a-z0-9_\\-\\.]{1,}@[a-z0-9_\\-\\.]{2,}\\.[a-z]{2,})"
@@ -250,7 +249,7 @@ arr_submission_content = {
                 "optional": True
             }
         },
-        "description": "[COMPULSORY IF THIS IS A RESUBMISSION]: Upload a single PDF describing how you have changed your paper in response to your previous round of reviews. Note: this should NOT be a printout of your comments from the in-cycle author response period. This should be a new document that maintains anonymity and describes changes since your last submission. If any changes to the author list were made in the resubmission, do NOT include this information here. You may optionally prepend this content to the main submission pdf, to increase its visibility for reviewers (in addition to the compulsory upload of the separate file in this field). See more details in the ARR CFP: https://aclrollingreview.org/cfp#resubmission-policy",
+        "description": "[COMPULSORY IF THIS IS A RESUBMISSION]: Upload a single PDF describing how you have changed your paper in response to your previous round of reviews. Note: this should NOT be a printout of your comments from the in-cycle author response period. This should be a new document that maintains anonymity and describes changes since your last submission. If any changes to the author list were made in the resubmission, do NOT include this information here. To facilitate the new automated format checking, it must only be submitted as a separate file (**not prepended to the main document**). See more details in the ARR CFP: https://aclrollingreview.org/cfp#resubmission-policy",
         "order": 15
     },
     "justification_for_author_changes": {
@@ -3476,7 +3475,7 @@ arr_metareview_rating_content = {
 
 arr_submitted_contributor_forum = {
     'title': 'Submitted Service Contributor Form',
-    'instructions': 'This form is required for all designated service contributors. If a designated contributor fails to complete it within 48h of the submission deadline in a given cycle, the submission(s) for which they are nominated will go into the lottery, and their reviewing will be subject to available capacity.',
+    'instructions': 'This form is required for all designated service contributors. If a designated contributor fails to complete it within 48h of the submission deadline in a given cycle, the submission(s) for which they are nominated will go into the lottery, and their reviewing will be subject to available capacity.'
 }
 
 arr_submitted_contributor_content = {
@@ -3514,6 +3513,7 @@ arr_submitted_contributor_content = {
                 "fieldName": "Your service role(s) (if applicable)",
             }
         },
+    },
     "confirm_emergency_policy": {
         "value": {
             "param": {
