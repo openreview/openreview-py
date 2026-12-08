@@ -2374,9 +2374,10 @@ def create_committee_member_invitations(client, submission, committee_id, anon_g
 
     The edit of each invitation gets ``noteId``, ``noteNumber`` and ``anonGroupId``, and each one of its other params,
     all of them required, gets the value of the content field of the super invitation with the same name, e.g. the
-    model of the chats. A super invitation without the value of one of its params is skipped. The member is assumed
-    to have no invitation of the committee yet: an invitation that exists already is posted again, so it gets the
-    values of the super invitation back, e.g. a chat whose model was changed.
+    model of the chats. A super invitation without the value of one of its params is skipped. A member assigned
+    again to the same submission keeps their anonymous group, so their invitations exist already: they are not
+    posted again, so they keep what was changed in them, e.g. the model of a chat, and the ones expired by
+    :func:`expire_committee_member_invitations` are reopened.
 
     :param client: Client of the venue, that signs the edits
     :type client: openreview.api.OpenReviewClient
@@ -2408,8 +2409,30 @@ def create_committee_member_invitations(client, submission, committee_id, anon_g
         invitation for invitation in client.get_all_invitations(prefix=f'{committee_id}/-/', type='invitation', domain=venue_id)
         if invitation.is_active() and invitation.date_processes and has_member_params(invitation) and venue_can_sign(invitation)
     ]
+    if not invitations:
+        return
+
+    ## The invitations of the member, the expired ones included, by super invitation
+    existing_invitations = {
+        invitation.invitations[0]: invitation
+        for invitation in client.get_all_invitations(prefix=f'{anon_group_id}/-/', expired=True, domain=venue_id)
+        if invitation.invitations
+    }
 
     for invitation in invitations:
+        existing_invitation = existing_invitations.get(invitation.id)
+        if existing_invitation:
+            if existing_invitation.expdate and existing_invitation.expdate <= datetime_millis(datetime.datetime.now()):
+                print('reopen invitation: ', existing_invitation.id)
+                client.post_invitation_edit(
+                    invitations=client.get_group(venue_id).get_content_value('meta_invitation_id', f'{venue_id}/-/Edit'),
+                    readers=[venue_id],
+                    writers=[venue_id],
+                    signatures=[venue_id],
+                    invitation=openreview.api.Invitation(id=existing_invitation.id, expdate={ 'delete': True })
+                )
+            continue
+
         content = {
             'noteId': { 'value': submission.id },
             'noteNumber': { 'value': submission.number },
@@ -2436,6 +2459,42 @@ def create_committee_member_invitations(client, submission, committee_id, anon_g
             writers=[venue_id],
             signatures=[venue_id],
             content=content
+        )
+
+def expire_committee_member_invitations(client, venue_id, committee_id, anon_group_id):
+    """
+    Expires the invitations of a member removed from a submission committee that were created from the super
+    invitations of the committee, e.g. their AI chat, so they can not be used any more. The member keeps their
+    anonymous group, so they still read what they posted, and :func:`create_committee_member_invitations` reopens
+    the invitations when they are assigned again.
+
+    :param client: Client of the venue, that signs the edits
+    :type client: openreview.api.OpenReviewClient
+    :param venue_id: Id of the venue
+    :type venue_id: str
+    :param committee_id: Id of the committee, e.g. ``<venue_id>/Reviewers``
+    :type committee_id: str
+    :param anon_group_id: Anonymous group of the member, e.g. ``<venue_id>/Submission1/Reviewer_abcd``
+    :type anon_group_id: str
+    """
+
+    ## The invitations that are not expired yet
+    invitations = [
+        invitation for invitation in client.get_all_invitations(prefix=f'{anon_group_id}/-/', domain=venue_id)
+        if invitation.invitations and invitation.invitations[0].startswith(f'{committee_id}/-/')
+    ]
+    if not invitations:
+        return
+
+    meta_invitation_id = client.get_group(venue_id).get_content_value('meta_invitation_id', f'{venue_id}/-/Edit')
+    for invitation in invitations:
+        print('expire invitation: ', invitation.id)
+        client.post_invitation_edit(
+            invitations=meta_invitation_id,
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            invitation=openreview.api.Invitation(id=invitation.id, expdate=datetime_millis(datetime.datetime.now()))
         )
 
 def singularize(word):

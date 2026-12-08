@@ -2410,9 +2410,9 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             return readers
 
         if is_area_chairs:
-            description = 'This step runs automatically at its "activation date", and creates a private chat with an AI assistant for every area chair assigned to a submission. Besides the submission, the assistant gets the reviews, rebuttals and comments of the forum that the area chair can read. Configure the LLM gateway and the prompt in "Settings" and the code that answers the messages in "Process".'
+            description = 'This step runs automatically at its "activation date", and creates a private chat with an AI assistant for every area chair assigned to a submission. Once it is active, assigning an area chair creates their chat and unassigning them closes it; deploying assignments does not, set the activation date again after a deployment to create the chats of the members it assigns. Besides the submission, the assistant gets the reviews, rebuttals and comments of the forum that the area chair and the other readers of the chat can read. Configure the LLM gateway and the prompt in "Settings" and the code that answers the messages in "Process".'
         else:
-            description = 'This step runs automatically at its "activation date", and creates a private chat with an AI assistant for every reviewer assigned to a submission. Configure the LLM gateway and the prompt in "Settings" and the code that answers the messages in "Process".'
+            description = 'This step runs automatically at its "activation date", and creates a private chat with an AI assistant for every reviewer assigned to a submission. Once it is active, assigning a reviewer creates their chat and unassigning them closes it; deploying assignments does not, set the activation date again after a deployment to create the chats of the members it assigns. Configure the LLM gateway and the prompt in "Settings" and the code that answers the messages in "Process".'
 
         # one chat per anonymous group of the committee, created by the date process and running the process_script
         # stored in the content of this invitation
@@ -2595,9 +2595,10 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             }
         )
 
-        # the activation date and the settings are set once, then the program chairs change them through the Dates,
-        # Settings and Process invitations, and creating the stage again keeps them
-        if not openreview.tools.get_invitation(self.client, super_invitation_id):
+        # the activation date, the settings and the forum tab are set once, then the program chairs change them through
+        # the Dates, Settings and Process invitations, and creating the stage again keeps them
+        is_new = not openreview.tools.get_invitation(self.client, super_invitation_id)
+        if is_new:
             # not active yet, without a cdate the date process would run right away
             invitation.cdate = openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(days=30))
             invitation.content = {
@@ -2653,9 +2654,11 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         edit_invitations_builder.set_edit_llm_chat_settings_invitation(super_invitation_id, include_reply_invitations=is_area_chairs)
         edit_invitations_builder.set_edit_process_script_invitation(super_invitation_id)
 
+        if not is_new:
+            return self.client.get_invitation(super_invitation_id)
+
         # the chats of each committee have their own forum tab: a tab shows only the replies readable by the chat it
         # posts to, so a member of both committees of a submission needs both tabs to see both chats
-        submission_invitation = self.client.get_invitation(venue.submission_stage.get_submission_id(venue))
         all_chats = f'{venue_id}/{submission_name}${{note.number}}/.*/-/LLM_Interaction'
         committee_chats = f'{venue_id}/{submission_name}${{note.number}}/{anon_committee_name}.*/-/LLM_Interaction'
 
@@ -2690,11 +2693,11 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                 'expandedInvitations': [committee_chats]
             }
 
-        # keep the tabs of the other stages, e.g. the committee chat, and replace the tab of this committee
-        forum_views = submission_invitation.reply_forum_views or []
-        discussion = next((view for view in forum_views if view['id'] == 'discussion'), None)
-        if discussion is None:
-            forum_views.insert(0, {
+        # the stage of the first committee sets the discussion tab, which leaves out the chats of both committees, and
+        # the stage of the other committee adds its tab
+        submission_invitation = self.client.get_invitation(venue.submission_stage.get_submission_id(venue))
+        forum_views = submission_invitation.reply_forum_views or [
+            {
                 'id': 'discussion',
                 'label': 'Discussion',
                 'filter': f'-invitations:{all_chats}',
@@ -2702,22 +2705,9 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                 'sort': 'date-desc',
                 'layout': 'default',
                 'live': True
-            })
-        elif all_chats not in discussion.get('filter', ''):
-            # the discussion tab leaves out the chats, along with what it already leaves out
-            filter_tokens = discussion.get('filter', '').split()
-            exclusion_index = next((index for index, token in enumerate(filter_tokens) if token.startswith('-invitations:')), None)
-            if exclusion_index is None:
-                filter_tokens.append(f'-invitations:{all_chats}')
-            else:
-                filter_tokens[exclusion_index] += f',{all_chats}'
-            discussion['filter'] = ' '.join(filter_tokens)
-
-        tab_index = next((index for index, view in enumerate(forum_views) if view['id'] == tab['id']), None)
-        if tab_index is None:
-            forum_views.append(tab)
-        else:
-            forum_views[tab_index] = tab
+            }
+        ]
+        forum_views.append(tab)
 
         self.client.post_invitation_edit(
             invitations=venue.get_meta_invitation_id(),

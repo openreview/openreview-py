@@ -2120,7 +2120,7 @@ class EditInvitationsBuilder(object):
                 'content' :{
                     'llm_api_key': {
                         'order': 1,
-                        'description': 'Key of the LLM gateway.',
+                        'description': 'Key of the LLM gateway. Set a budget on the key in the gateway to cap what the venue spends. The history of this step keeps the previous keys, so revoke a key in the gateway when you replace it.',
                         'value': {
                             'param': {
                                 'type': 'string',
@@ -2130,11 +2130,12 @@ class EditInvitationsBuilder(object):
                     },
                     'llm_base_url': {
                         'order': 2,
-                        'description': 'URL of the LLM gateway.',
+                        'description': 'URL of the LLM gateway. The key, the submissions and the messages are sent to it, so it must use https.',
                         'value': {
                             'param': {
                                 'type': 'string',
-                                'regex': '^https?://.+',
+                                'regex': '^https://.+',
+                                'mismatchError': 'must be an https URL, e.g. https://litellm.openreview.net',
                                 'default': 'https://litellm.openreview.net'
                             }
                         }
@@ -2164,7 +2165,7 @@ class EditInvitationsBuilder(object):
                     },
                     'llm_token_limit': {
                         'order': 5,
-                        'description': 'Maximum number of tokens the assistant can use in each chat, one committee member on one submission. Each chat is created with this limit, changing it does not change the existing chats.',
+                        'description': 'Maximum number of tokens the assistant can use in each chat, one committee member on one submission. The tokens read from the prompt cache are not counted, so the limit does not cap what the venue spends: set a budget on the key in the gateway for that. Each chat is created with this limit, changing it does not change the existing chats.',
                         'value': {
                             'param': {
                                 'type': 'integer',
@@ -2221,7 +2222,7 @@ class EditInvitationsBuilder(object):
         if include_reply_invitations:
             invitation.edit['content']['llm_reply_invitations'] = {
                 'order': 7,
-                'description': 'Names of the invitations whose forum replies are sent to the model with the submission, e.g. Official_Review, Author_Rebuttal, Official_Comment. Only the replies the committee member can read are sent. Delete the value to send no forum replies.',
+                'description': 'Names of the invitations whose forum replies are sent to the model with the submission, e.g. Official_Review, Author_Rebuttal, Official_Comment. The replies sent are the ones the committee member can read that have the other readers of the chat, e.g. the senior area chairs, as readers too: with Official_Comment, a comment that only these readers can read is sent too. Delete the value to send no forum replies.',
                 'value': {
                     'param': {
                         'type': 'string[]',
