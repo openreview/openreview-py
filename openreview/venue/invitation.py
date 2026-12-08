@@ -2404,7 +2404,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             if venue.use_senior_area_chairs:
                 readers.append(venue.get_senior_area_chairs_id(number))
             if venue.use_area_chairs and not is_area_chairs:
-                readers.append(venue.get_area_chairs_id(number))
+                readers.extend(venue.get_submission_area_chairs_ids(number))
             readers.append(assistant_id)
             readers.append(anon_group_id)
             return readers

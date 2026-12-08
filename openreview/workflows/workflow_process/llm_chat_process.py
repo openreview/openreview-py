@@ -54,7 +54,7 @@ def process(client, edit, invitation):
     REQUEST_TIMEOUT = 180
     # the PDF is sent base64 encoded and the request must stay under the 32MB request limit
     MAX_PDF_BYTES = 20 * 1024 * 1024
-    # a message still waiting for its answer after this time is considered lost, as in the preprocess of the chats
+    # an earlier message still waiting for its answer after this time is considered lost, e.g. the process was interrupted
     PENDING_TIMEOUT = 15 * 60 * 1000
     # the length of the error body of the gateway printed in the process logs; the error raised does not include it
     MAX_LOGGED_ERROR_LENGTH = 1000
@@ -290,9 +290,9 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         # the answers are shown as Markdown, or as text with clickable links, and an answer that follows
         # instructions hidden in the submission could add an image that loads on its own, or a link, that sends what
         # the chat contains to another site. They are kept as text that can not be loaded or clicked:
-        # - Markdown links and images no longer match their syntax, nor do the definitions of reference links;
-        text = text.replace('](', '] (')
-        text = re.sub(r'(?m)^( {0,3})\[([^\]\n]+)\]:', r'\1\\[\2]:', text)
+        # - Markdown links and images no longer match their syntax, nor do the definitions of reference links, in
+        #   any container, e.g. a blockquote or a list;
+        text = text.replace('](', '] (').replace(']:', ']\\:')
         # - HTML, which the plain text view renders, and the <URL> autolinks: an invisible space after the < keeps it
         #   from opening a tag;
         text = re.sub(r'<(?=[A-Za-z/!?])', '<\u200b', text)
@@ -326,7 +326,8 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             raise openreview.OpenReviewException(f'The LLM gateway request failed: {type(e).__name__}')
 
         if not response.ok:
-            print(f'LLM gateway error {response.status_code}:', response.text[:MAX_LOGGED_ERROR_LENGTH])
+            # the error can quote the key, e.g. a rate limit of the key
+            print(f'LLM gateway error {response.status_code}:', response.text.replace(api_key, '***')[:MAX_LOGGED_ERROR_LENGTH])
             # the gateway rejected the request, e.g. a wrong key or a rate limit, so it was not charged; a server
             # error can come from a proxy after the model answered, so that request stays sent
             if response.status_code < 500:

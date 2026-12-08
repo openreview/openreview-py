@@ -76,7 +76,7 @@ def llm_mock():
             # answers with links, images and HTML, as an LLM following instructions hidden in a submission could, to
             # send the chat to another site
             if '[links]' in question:
-                content = 'See ![chart](https://evil.example/a.png) and [the site](http://evil.example/page), <https://evil.example/auto> <img src="https://evil.example/i.png"> www.evil.example $\\href{https://evil.example}{here}$\n[ref]: https://evil.example/ref'
+                content = 'See ![chart](https://evil.example/a.png) and [the site](http://evil.example/page), <https://evil.example/auto> <img src="https://evil.example/i.png"> www.evil.example $\\href{https://evil.example}{here}$\n[ref]: https://evil.example/ref\n> [Open][quoted]\n>\n> [quoted]: //evil.example/collect'
             finish_reason = 'stop'
             # declines the request, LiteLLM's mapping of a Claude refusal
             if '[refusal]' in question:
@@ -1559,7 +1559,7 @@ class TestCVPRConferenceWithTemplates():
         # a link, that sends the chat to another site: they are posted as text that can not be loaded or clicked
         _, _, message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Where can I find the code? [links]')
         answer = get_answer(new_anon_group_id, message_edit)
-        assert answer.content['message']['value'] == 'See ![chart] (hxxps://evil.example/a.png) and [the site] (hxxp://evil.example/page), <​hxxps://evil.example/auto> <​img src="hxxps://evil.example/i.png"> www[.]evil.example $href{hxxps://evil.example}{here}$\n\\[ref]: hxxps://evil.example/ref'
+        assert answer.content['message']['value'] == 'See ![chart] (hxxps://evil.example/a.png) and [the site] (hxxp://evil.example/page), <​hxxps://evil.example/auto> <​img src="hxxps://evil.example/i.png"> www[.]evil.example $href{hxxps://evil.example}{here}$\n[ref]\\: hxxps://evil.example/ref\n> [Open][quoted]\n>\n> [quoted]\\: //evil.example/collect'
 
         # a refused request gets a fixed reply, it is charged so it counts towards the limit, and it is left out of
         # the chat history with its message, so it does not make the next messages refused too
@@ -1672,6 +1672,10 @@ class TestCVPRConferenceWithTemplates():
         reply = get_reply(anon_group_id, message_edit)
         assert reply.content['message']['value'] == 'Sorry, I could not answer this message. Please try again later.'
         assert openreview_client.get_note_edits(note_id=reply.id)[0].content['gateway_request']['value'] == 'failed'
+        # the error of the gateway quotes the key, the process log does not
+        process_log = openreview_client.get_process_logs(id=message_edit['id'])[0]['log']
+        assert 'Rate limit exceeded for the key ***' in process_log
+        assert 'sk-test-key' not in process_log
         requests_count = len(llm_mock['requests'])
         run_process_again(anon_group_id, message_edit)
         assert len(llm_mock['requests']) == requests_count
