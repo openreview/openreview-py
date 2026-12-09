@@ -20,7 +20,7 @@ def process(client, edit, invitation):
     request_invited_edit = next((e for e in invited_edits if (e.content or {}).get('recruitment_request_edit_id', {}).get('value') == edit.id), None)
 
     if not request_invited_edit:
-        print("No invitees were invited by this recruitment request")
+        print("No Invited group edit is tagged with this recruitment request, no reminders sent")
         return
 
     invitees = request_invited_edit.group.members['add']
@@ -43,6 +43,15 @@ def process(client, edit, invitation):
     recruitment_message_content = edit.content['invite_message_body_template']['value']
 
     committee_invitee_profiles = openreview.tools.get_profiles(client, invitees, as_dict=True)
+    invitee_email_profiles = openreview.tools.get_profiles(client, [email for email, name in invitee_names if '@' in email], as_dict=True)
+    invitee_ids_by_username = { n.get('username'): p.id for p in committee_invitee_profiles.values() for n in p.content.get('names', []) }
+
+    names_by_invitee_id = {}
+    for email, name in invitee_names:
+        email_profile = invitee_email_profiles.get(email)
+        invitee_id = email_profile.id if email_profile else invitee_ids_by_username.get(email, email)
+        names_by_invitee_id.setdefault(invitee_id, name)
+
     committee_profiles = { p.id: p for p in openreview.tools.get_profiles(client, client.get_group(committee_id).members) }
     committee_declined_profiles = { p.id: p for p in openreview.tools.get_profiles(client, client.get_group(committee_declined_id).members)}
     committee_invited_profiles = { p.id: p for p in openreview.tools.get_profiles(client, client.get_group(committee_invited_id).members)}
@@ -68,11 +77,7 @@ def process(client, edit, invitation):
 
         url = f'https://openreview.net/invitation?id={committee_invited_response_id}&user={user_parse}&key={hash_key}'
 
-        invitee_keys = { invitee }
-        if invitee_profile:
-            invitee_keys.update(invitee_profile.content.get('emails', []))
-            invitee_keys.update(n.get('username') for n in invitee_profile.content.get('names', []))
-        name = next((name for email, name in invitee_names if email in invitee_keys), None)
+        name = names_by_invitee_id.get(invitee_profile_id)
 
         personalized_message = recruitment_message_content.replace("{{fullname}}", name) if name else recruitment_message_content
         personalized_message = personalized_message.replace("{{invitation_url}}", url)
