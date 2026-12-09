@@ -1244,7 +1244,7 @@ If you would like to change your decision, please follow the link in the previou
                     'writers': ['${3/content/venue_id/value}'],
                     'description': 'Message any group members',
                     'message': {
-                        'replyTo': { 'param': { 'regex': r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})', 'optional': True } },
+                        'replyTo': { 'param': { 'regex': r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})', 'optional': True } },
                         'subject': { 'param': { 'minLength': 1 } },
                         'message': { 'param': { 'minLength': 1 } },
                         'groups': { 'param': { 'inGroup': '${5/content/group_id/value}' } },
@@ -1310,7 +1310,7 @@ If you would like to change your decision, please follow the link in the previou
                     'writers': ['${3/content/venue_id/value}'],
                     'description': 'Message any group members',
                     'message': {
-                        'replyTo': { 'param': { 'regex': r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})', 'optional': True } },
+                        'replyTo': { 'param': { 'regex': r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})', 'optional': True } },
                         'subject': { 'param': { 'minLength': 1 } },
                         'message': { 'param': { 'minLength': 1 } },
                         'groups': { 'param': { 'regex': '${5/content/venue_id/value}.*' } },
@@ -1694,7 +1694,7 @@ If you would like to change your decision, please follow the link in the previou
                         }
                     },
                     'message': {
-                        'replyTo': { 'param': { 'regex': r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})', 'optional': True } },
+                        'replyTo': { 'param': { 'regex': r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})', 'optional': True } },
                         'subject': { 'param': { 'minLength': 1 } },
                         'message': { 'param': { 'minLength': 1 } },
                         'groups': { 'param': { 'inGroup': '${5/content/venue_id/value}/Authors' } },
@@ -1809,7 +1809,7 @@ If you would like to change your decision, please follow the link in the previou
                         }
                     },
                     'message': {
-                        'replyTo': { 'param': { 'regex': r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})', 'optional': True } },
+                        'replyTo': { 'param': { 'regex': r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})', 'optional': True } },
                         'subject': { 'param': { 'minLength': 1 } },
                         'message': { 'param': { 'minLength': 1 } },
                         'groups': { 'param': { 'inGroup': '${5/content/venue_id/value}/Authors' } },
@@ -2031,7 +2031,8 @@ If you would like to change your decision, please follow the link in the previou
                                 'pdf': {
                                     'readers': [
                                         '${7/content/venue_id/value}',
-                                        '${7/content/venue_id/value}/${7/content/submission_name/value}${{4/id}/number}/${7/content/authors_name/value}'
+                                        '${7/content/venue_id/value}/${7/content/submission_name/value}${{4/id}/number}/${7/content/authors_name/value}',
+                                        '${7/content/additional_readers/value}',
                                     ]
                                 },
                                 '*': {
