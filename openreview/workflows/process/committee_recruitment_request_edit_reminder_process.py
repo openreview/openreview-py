@@ -44,7 +44,7 @@ def process(client, edit, invitation):
 
     committee_invitee_profiles = openreview.tools.get_profiles(client, invitees, as_dict=True)
     invitee_email_profiles = openreview.tools.get_profiles(client, [email for email, name in invitee_names if '@' in email], as_dict=True)
-    invitee_ids_by_username = { n.get('username'): p.id for p in committee_invitee_profiles.values() for n in p.content.get('names', []) }
+    invitee_ids_by_username = { n.get('username'): p.id for p in committee_invitee_profiles.values() if p for n in p.content.get('names', []) }
 
     names_by_invitee_id = {}
     for email, name in invitee_names:
