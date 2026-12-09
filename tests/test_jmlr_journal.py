@@ -110,6 +110,21 @@ class TestJMLRJournal():
         openreview_client.add_members_to_group('JMLR/Action_Editors', ['~Xukun_JMLR1', '~Melisa_JMLR1', '~Celeste_JMLR1'])
         openreview_client.add_members_to_group('JMLR/Reviewers', ['~Carlos_JMLR1', '~Andrew_JMLR1', '~Hugo_JMLR1', '~Rachel_JMLR1'])
 
+        helpers.await_queue_edit(openreview_client, edit_id='JMLR/-/Preferred_Emails-0-0', count=1)
+
+        openreview_client.post_invitation_edit(
+            invitations='JMLR/-/Edit',
+            signatures=['~Super_User1'],
+            invitation=openreview.api.Invitation(
+                id='JMLR/-/Preferred_Emails',
+                cdate=openreview.tools.datetime_millis(datetime.datetime.now()) + 2000,
+            )
+        )
+
+        helpers.await_queue_edit(openreview_client, edit_id='JMLR/-/Preferred_Emails-0-0', count=2)
+
+        assert openreview_client.get_edges(invitation='JMLR/-/Preferred_Emails', head='~Celeste_JMLR1')[0].tail == 'celeste@jmlr.com'
+
         invitation = openreview_client.get_invitation('JMLR/-/Submission')
         assert invitation.edit['note']['content']['track']['value']['param']['enum'] == ['Regular', 'MLOSS']
         assert invitation.edit['note']['content']['track']['value']['param']['default'] == 'Regular'
