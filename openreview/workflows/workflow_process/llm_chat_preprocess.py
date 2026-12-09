@@ -1,6 +1,9 @@
 def process(client, edit, invitation):
 
     THINKING_MESSAGE = 'Thinking...'
+    # a message still waiting for its answer after this time is considered lost, e.g. the process was interrupted, so
+    # it no longer blocks the chat
+    PENDING_TIMEOUT = 15 * 60 * 1000
 
     venue_id = invitation.domain
     assistant_id = f'{venue_id}/AI_Review_Assistant'
@@ -26,5 +29,6 @@ def process(client, edit, invitation):
         # of the reply records the answered request
         answered = latest_note.content['message']['value'] != THINKING_MESSAGE or (client.get_note_edits(note_id=latest_note.id)[0].content or {}).get('gateway_request', {}).get('value') == 'answered'
 
-    if not answered:
+    now = openreview.tools.datetime_millis(datetime.datetime.now())
+    if not answered and now - latest_note.tcdate < PENDING_TIMEOUT:
         raise openreview.OpenReviewException('Please wait for the answer to your previous message before sending a new one.')

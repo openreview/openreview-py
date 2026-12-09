@@ -1673,7 +1673,7 @@ class TestCVPRConferenceWithTemplates():
         assert reply.content['message']['value'] == 'Sorry, I could not answer this message. Please try again later.'
         assert openreview_client.get_note_edits(note_id=reply.id)[0].content['gateway_request']['value'] == 'failed'
         # the error of the gateway quotes the key, the process log does not
-        process_log = openreview_client.get_process_logs(id=message_edit['id'])[0]['log']
+        process_log = '\n'.join(openreview_client.get_process_logs(id=message_edit['id'])[0]['log'])
         assert 'Rate limit exceeded for the key ***' in process_log
         assert 'sk-test-key' not in process_log
         requests_count = len(llm_mock['requests'])
