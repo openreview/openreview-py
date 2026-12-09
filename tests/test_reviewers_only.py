@@ -882,6 +882,15 @@ If you have any questions, please contact the Program Chairs at abcd2025.program
         assert openreview_client.get_group('ABCD.cc/2025/Conference/Program_Committee/Declined').members == []
         assert openreview_client.get_group('ABCD.cc/2025/Conference/Program_Committee').members == []
 
+        for invitee in ['reviewer_one@abcd.cc', 'reviewer_two@abcd.cc', 'reviewer@mail.com', 'reviewer_guest_signature@mail.com']:
+            invitation_messages = openreview_client.get_messages(to=invitee, subject='[ABCD 2025] Invitation to serve as expert Reviewer')
+            reminder_messages = openreview_client.get_messages(to=invitee, subject='[Reminder][ABCD 2025] Invitation to serve as expert Reviewer')
+            assert len(reminder_messages) == 1
+            assert reminder_messages[0]['content']['text'] == invitation_messages[0]['content']['text']
+
+        assert openreview_client.get_messages(to='reviewer_one@abcd.cc', subject='[Reminder][ABCD 2025] Invitation to serve as expert Reviewer')[0]['content']['text'].startswith('Dear Reviewer Reviewer ABCDOne,')
+        assert openreview_client.get_messages(to='reviewer@mail.com', subject='[Reminder][ABCD 2025] Invitation to serve as expert Reviewer')[0]['content']['text'].startswith('Dear Reviewer invitee,')
+
         edits = openreview_client.get_group_edits(group_id='ABCD.cc/2025/Conference/Program_Committee/Invited', sort='tcdate:desc')
 
         messages = openreview_client.get_messages(to='programchair@abcd.cc', subject = 'Recruitment request status for ABCD 2025 Program Committee Group')
@@ -1056,6 +1065,10 @@ For more details, please check the following links:
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'], process_index=1) # wait for the reminder to be sent
         messages = openreview_client.get_messages(subject = '[ABCD 2025] Reminder: Invitation to serve as expert Reviewer')
         assert len(messages) == 2
+        invitation_messages = openreview_client.get_messages(to='reviewer@yahoo.com', subject='[ABCD 2025] Invitation to serve as senior Reviewer')
+        reminder_messages = openreview_client.get_messages(to='reviewer@yahoo.com', subject='[Reminder][ABCD 2025] Invitation to serve as senior Reviewer')
+        assert len(reminder_messages) == 1
+        assert reminder_messages[0]['content']['text'] == invitation_messages[0]['content']['text']
 
         ## Invite a blocked profile
         helpers.create_user('blockeduser@profile.org', 'Blocked', 'User', alternates=[], institution='google.com')
@@ -1077,8 +1090,7 @@ For more details, please check the following links:
         # The auto reminder completes without error
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'], process_index=1)
 
-        messages = openreview_client.get_messages(to='reviewer_two@abcd.cc', subject='[Reminder][ABCD 2025] Invitation to serve as Reviewer')
-        assert len(messages) == 1
+        assert not openreview_client.get_messages(to='reviewer_two@abcd.cc', subject='[Reminder][ABCD 2025] Invitation to serve as Reviewer')
         assert not openreview_client.get_messages(to='blockeduser@profile.org', subject='[Reminder][ABCD 2025] Invitation to serve as Reviewer')
 
         # invite only users who are already invited or members
@@ -1094,6 +1106,10 @@ For more details, please check the following links:
             )
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'], process_index=1)
+
+        for invitee in ['reviewer_two@abcd.cc', 'reviewer@mail.com']:
+            reminders = [m for m in openreview_client.get_messages(to=invitee) if m['content']['subject'].startswith('[Reminder]')]
+            assert len(reminders) == 1
 
         messages = openreview_client.get_messages(to='programchair@abcd.cc', subject = 'Recruitment request status for ABCD 2025 Program Committee Group')
         assert len(messages) == 4
@@ -1163,8 +1179,12 @@ For more details, please check the following links:
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'], process_index=1)
 
         assert set(openreview_client.get_group('ABCD.cc/2025/Conference/Program_Committee/Invited').members) == {'~ReviewerOne_ABCD1', '~ProgramChair_ABCD1', '~ReviewerTwo_ABCD1', 'reviewer@mail.com', '~Reviewer_Guest1', 'reviewer@yahoo.com', '~ReviewerThree_ABCD1'}
-        assert len(openreview_client.get_messages(to='reviewer_three@abcd.cc', subject='[ABCD 2025] Invitation to join the Program Committee')) == 1
-        assert len(openreview_client.get_messages(to='reviewer_three@abcd.cc', subject='[Reminder][ABCD 2025] Invitation to join the Program Committee')) == 1
+        invitation_messages = openreview_client.get_messages(to='reviewer_three@abcd.cc', subject='[ABCD 2025] Invitation to join the Program Committee')
+        reminder_messages = openreview_client.get_messages(to='reviewer_three@abcd.cc', subject='[Reminder][ABCD 2025] Invitation to join the Program Committee')
+        assert len(invitation_messages) == 1
+        assert len(reminder_messages) == 1
+        assert reminder_messages[0]['content']['text'] == invitation_messages[0]['content']['text']
+        assert reminder_messages[0]['content']['text'].startswith('Dear Reviewer Reviewer ABCDThree,')
         assert not openreview_client.get_messages(to='reviewer_one@abcd.cc', subject='[ABCD 2025] Invitation to join the Program Committee')
 
         edits = openreview_client.get_group_edits(group_id='ABCD.cc/2025/Conference/Program_Committee/Invited', sort='tcdate:desc')
