@@ -3795,7 +3795,8 @@ url={https://openreview.net/forum?id='''
 
         for name in ['Review_Count', 'Review_Assignment_Count', 'Review_Days_Late_Sum']:
             invitation = openreview_client.get_invitation(f'ICLR.cc/2026/Conference/Reviewers/-/{name}')
-            assert invitation.tag['profile'] == { 'param': { 'regex': '~.*' } }
+            assert invitation.type == 'Tag'
+            assert invitation.edit['profile'] == { 'param': { 'regex': '~.*' } }
 
         openreview_client.remove_members_from_group('ICLR.cc/2026/Conference/Reviewers', ['~Reviewer_ICLROne1'])
         assert '~Reviewer_ICLROne1' not in openreview_client.get_group('ICLR.cc/2026/Conference/Reviewers').members
