@@ -62,14 +62,13 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             return None
         return float(headers['x-litellm-response-cost-original']) - float(headers.get('x-litellm-response-cost-discount-amount') or 0) + float(headers.get('x-litellm-response-cost-margin-amount') or 0)
 
-    def save_reply(reply_edit, message, content=None):
-        # the invitation makes the fields other than the message readable by the venue only, the usage details are in
-        # the process logs; the chats created before a field was added to the invitation do not have it. The edit is
-        # replaced, so each save sends all of the content of the reply
-        note_fields = invitation.edit['note']['content']
+    def save_reply(reply_edit, message, gateway_request_status=None, llm_model=None, tokens_spent=None, cost_in_dollars=None):
+        # the invitation makes the fields other than the message readable by the venue only. The edit is replaced, so
+        # each save sends all of the content of the reply
+        fields = { 'gateway_request_status': gateway_request_status, 'llm_model': llm_model, 'tokens_spent': tokens_spent, 'cost_in_dollars': cost_in_dollars }
         reply_edit.note.content = {
             'message': { 'value': message },
-            **{ name: { 'value': value } for name, value in (content or {}).items() if value is not None and name in note_fields }
+            **{ name: { 'value': value } for name, value in fields.items() if value is not None }
         }
         # re-post the same edit so the reply note keeps its id
         reply_edit.note.id = None
@@ -206,7 +205,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
 
         # saved before the request, so a run of this process after an interruption knows the gateway may have
         # charged it
-        save_reply(reply_edit, THINKING_MESSAGE, { 'gateway_request_status': 'sent' })
+        save_reply(reply_edit, THINKING_MESSAGE, gateway_request_status='sent')
         gateway_request = 'sent'
 
         try:
@@ -399,9 +398,9 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             # not sent again, so failing runs do not repeat it, and the committee member can ask again
             print(f'the request of an earlier run was {previous_request}, it is not sent again, exiting...')
             if reply.content['message']['value'] != ERROR_MESSAGE:
-                # the usage recorded by the earlier run is kept, the edit is replaced
-                reply_content = { name: field.get('value') for name, field in reply.content.items() if name != 'message' and isinstance(field, dict) }
-                save_reply(client.get_note_edits(note_id=reply.id)[0], ERROR_MESSAGE, reply_content)
+                # the placeholder of a run that stopped after sending the request: the usage is only saved with the
+                # answer or the apology
+                save_reply(client.get_note_edits(note_id=reply.id)[0], ERROR_MESSAGE, gateway_request_status=previous_request)
             return
         # the answer goes in the same reply, so the message keeps one reply
         reply_edit = client.get_note_edits(note_id=reply.id)[0]
@@ -423,7 +422,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
     try:
         answer, model, usage, cost = get_answer(reply_edit)
     except Exception:
-        save_reply(reply_edit, ERROR_MESSAGE, { 'gateway_request_status': gateway_request })
+        save_reply(reply_edit, ERROR_MESSAGE, gateway_request_status=gateway_request)
         raise
 
     if not usage:
@@ -431,15 +430,11 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         save_reply(reply_edit, answer)
         return
 
-    usage_content = {
-        'llm_model': model,
-        'tokens_spent': count_tokens(usage),
-        'cost_in_dollars': cost
-    }
+    tokens_spent = count_tokens(usage)
     try:
-        save_reply(reply_edit, answer, { 'gateway_request_status': 'answered', **usage_content })
+        save_reply(reply_edit, answer, gateway_request_status='answered', llm_model=model, tokens_spent=tokens_spent, cost_in_dollars=cost)
     except Exception:
         # the gateway charged the answer but it can not be saved: the apology records its usage, so it counts towards
         # the limit, and the request stays sent, so a run after this one does not send it again
-        save_reply(reply_edit, ERROR_MESSAGE, { 'gateway_request_status': 'sent', **usage_content })
+        save_reply(reply_edit, ERROR_MESSAGE, gateway_request_status='sent', llm_model=model, tokens_spent=tokens_spent, cost_in_dollars=cost)
         raise
