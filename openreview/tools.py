@@ -2,11 +2,13 @@
 # -*- coding: utf-8 -*-
 from __future__ import absolute_import, division, print_function, unicode_literals
 import inspect
+import itertools
 
 import io
 import json
 import os
 import shutil
+import sys
 import zipfile
 
 import openreview
@@ -51,6 +53,8 @@ DEFAULT_HUMAN_VERIFICATION = { 'limit': 15, 'windowMs': 3600000 }
 # Edge and tag invitations get a higher limit: bidding and expertise selection are
 # one click per paper, so a single legitimate session posts far more than a submission does
 DEFAULT_EDGE_TAG_HUMAN_VERIFICATION = { 'limit': 100, 'windowMs': 3600000 }
+
+CONFLICT_PUBLICATION_FIELDS = 'id,pdate,cdate,tcdate,content.year,content.venueid'
 
 def _identify_environment(baseurl):
     """Return 'dev', 'prod', or 'local' based on baseurl."""
@@ -135,6 +139,53 @@ def format_params(params):
 
     return params
 
+class PercentageProgress(tqdm):
+    """
+    tqdm progress bar that prints a full line each time the progress passes a multiple of ``step`` percent, instead of redrawing the bar with carriage returns. When the total is unknown, it prints the count at most once a minute. It also prints the last count when it is closed.
+
+    :param step: percentage between two printed lines.
+    :type step: int
+    """
+    def __init__(self, *args, step=10, **kwargs):
+        self.step = step
+        self.closing = False
+        self.last_bucket = None
+        self.last_n = None
+        kwargs.setdefault('file', sys.stdout)
+        kwargs['leave'] = False
+        super().__init__(*args, **kwargs)
+
+    def close(self):
+        self.closing = True
+        super().close()
+
+    def display(self, msg=None, pos=None):
+        format_dict = self.format_dict
+        if self.total:
+            bucket = int(self.n * 100 // self.total) // self.step
+            bar_format = '{desc}: {percentage:3.0f}% {n_fmt}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}]'
+        else:
+            bucket = int(format_dict['elapsed'] // 60)
+            bar_format = '{desc}: {n_fmt} [{elapsed}, {rate_fmt}]'
+        if bucket != self.last_bucket or (self.closing and self.n != self.last_n):
+            self.last_bucket = bucket
+            self.last_n = self.n
+            print(self.format_meter(**{**format_dict, 'bar_format': bar_format}), file=self.fp, flush=True)
+
+def progress_bar(iterable=None, **kwargs):
+    """
+    Returns a tqdm progress bar when the output is interactive, a terminal or a Jupyter kernel. Otherwise, such as in Cloud Run, in process functions or when the output is redirected to a file, it returns a PercentageProgress that prints one line every 10 percent, since logs do not render carriage returns.
+
+    :param iterable: iterable to decorate with the progress bar.
+    :type iterable: iterable, optional
+
+    :return: the progress bar, which also accepts every tqdm keyword argument.
+    :rtype: tqdm
+    """
+    if 'ipykernel' in sys.modules or (sys.stderr and sys.stderr.isatty()):
+        return tqdm(iterable, **kwargs)
+    return PercentageProgress(iterable, **kwargs)
+
 def concurrent_requests(request_func, params, desc='Gathering Responses', max_workers=None, return_exceptions=False, retries=0, retry_max_workers=None):
     """
     Returns a list of results given for each request_func param execution. It shows a progress bar to know the progress of the task.
@@ -166,7 +217,7 @@ def concurrent_requests(request_func, params, desc='Gathering Responses', max_wo
 
     def run_batch(batch_params, workers, batch_desc):
         futures = []
-        gathering_responses = tqdm(total=len(batch_params), desc=batch_desc)
+        gathering_responses = progress_bar(total=len(batch_params), desc=batch_desc)
         batch_results = []
 
         with ThreadPoolExecutor(max_workers=workers) as executor:
@@ -231,13 +282,15 @@ def get_profile(client, value, with_publications=False):
     return profile
 
 
-def get_profiles(client, ids_or_emails, with_publications=False, with_relations=False, with_preferred_emails=None, as_dict=False):
+def get_profiles(client, ids_or_emails, with_publications=False, with_relations=False, with_preferred_emails=None, as_dict=False, publications_select=None):
     '''
     Helper function that repeatedly queries for profiles, given IDs and emails.
     Useful for getting more Profiles than the server will return by default (1000)
 
     :param with_preferred_emails: invitation id to get the edges where the preferred emails are stored
     :type with_preferred_emails: str
+    :param publications_select: comma separated publication fields to fetch when ``with_publications`` is True, e.g. :data:`CONFLICT_PUBLICATION_FIELDS`. Fetching only the fields a caller reads keeps the memory of large profile lists low. Default: all fields.
+    :type publications_select: str, optional
     '''
     ids = []
     emails = []
@@ -251,7 +304,7 @@ def get_profiles(client, ids_or_emails, with_publications=False, with_relations=
     profile_by_id_or_email = {}
 
     def process_profile(profile, email=None):
-        profile_by_id[profile.id] = profile
+        profile = profile_by_id.setdefault(profile.id, profile)
         for name in profile.content.get("names", []):
             if name.get("username"):
                 profile_by_id_or_email[name.get("username")] = profile
@@ -300,8 +353,8 @@ def get_profiles(client, ids_or_emails, with_publications=False, with_relations=
 
         def get_publications(profile):
             with ThreadPoolExecutor(max_workers=2) as executor:
-                future_v1 = executor.submit(client_v1.get_all_notes, content={'authorids': profile.id})
-                future_v2 = executor.submit(client_v2.get_all_notes, content={'authorids': profile.id})
+                future_v1 = executor.submit(client_v1.get_all_notes, content={'authorids': profile.id}, select=publications_select)
+                future_v2 = executor.submit(client_v2.get_all_notes, content={'authorids': profile.id}, select=publications_select)
                 pubs_v1 = future_v1.result()
                 pubs_v2 = future_v2.result()
                 return pubs_v1 + pubs_v2
@@ -897,13 +950,16 @@ class efficient_iterget:
 
     :param get_function: Any of the aforementioned methods
     :type get_function: function
-    :param params: Dictionary containing parameters for the corresponding method. Refer to the passed method documentation for details
+    :param params: Dictionary containing parameters for the corresponding method. Refer to the passed method documentation for details. A ``select`` without ``id`` gets ``id`` added, since the id of the last object of each batch is the cursor for the next one.
     :type params: dict
     """
     def __init__(self, get_function, desc='Gathering Responses', **params):
         self.obj_index = 0
 
         self.params = params
+        select = params.get('select')
+        if select and 'id' not in [field.strip() for field in select.split(',')]:
+            self.params['select'] = 'id,' + select
         self.params.update({
             'with_count': True,
             'sort': params.get('sort') or 'id',
@@ -1550,6 +1606,48 @@ def info_function_builder(policy_function):
         return result
     return inner
 
+def get_profiles_info(client, ids_or_emails, policy=None, n_years=None, submission_venueid=None, publications_select=CONFLICT_PUBLICATION_FIELDS, batch_size=1000):
+    """
+    Gets the conflict information (id, domains, relations and publications) of many users without keeping their Profiles in memory.
+
+    Profiles are loaded ``batch_size`` at a time with their publications and relations, each Profile is turned into its
+    conflict information by ``policy`` once, and the batch is dropped before the next one is loaded.
+
+    :param client: Client used to get the Profiles and their publications
+    :type client: Client
+    :param ids_or_emails: Profile ids or emails
+    :type ids_or_emails: list[str]
+    :param policy: Function that returns the domains, relations and publications of a Profile. Default: :func:`get_profile_info`
+    :type policy: function, optional
+    :param n_years: Number of years of history and publications to consider
+    :type n_years: int, optional
+    :param submission_venueid: Submission venue id, passed to policies that accept it
+    :type submission_venueid: str, optional
+    :param publications_select: Publication fields to fetch. The default covers the policies in this module; pass None to fetch every field for a policy that reads others.
+    :type publications_select: str, optional
+    :param batch_size: Number of Profiles loaded at a time. Default: 1000.
+    :type batch_size: int, optional
+
+    :return: Conflict information keyed by each id or email that has a Profile. An email without a Profile gets the information of its email domain. Ids and emails of the same Profile share one entry.
+    :rtype: dict
+    """
+    info_function = info_function_builder(policy or get_profile_info)
+    ids_or_emails = list(dict.fromkeys(ids_or_emails))
+    print(f'Getting the conflict info of {len(ids_or_emails)} ids and emails in batches of {batch_size}')
+    info_by_profile_id = {}
+    info_by_id_or_email = {}
+    for i in range(0, len(ids_or_emails), batch_size):
+        print(f'Loading profiles {i + 1} to {min(i + batch_size, len(ids_or_emails))} of {len(ids_or_emails)}')
+        profiles = get_profiles(client, ids_or_emails[i:i+batch_size], with_publications=True, with_relations=True, as_dict=True, publications_select=publications_select)
+        for id_or_email, profile in profiles.items():
+            if profile:
+                if profile.id not in info_by_profile_id:
+                    info_by_profile_id[profile.id] = info_function(profile, n_years, submission_venueid)
+                info_by_id_or_email[id_or_email] = info_by_profile_id[profile.id]
+        profiles = profile = None
+    print(f'Got the conflict info of {len(info_by_profile_id)} profiles, {len(ids_or_emails) - len(info_by_id_or_email)} ids not found')
+    return info_by_id_or_email
+
 def get_conflicts(author_profiles, user_profile, policy='default', n_years=None):
     """
     Finds conflicts between the passed user Profile and the author Profiles passed as arguments
@@ -1799,7 +1897,8 @@ def get_current_submissions_profile_info(profile, n_years=None, submission_venue
 
     ## Get publications
     for publication in profile.content.get('publications', []):
-        if isinstance(publication.content.get('venueid'), dict) and publication.content['venueid']['value'] == submission_venueid:
+        venueid = (publication.content or {}).get('venueid')
+        if isinstance(venueid, dict) and venueid['value'] == submission_venueid:
             publications.add(publication.id)
 
     return {
@@ -1829,12 +1928,13 @@ def filter_publications_by_year(publications, cut_off_year):
         if publication.pdate:
             year = extract_year(publication.id, publication.pdate)
 
-        if not year and 'year' in publication.content:
+        content = publication.content or {}
+        if not year and 'year' in content:
             unformatted_year = None
-            if isinstance(publication.content['year'], dict) and 'value' in publication.content['year']:
-                unformatted_year = publication.content['year']['value']
-            elif isinstance(publication.content['year'], str):
-                unformatted_year = publication.content['year']
+            if isinstance(content['year'], dict) and 'value' in content['year']:
+                unformatted_year = content['year']['value']
+            elif isinstance(content['year'], str):
+                unformatted_year = content['year']
 
             try:
                 converted_year = int(unformatted_year)
@@ -1873,7 +1973,8 @@ def post_bulk_edges(client, edges, batch_size = 50000):
     """Post a large list of Edges in batches with a progress bar.
 
     Splits the edge list into chunks of ``batch_size`` and posts each chunk
-    via ``client.post_edges()``. Returns all posted Edge objects.
+    via ``client.post_edges()``. The posted Edges are not kept, so very large
+    uploads do not hold a second copy of every Edge in memory.
 
     :param client: Client used to post the Edges.
     :type client: Client
@@ -1881,17 +1982,34 @@ def post_bulk_edges(client, edges, batch_size = 50000):
     :type edges: list[Edge]
     :param batch_size: Number of edges per batch. Default: 50000.
     :type batch_size: int, optional
-
-    :return: List of all posted Edge objects across all batches.
-    :rtype: list[Edge]
     """
     num_edges = len(edges)
-    result = []
     for i in tqdm(range(0, num_edges, batch_size), total=(num_edges // batch_size + 1)):
         end = min(i + batch_size, num_edges)
-        batch = client.post_edges(edges[i:end])
-        result += batch
-    return result
+        client.post_edges(edges[i:end])
+
+def post_bulk_edges_from_iterator(client, edges, batch_size = 50000, total = None):
+    """Post Edges from an iterator in batches with a progress bar.
+
+    Takes ``batch_size`` Edges at a time from ``edges`` and posts each chunk
+    via ``client.post_edges()``. Pass a generator that builds the Edges
+    lazily so that very large uploads only hold one batch in memory instead
+    of the full list.
+
+    :param client: Client used to post the Edges.
+    :type client: Client
+    :param edges: Iterator or generator of Edge objects to post.
+    :type edges: Iterable[Edge]
+    :param batch_size: Number of edges per batch. Default: 50000.
+    :type batch_size: int, optional
+    :param total: Number of Edges the iterator yields, used to show the percentage in the progress bar.
+    :type total: int, optional
+    """
+    edges_iterator = iter(edges)
+    with progress_bar(total=total, unit='edges', desc='Posting edges') as progress:
+        while batch := list(itertools.islice(edges_iterator, batch_size)):
+            client.post_edges(batch)
+            progress.update(len(batch))
 
 def post_bulk_tags(client, tags, batch_size = 50000):
     """Post a large list of Tags in batches with a progress bar.

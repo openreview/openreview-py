@@ -407,6 +407,18 @@ class TestVenueDataSharing():
         approval_invitation = openreview_client.get_invitation(data_sharing.get_approval_invitation_id(1))
         assert approval_invitation.expdate < openreview.tools.datetime_millis(datetime.datetime.now())
 
+        openreview_client.post_invitation_edit(
+            invitations=data_sharing.approval_template_invitation_id,
+            content={
+                'noteNumber': { 'value': request.number },
+                'noteId': { 'value': request.id },
+                'venue_id': { 'value': self.venue_id },
+                'alternate_venue_id': { 'value': self.alternate_venue_id }
+            },
+            invitation=openreview.api.Invitation()
+        )
+        assert openreview_client.get_invitation(data_sharing.get_approval_invitation_id(1)).expdate == approval_invitation.expdate
+
         ## the results recipients of both venues can download the results
         alternate_pc_client = OpenReviewClient(username='pc@datasharingb.cc', password=helpers.strong_password)
         for client in [pc_client, alternate_pc_client]:
@@ -434,6 +446,7 @@ class TestVenueDataSharing():
         for email in ['pc@datasharinga.cc', 'pc@datasharingb.cc']:
             messages = openreview_client.get_messages(to=email, subject='Dual submission check completed: DSA 2026 and DSB 2026')
             assert len(messages) == 1
+            assert f'/attachment?id={results_note.id}&name=results' in messages[0]['content']['text']
             assert f'forum?id={request.id}&noteId={results_note.id}' in messages[0]['content']['text']
         assert openreview_client.get_messages(to='pc2@datasharinga.cc', subject='Dual submission check completed: DSA 2026 and DSB 2026') == []
         assert openreview_client.get_messages(to='chris@datasharing.org', subject='Dual submission check completed: DSA 2026 and DSB 2026') == []
@@ -524,10 +537,7 @@ class TestVenueDataSharing():
             invitation=data_sharing.run_invitation_id,
             signatures=[self.support_group_id],
             note=Note(
-                id=request.id,
-                content={
-                    'job_id': { 'value': 'test-job-id' }
-                }
+                id=request.id
             ))
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
 
@@ -641,12 +651,15 @@ class TestVenueDataSharing():
         assert 'DSB 2026 has not approved the request.' in request.content['status_message']['value']
         assert openreview_client.get_invitation(data_sharing.get_approval_invitation_id(4)).expdate is None
 
+        helpers.create_user('dana@datasharingb.cc', 'Dana', 'SharingB')
+
         edit = alternate_pc_client.post_note_edit(
             invitation=data_sharing.get_approval_invitation_id(4),
             signatures=[self.alternate_venue_id],
             note=Note(
                 content={
-                    'status': { 'value': 'Approved' }
+                    'status': { 'value': 'Approved' },
+                    'results_recipients': { 'value': ['~Dana_SharingB1'] }
                 }
             ))
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
@@ -655,4 +668,90 @@ class TestVenueDataSharing():
         request = run()
         assert request.content['status']['value'] == 'Completed'
         assert 'status_message' not in request.content
-        assert len(openreview_client.get_notes(invitation=data_sharing.get_results_invitation_id(4))) == 1
+        results_notes = openreview_client.get_notes(invitation=data_sharing.get_results_invitation_id(4))
+        assert len(results_notes) == 1
+        assert results_notes[0].readers == [self.support_group_id, self.venue_id, '~Dana_SharingB1']
+
+        dana_client = OpenReviewClient(username='dana@datasharingb.cc', password=helpers.strong_password)
+        with pytest.raises(openreview.OpenReviewException, match=r'does not have permission to see Note'):
+            dana_client.get_note(request.id)
+        results = dana_client.get_attachment(id=results_notes[0].id, field_name='results')
+        rows = list(csv.reader(io.StringIO(results.decode('utf-8'))))
+        assert rows[0][:3] == ['DSA 2026 id', 'DSB 2026 id', 'Score']
+
+        messages = openreview_client.get_messages(to='dana@datasharingb.cc', subject='Dual submission check completed: DSA 2026 and DSB 2026')
+        assert len(messages) == 1
+        assert f'/attachment?id={results_notes[0].id}&name=results' in messages[0]['content']['text']
+
+    def test_run_with_unsafe_short_name(self, openreview_client, data_sharing, helpers):
+
+        pc_client = OpenReviewClient(username='pc@datasharinga.cc', password=helpers.strong_password)
+        alternate_pc_client = OpenReviewClient(username='pc@datasharingb.cc', password=helpers.strong_password)
+        support_client = OpenReviewClient(username='chris@datasharing.org', password=helpers.strong_password)
+
+        openreview_client.post_group_edit(
+            invitation=f'{self.venue_id}/-/Edit',
+            signatures=[self.venue_id],
+            group=openreview.api.Group(
+                id=self.venue_id,
+                content={
+                    'subtitle': { 'value': '../DSA 2026' }
+                }
+            )
+        )
+
+        edit = pc_client.post_note_edit(
+            invitation=data_sharing.request_invitation_id,
+            signatures=[self.venue_id],
+            note=Note(
+                content={
+                    'venue_id': { 'value': self.venue_id },
+                    'alternate_venue_id': { 'value': self.alternate_venue_id },
+                    'top_percent_cutoff': { 'value': 1 },
+                    'author_overlap_only': { 'value': False }
+                }
+            ))
+        helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
+        request = openreview_client.get_note(edit['note']['id'])
+        assert request.number == 5
+
+        edit = alternate_pc_client.post_note_edit(
+            invitation=data_sharing.get_approval_invitation_id(5),
+            signatures=[self.alternate_venue_id],
+            note=Note(
+                content={
+                    'status': { 'value': 'Approved' }
+                }
+            ))
+        helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
+
+        edit = support_client.post_note_edit(
+            invitation=data_sharing.run_invitation_id,
+            signatures=[self.support_group_id],
+            note=Note(
+                id=request.id,
+                content={
+                    'job_id': { 'value': 'test-job-id' }
+                }
+            ))
+        helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
+
+        request = openreview_client.get_note(request.id)
+        assert request.content['status']['value'] == 'Completed'
+
+        results_notes = openreview_client.get_notes(invitation=data_sharing.get_results_invitation_id(5))
+        assert len(results_notes) == 1
+        results = pc_client.get_attachment(id=results_notes[0].id, field_name='results')
+        rows = list(csv.reader(io.StringIO(results.decode('utf-8'))))
+        assert rows[0][:3] == ['../DSA 2026 id', 'DSB 2026 id', 'Score']
+
+        openreview_client.post_group_edit(
+            invitation=f'{self.venue_id}/-/Edit',
+            signatures=[self.venue_id],
+            group=openreview.api.Group(
+                id=self.venue_id,
+                content={
+                    'subtitle': { 'value': 'DSA 2026' }
+                }
+            )
+        )
