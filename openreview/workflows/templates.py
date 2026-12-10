@@ -2565,7 +2565,7 @@ If you would like to change your decision, please follow the link in the previou
                         },
                         'profile': {
                             'param': {
-                                'inGroup': '${5/content/reviewers_id/value}'
+                                'regex': '~.*'
                             }
                         },
                         'weight': {
@@ -2701,7 +2701,7 @@ If you would like to change your decision, please follow the link in the previou
                         },
                         'profile': {
                             'param': {
-                                'inGroup': '${5/content/reviewers_id/value}'
+                                'regex': '~.*'
                             }
                         },
                         'weight': {
@@ -2837,7 +2837,7 @@ If you would like to change your decision, please follow the link in the previou
                         },
                         'profile': {
                             'param': {
-                                'inGroup': '${5/content/reviewers_id/value}'
+                                'regex': '~.*'
                             }
                         },
                         'weight': {
