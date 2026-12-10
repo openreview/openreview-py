@@ -114,6 +114,16 @@ def process(client, edit, invitation):
         remove_fields=['email_sharing', 'data_release']
     )
 
+    # the ethics review stage has to be set before the venue setup, so the domain stores the ethics review name
+    # that the process functions use to find the ethics review invitations
+    if venue.use_ethics_reviewers:
+        venue.ethics_review_stage = openreview.stages.EthicsReviewStage(
+            start_date=submission_deadline_datetime + datetime.timedelta(weeks=3.5),
+            due_date=submission_deadline_datetime + datetime.timedelta(weeks=5.5),
+            release_to_reviewers=openreview.stages.EthicsReviewStage.Readers.ETHICS_REVIEWER_SIGNATURE,
+            release_to_chairs=True
+        )
+
     venue.setup(note.content['program_chair_emails']['value'])
     venue.invitation_builder.set_venue_template_invitations()
 
@@ -228,6 +238,23 @@ def process(client, edit, invitation):
             },
             await_process=True
         )
+
+    if venue.ethics_review_stage:
+        venue.invitation_builder.set_ethics_stage_invitation()
+        venue.invitation_builder.set_ethics_paper_groups_invitation()
+        venue.invitation_builder.set_ethics_review_invitation()
+        venue.invitation_builder.set_ethics_submission_release_invitation(
+            activation_date=openreview.tools.datetime_millis(venue.ethics_review_stage.start_date)
+        )
+        venue.invitation_builder.set_ethics_review_release_invitation(
+            activation_date=openreview.tools.datetime_millis(venue.ethics_review_stage.start_date)
+        )
+        # the meta reviews are released at the same time as the submissions and reviews by default
+        if venue.meta_review_stage:
+            venue.invitation_builder.set_ethics_meta_review_release_invitation(
+                activation_date=openreview.tools.datetime_millis(venue.ethics_review_stage.start_date)
+            )
+
     venue.create_decision_stage()
 
     client.post_invitation_edit(
@@ -352,6 +379,7 @@ def process(client, edit, invitation):
         'submission_area_chair_group_names',
         'senior_area_chairs_support',
         'senior_area_chair_groups_names',
+        'ethics_review_support',
         'publication_chairs_support',
         'release_role_participation',
         'venue_organizer_agreement'
