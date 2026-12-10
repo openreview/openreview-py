@@ -74,12 +74,11 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         reply_edit.note.id = None
         client.post_edit(reply_edit)
 
-    def get_pending_message(chat_notes, chat_replies):
+    def get_pending_message():
         # an earlier message of the chat still waiting for its answer; both runs of two messages sent at the same time
-        # order them the same way, by creation date and then by id, so one of them is answered
-        message = next((note for note in chat_notes if note.id == edit.note.id), None)
-        if not message:
-            return None
+        # order them the same way, by creation date and then by id, so one of them is answered. The message being
+        # answered is read from the chat for its creation date, edit.note does not have it
+        message = next(note for note in chat_notes if note.id == edit.note.id)
         now = openreview.tools.datetime_millis(datetime.datetime.now())
         for note in chat_notes:
             if note.signatures[0] == assistant_id or (note.tcdate, note.id) >= (message.tcdate, message.id) or now - note.tcdate >= PENDING_TIMEOUT:
@@ -239,7 +238,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         return result, usage, cost
 
     def get_answer(reply_edit):
-        pending_message = get_pending_message(chat_notes, chat_replies)
+        pending_message = get_pending_message()
         if pending_message:
             print(f'the earlier message {pending_message.id} is waiting for its answer, this message is not answered')
             return WAIT_MESSAGE, None, None, None
