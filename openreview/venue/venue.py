@@ -885,13 +885,14 @@ class Venue(object):
         Settings and Process invitations, and the forum tab of the committee's chats. The program chairs then
         configure the chats and set the activation date in the UI.
 
-        Running it again updates the chats' template, the processes, the edit invitations and the forum tab, and
-        keeps the activation date, the settings, the process script and the added models.
+        It is meant to be called once per committee. Calling it again starts fresh: the super invitation is replaced
+        with the activation date, the settings, the process script and the models of a new stage. The existing chats
+        are kept and the forum tab is replaced.
 
         :param committee_id: id of the committee, e.g. ``venue.get_reviewers_id()`` or ``venue.get_area_chairs_id()``
         :type committee_id: str
         :param additional_llm_models: gateway models the program chairs can choose besides the default ones, e.g.
-            models on the venue's own provider keys. Omitted, the models added before are kept.
+            models on the venue's own provider keys.
         :type additional_llm_models: list[str], optional
         """
         return self.invitation_builder.set_llm_chat_invitation(committee_id, additional_llm_models=additional_llm_models)

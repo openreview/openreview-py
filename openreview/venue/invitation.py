@@ -2498,6 +2498,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
     funcs['process'](client, edit, invitation)
 ''',
                     'invitees': [
+                        venue_id,
                         assistant_id,
                         '${3/content/anonGroupId/value}'
                     ],
@@ -2590,33 +2591,31 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             }
         )
 
-        # the activation date, the settings and the forum tab are set once, then the program chairs change them through
-        # the Dates, Settings and Process invitations, and creating the stage again keeps them
-        is_new = not openreview.tools.get_invitation(self.client, super_invitation_id)
-        if is_new:
-            # not active yet, without a cdate the date process would run right away
-            invitation.cdate = openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(days=30))
-            invitation.content = {
-                'process_script': {
-                    'value': self.get_process_content('../workflows/workflow_process/llm_chat_process.py')
-                },
-                'llm_base_url': {
-                    'value': 'https://litellm.openreview.net'
-                },
-                # the chats need a model when they are created, before the program chairs save the settings
-                'llm_model': {
-                    'value': 'claude-sonnet-4-6'
-                },
-                'llm_token_limit': {
-                    'value': 1000000
-                },
-                'llm_show_usage': {
-                    'value': False
-                }
+        # the stage is meant to be created once, then the program chairs set the activation date and the settings
+        # through the Dates, Settings and Process invitations; creating it again starts fresh
+        # not active yet, without a cdate the date process would run right away
+        invitation.cdate = openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(days=30))
+        invitation.content = {
+            'process_script': {
+                'value': self.get_process_content('../workflows/workflow_process/llm_chat_process.py')
+            },
+            'llm_base_url': {
+                'value': 'https://litellm.openreview.net'
+            },
+            # the chats need a model when they are created, before the program chairs save the settings
+            'llm_model': {
+                'value': 'claude-sonnet-4-6'
+            },
+            'llm_token_limit': {
+                'value': 1000000
+            },
+            'llm_show_usage': {
+                'value': False
             }
-            if is_area_chairs:
-                invitation.content['llm_prompt'] = {
-                    'value': f'''You are an AI assistant that helps an area chair of {venue.short_name} assess a submission they oversee and its review record. The submission PDF, its metadata and the reviews, rebuttals and comments of the forum are attached to the first message of the conversation.
+        }
+        if is_area_chairs:
+            invitation.content['llm_prompt'] = {
+                'value': f'''You are an AI assistant that helps an area chair of {venue.short_name} assess a submission they oversee and its review record. The submission PDF, its metadata and the reviews, rebuttals and comments of the forum are attached to the first message of the conversation.
 
 - Explain the main strengths and weaknesses raised by each review, and where the reviews agree or disagree.
 - Take into account how the authors' rebuttal and the discussion address each critique.
@@ -2626,31 +2625,28 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
 - Be concise and format your answers with Markdown.
 - Do not try to identify the authors of the submission or the reviewers.
 - Support the area chair's assessment, but do not write the meta-review or recommend a decision on their behalf.'''
-                }
-                # the forum replies of these invitations are sent to the LLM too
-                invitation.content['llm_reply_invitations'] = {
-                    'value': ['Official_Review', 'Author_Rebuttal', 'Official_Comment']
-                }
-            else:
-                invitation.content['llm_prompt'] = {
-                    'value': f'''You are an AI assistant that helps a reviewer of {venue.short_name} understand the submission they were assigned to review. The submission PDF and its metadata are attached to the first message of the conversation.
+            }
+            # the forum replies of these invitations are sent to the LLM too
+            invitation.content['llm_reply_invitations'] = {
+                'value': ['Official_Review', 'Author_Rebuttal', 'Official_Comment']
+            }
+        else:
+            invitation.content['llm_prompt'] = {
+                'value': f'''You are an AI assistant that helps a reviewer of {venue.short_name} understand the submission they were assigned to review. The submission PDF and its metadata are attached to the first message of the conversation.
 
 - Answer the reviewer's questions based on the submission, pointing to the relevant section, figure, table or page when you can.
 - If the submission does not address something, say so instead of guessing.
 - Be concise and format your answers with Markdown.
 - Do not try to identify the authors of the submission.
 - Help the reviewer reason about the paper, but do not write the review or recommend a decision on their behalf.'''
-                }
+            }
 
-        self.save_invitation(invitation, replacement=False)
+        self.save_invitation(invitation, replacement=True)
 
         edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, venue_id)
         edit_invitations_builder.set_edit_dates_one_level_invitation(super_invitation_id)
         edit_invitations_builder.set_edit_llm_chat_settings_invitation(super_invitation_id, include_reply_invitations=is_area_chairs, additional_llm_models=additional_llm_models)
         edit_invitations_builder.set_edit_process_script_invitation(super_invitation_id)
-
-        if not is_new:
-            return self.client.get_invitation(super_invitation_id)
 
         # the chats of each committee have their own forum tab: a tab shows only the replies readable by the chat it
         # posts to, so a member of both committees of a submission needs both tabs to see both chats
@@ -2702,7 +2698,12 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                 'live': True
             }
         ]
-        forum_views.append(tab)
+        # creating the stage again replaces the tab of the committee
+        tab_ids = [view['id'] for view in forum_views]
+        if tab['id'] in tab_ids:
+            forum_views[tab_ids.index(tab['id'])] = tab
+        else:
+            forum_views.append(tab)
 
         self.client.post_invitation_edit(
             invitations=venue.get_meta_invitation_id(),

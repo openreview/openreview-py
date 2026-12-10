@@ -1128,61 +1128,6 @@ class TestCVPRConferenceWithTemplates():
             'invitations:thecvf.com/CVPR/2027/Conference/Submission${note.number}/Area_Chair_.*/-/LLM_Interaction'
         ]
 
-        # creating the stage again keeps what the program chairs set: the activation date, the settings, the process
-        # script and the added models, here the one they chose
-        reviewer_chats = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')
-        pc_client.post_invitation_edit(
-            invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings',
-            content={
-                'llm_api_key': { 'value': 'sk-test-key' },
-                'llm_base_url': { 'value': 'https://litellm.openreview.net' },
-                'llm_model': { 'value': 'claude-haiku-5-5-cvpr' },
-                'llm_prompt': { 'value': 'A prompt written by the program chairs.' },
-                'llm_token_limit': { 'value': 500000 },
-                'llm_show_usage': { 'value': True }
-            }
-        )
-        pc_client.post_invitation_edit(
-            invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Process',
-            content={
-                'process_script': { 'value': edited_process_script }
-            }
-        )
-
-        venue.create_llm_chat_stage(venue.get_reviewers_id())
-
-        llm_super_invitation = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')
-        assert llm_super_invitation.cdate == reviewer_chats.cdate
-        assert llm_super_invitation.content['llm_api_key']['value'] == 'sk-test-key'
-        assert llm_super_invitation.content['llm_model']['value'] == 'claude-haiku-5-5-cvpr'
-        assert openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings').edit['content']['llm_model']['value']['param']['enum'][-2:] == ['claude-haiku-5-5-cvpr', 'gpt-6-luna-cvpr']
-        assert llm_super_invitation.content['llm_prompt']['value'] == 'A prompt written by the program chairs.'
-        assert llm_super_invitation.content['llm_token_limit']['value'] == 500000
-        assert llm_super_invitation.content['llm_show_usage']['value'] == True
-        assert llm_super_invitation.content['process_script']['value'] == edited_process_script
-        assert len(openreview_client.get_all_invitations(invitation='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')) == 26
-        # the tab is replaced, not added again
-        assert [view['id'] for view in openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/-/Submission').reply_forum_views] == ['discussion', 'reviewer_llm_interaction', 'area_chair_llm_interaction']
-
-        # restore the default settings and the original process script
-        pc_client.post_invitation_edit(
-            invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings',
-            content={
-                'llm_api_key': { 'value': 'sk-test-key' },
-                'llm_base_url': { 'value': 'https://litellm.openreview.net' },
-                'llm_model': { 'value': 'claude-sonnet-4-6' },
-                'llm_prompt': { 'value': default_prompt },
-                'llm_token_limit': { 'value': 1000000 },
-                'llm_show_usage': { 'value': False }
-            }
-        )
-        pc_client.post_invitation_edit(
-            invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Process',
-            content={
-                'process_script': { 'value': llm_chat_process_script }
-            }
-        )
-
         # open the review stage together with the chat
         now = datetime.datetime.now()
         review_duedate = openreview.tools.datetime_millis(now + datetime.timedelta(days=14))
@@ -1872,3 +1817,97 @@ class TestCVPRConferenceWithTemplates():
         assert 'You do not have permission to post in this chat.' in notice
         assert 'LLM Interaction replies are only visible to' in notice
         assert 'Senior Area Chairs' in notice
+
+    def test_desk_rejected_submission_chats(self, openreview_client, helpers):
+
+        pc_client = openreview.api.OpenReviewClient(username='pc@cvpr.cc', password=helpers.strong_password)
+
+        now = datetime.datetime.now()
+        edit = pc_client.post_invitation_edit(
+            invitations='thecvf.com/CVPR/2027/Conference/-/Desk_Rejection/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(minutes=30)) },
+                'expiration_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(days=31)) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
+        helpers.await_queue_edit(openreview_client, edit_id='thecvf.com/CVPR/2027/Conference/-/Desk_Rejection-0-1', count=2)
+
+        def get_chats():
+            return [
+                chat for committee in ['Reviewers', 'Area_Chairs']
+                for chat in openreview_client.get_all_invitations(invitation=f'thecvf.com/CVPR/2027/Conference/{committee}/-/LLM_Interaction')
+            ]
+
+        submission = openreview_client.get_notes(invitation='thecvf.com/CVPR/2027/Conference/-/Submission', number=2)[0]
+        chats = get_chats()
+        submission_chat_ids = [chat.id for chat in chats if chat.edit['note']['forum'] == submission.id]
+        assert [chat_id for chat_id in submission_chat_ids if '/Reviewer_' in chat_id]
+        assert [chat_id for chat_id in submission_chat_ids if '/Area_Chair_' in chat_id]
+        other_chat_ids = sorted(chat.id for chat in chats if chat.edit['note']['forum'] != submission.id)
+
+        desk_reject_note = pc_client.post_note_edit(invitation='thecvf.com/CVPR/2027/Conference/Submission2/-/Desk_Rejection',
+            signatures=['thecvf.com/CVPR/2027/Conference/Program_Chairs'],
+            note=openreview.api.Note(
+                content={
+                    'desk_reject_comments': { 'value': 'Wrong format.' }
+                }
+            )
+        )
+        helpers.await_queue_edit(openreview_client, edit_id=desk_reject_note['id'])
+        helpers.await_queue_edit(openreview_client, invitation='thecvf.com/CVPR/2027/Conference/-/Desk_Rejected_Submission')
+
+        # the chats of the desk-rejected submission are deleted, the chats of the other submissions are kept
+        chats = get_chats()
+        assert not [chat for chat in chats if chat.edit['note']['forum'] == submission.id]
+        assert sorted(chat.id for chat in chats) == other_chat_ids
+        for chat_id in submission_chat_ids:
+            assert openreview_client.get_invitations(id=chat_id, trash=True)[0].ddate
+
+    def test_create_llm_chat_stage_again(self, openreview_client, helpers):
+
+        pc_client = openreview.api.OpenReviewClient(username='pc@cvpr.cc', password=helpers.strong_password)
+        venue = openreview.venue.helpers.get_venue(pc_client, 'thecvf.com/CVPR/2027/Conference', support_user='openreview.net/Support')
+
+        edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(openreview_client, 'thecvf.com/CVPR/2027/Conference')
+        llm_chat_process_script = edit_invitations_builder.get_process_content('workflow_process/llm_chat_process.py')
+
+        # the program chairs saved their settings, with one of the added models, and their own process script
+        pc_client.post_invitation_edit(
+            invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings',
+            content={
+                'llm_api_key': { 'value': 'sk-test-key' },
+                'llm_base_url': { 'value': 'https://litellm.openreview.net' },
+                'llm_model': { 'value': 'claude-haiku-5-5-cvpr' },
+                'llm_prompt': { 'value': 'A prompt written by the program chairs.' },
+                'llm_token_limit': { 'value': 500000 },
+                'llm_show_usage': { 'value': True }
+            }
+        )
+        pc_client.post_invitation_edit(
+            invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Process',
+            content={
+                'process_script': { 'value': llm_chat_process_script.replace('MAX_TOKENS = 16000', 'MAX_TOKENS = 8000') }
+            }
+        )
+        chat_ids = sorted(chat.id for chat in openreview_client.get_all_invitations(invitation='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction'))
+        assert chat_ids
+
+        # the stage is meant to be created once: creating it again starts fresh, with the activation date, the
+        # settings, the process script and the models of a new stage
+        venue.create_llm_chat_stage(venue.get_reviewers_id())
+
+        llm_super_invitation = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')
+        assert llm_super_invitation.cdate > openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(days=29))
+        assert 'llm_api_key' not in llm_super_invitation.content
+        assert llm_super_invitation.content['llm_base_url']['value'] == 'https://litellm.openreview.net'
+        assert llm_super_invitation.content['llm_model']['value'] == 'claude-sonnet-4-6'
+        assert llm_super_invitation.content['llm_prompt']['value'].startswith('You are an AI assistant that helps a reviewer of CVPR 2027')
+        assert llm_super_invitation.content['llm_token_limit']['value'] == 1000000
+        assert llm_super_invitation.content['llm_show_usage']['value'] == False
+        assert llm_super_invitation.content['process_script']['value'] == llm_chat_process_script
+        assert openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings').edit['content']['llm_model']['value']['param']['enum'] == ['claude-sonnet-4-6', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'gemini-2.5-flash', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna']
+
+        # the chats are kept, and the forum tab is not added again
+        assert sorted(chat.id for chat in openreview_client.get_all_invitations(invitation='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')) == chat_ids
+        assert [view['id'] for view in openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/-/Submission').reply_forum_views] == ['discussion', 'reviewer_llm_interaction', 'area_chair_llm_interaction']

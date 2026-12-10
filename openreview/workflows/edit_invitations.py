@@ -2109,11 +2109,7 @@ class EditInvitationsBuilder(object):
         invitation_id = super_invitation_id + '/Settings'
 
         llm_models = ['claude-sonnet-4-6', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'gemini-2.5-flash', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna']
-        if additional_llm_models is None:
-            # updating the invitation keeps the models added before
-            settings_invitation = tools.get_invitation(self.client, id=invitation_id)
-            additional_llm_models = settings_invitation.edit['content']['llm_model']['value']['param']['enum'] if settings_invitation else []
-        llm_models = llm_models + [model for model in additional_llm_models if model not in llm_models]
+        llm_models = llm_models + [model for model in (additional_llm_models or []) if model not in llm_models]
         invitation = Invitation(
             id = invitation_id,
             invitees = [venue_id],
