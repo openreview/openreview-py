@@ -2705,14 +2705,10 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         else:
             forum_views.append(tab)
 
-        self.client.post_invitation_edit(
-            invitations=venue.get_meta_invitation_id(),
-            signatures=[venue_id],
-            invitation=openreview.api.Invitation(
-                id=submission_invitation.id,
-                reply_forum_views=forum_views
-            )
-        )
+        self.save_invitation(openreview.api.Invitation(
+            id=submission_invitation.id,
+            reply_forum_views=forum_views
+        ))
 
         return self.client.get_invitation(super_invitation_id)
 
