@@ -50,7 +50,6 @@ from openreview.stages.arr_content import (
 from openreview.stages.default_content import comment_v2
 
 class ARRWorkflow(object):
-    UPDATE_WAIT_TIME = 5000
     DEFAULT_AUTHOR_RESPONSE_EXTENSION_CRON = '0 */12 * * *'
     CONFIGURATION_INVITATION_CONTENT = {
         "form_expiration_date": {
@@ -1376,7 +1375,6 @@ class ARRWorkflow(object):
                 stage.set_stage(
                     self.client, self.client_v2, self.venue, self.invitation_builder, self.request_form_id
                 )
-                time.sleep(ARRStage.UPDATE_WAIT_TIME)
 
 
 class ARRStage(object):

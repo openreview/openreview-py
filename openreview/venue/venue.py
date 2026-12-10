@@ -169,8 +169,13 @@ class Venue(object):
 
         self.release_role_participation = request_note.content.get('release_role_participation', {}).get('value', True)
 
+        if request_note.content.get('publication_chairs_support', {}).get('value'):
+            self.use_publication_chairs = True
+            preferred_email_groups.append(self.get_publication_chairs_id())
+
         self.preferred_emails_groups = preferred_email_groups
         self.automatic_reviewer_assignment = True
+        self.allow_gurobi_solver = True
 
     def get_id(self):
         return self.venue_id
@@ -2152,9 +2157,9 @@ Total Errors: {len(errors)}
 
             for assignment in assignments:
 
-                submission = submission_by_id[assignment['head']]
+                submission = submission_by_id.get(assignment['head'])
 
-                if submission.content['venueid']['value'] in ignore_venue_ids:
+                if not submission or submission.content['venueid']['value'] in ignore_venue_ids:
                     continue
 
                 anon_group_id = reviewer_anon_groups[f'{venue_id}/{submission_name}{submission.number}/{reviewer_id}']
@@ -2303,9 +2308,9 @@ Total Errors: {len(errors)}
 
             for assignment in assignments:
 
-                submission = submission_by_id[assignment['head']]
+                submission = submission_by_id.get(assignment['head'])
 
-                if submission.content['venueid']['value'] in ignore_venue_ids:
+                if not submission or submission.content['venueid']['value'] in ignore_venue_ids:
                     continue
 
                 if 'cdate' not in assignment:
