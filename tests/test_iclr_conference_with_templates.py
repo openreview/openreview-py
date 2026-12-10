@@ -4170,3 +4170,76 @@ url={https://openreview.net/forum?id='''
         valid_bibtex = valid_bibtex + submissions[2].forum + '''}
 }'''
         assert submissions[2].content['_bibtex']['value'] == valid_bibtex
+
+    def test_reviewer_role_and_review_count_tags(self, client, openreview_client, helpers):
+
+        pc_client = openreview.api.OpenReviewClient(username='programchair@iclr.cc', password=helpers.strong_password)
+
+        assert pc_client.get_invitation('ICLR.cc/2026/Conference/-/Reviewer')
+        assert pc_client.get_invitation('ICLR.cc/2026/Conference/-/Reviewer/Dates')
+
+        pc_client.post_invitation_edit(
+            invitations='ICLR.cc/2026/Conference/-/Reviewer/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(datetime.datetime.now()) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ICLR.cc/2026/Conference/-/Reviewer-0-1', count=2)
+
+        tags = openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/-/Reviewer')
+        assert [tag.profile for tag in tags] == ['~Reviewer_ICLROne1']
+
+        assert pc_client.get_invitation('ICLR.cc/2026/Conference/Reviewers/-/Review_Count')
+        assert pc_client.get_invitation('ICLR.cc/2026/Conference/Reviewers/-/Review_Count/Dates')
+
+        for name in ['Review_Count', 'Review_Assignment_Count', 'Review_Days_Late_Sum']:
+            invitation = openreview_client.get_invitation(f'ICLR.cc/2026/Conference/Reviewers/-/{name}')
+            assert invitation.type == 'Tag'
+            assert invitation.edit['profile'] == { 'param': { 'regex': '~.*' } }
+
+        openreview_client.remove_members_from_group('ICLR.cc/2026/Conference/Reviewers', ['~Reviewer_ICLROne1'])
+        assert '~Reviewer_ICLROne1' not in openreview_client.get_group('ICLR.cc/2026/Conference/Reviewers').members
+
+        pc_client.post_invitation_edit(
+            invitations='ICLR.cc/2026/Conference/Reviewers/-/Review_Count/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(datetime.datetime.now()) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ICLR.cc/2026/Conference/Reviewers/-/Review_Count-0-1', count=2)
+
+        tags = openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/Reviewers/-/Review_Count')
+        assert len(tags) == 1
+        assert tags[0].profile == '~Reviewer_ICLROne1'
+        assert tags[0].weight == 1
+        assert tags[0].signature == 'ICLR.cc/2026/Conference'
+        assert tags[0].readers == ['ICLR.cc/2026/Conference', 'ICLR.cc/2026/Conference/Reviewers/Review_Count/Readers', '~Reviewer_ICLROne1']
+        assert tags[0].writers == ['ICLR.cc/2026/Conference']
+
+        reviews =openreview_client.get_notes(invitation='ICLR.cc/2026/Conference/Submission2/-/Official_Review')
+        assert len(reviews) == 1
+        review_signature = reviews[0].signatures[0]
+        assert openreview_client.get_group(review_signature).members == ['~Reviewer_ICLROne1']
+
+        openreview_client.remove_members_from_group(review_signature, ['~Reviewer_ICLROne1'])
+        assert openreview_client.get_group(review_signature).members == []
+
+        pc_client.post_invitation_edit(
+            invitations='ICLR.cc/2026/Conference/-/Reviewer/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(datetime.datetime.now()) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ICLR.cc/2026/Conference/-/Reviewer-0-1', count=3)
+
+        assert openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/-/Reviewer') == []
+
+        pc_client.post_invitation_edit(
+            invitations='ICLR.cc/2026/Conference/Reviewers/-/Review_Count/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(datetime.datetime.now()) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ICLR.cc/2026/Conference/Reviewers/-/Review_Count-0-1', count=3)
+
+        assert openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/Reviewers/-/Review_Count') == []
