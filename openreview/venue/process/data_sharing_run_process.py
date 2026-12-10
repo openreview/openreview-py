@@ -49,12 +49,14 @@ def process(client, edit, invitation):
 
     ## this process runs as the super user, so it can read the submissions of both venues
     request = client.get_note(edit.note.id)
-    job_id = edit.note.content.get('job_id', {}).get('value')
+    job_id = request.content.get('job_id', {}).get('value')
     venue_id = request.content['venue_id']['value']
     alternate_venue_id = request.content['alternate_venue_id']['value']
     top_percent_cutoff = request.content['top_percent_cutoff']['value']
     author_overlap_only = request.content['author_overlap_only']['value']
-    forum_url = f'{openreview.tools.get_site_url(client)}/forum?id={request.id}'
+    site_url = openreview.tools.get_site_url(client)
+    forum_url = f'{site_url}/forum?id={request.id}'
+    approval_invitation_id = f'{GROUP_ID}/Dual_Submission_Check{request.number}/-/Approval'
 
     ## used in the failure email when the venue lookups fail
     short_name = venue_id
@@ -64,9 +66,31 @@ def process(client, edit, invitation):
         short_name, program_chairs_id = get_venue_info(venue_id)
         alternate_short_name, alternate_program_chairs_id = get_venue_info(alternate_venue_id)
 
+        ## the approval can not change once the data is being shared
+        client.post_invitation_edit(
+            invitations=f'{SUPPORT_GROUP}/-/Edit',
+            readers=[SUPPORT_GROUP],
+            writers=[SUPPORT_GROUP],
+            signatures=[SUPPORT_GROUP],
+            invitation=openreview.api.Invitation(
+                id=approval_invitation_id,
+                expdate=openreview.tools.datetime_millis(datetime.datetime.now())
+            )
+        )
+
         ## the other venue chooses its submissions and its results recipients when it approves
-        approvals = client.get_notes(invitation=f'{GROUP_ID}/Dual_Submission_Check{request.number}/-/Approval')
+        approvals = client.get_notes(invitation=approval_invitation_id)
         if not approvals or approvals[0].content['status']['value'] != 'Approved':
+            client.post_invitation_edit(
+                invitations=f'{SUPPORT_GROUP}/-/Edit',
+                readers=[SUPPORT_GROUP],
+                writers=[SUPPORT_GROUP],
+                signatures=[SUPPORT_GROUP],
+                invitation=openreview.api.Invitation(
+                    id=approval_invitation_id,
+                    expdate={ 'delete': True }
+                )
+            )
             raise openreview.OpenReviewException(f'{alternate_short_name} has not approved the request.')
         approval = approvals[0]
 
@@ -75,18 +99,6 @@ def process(client, edit, invitation):
         ## without recipients, the results are shared with all the program chairs of the venue
         results_readers = [SUPPORT_GROUP] + (recipients or [venue_id]) + (alternate_recipients or [alternate_venue_id])
         results_emails = (recipients or [program_chairs_id]) + (alternate_recipients or [alternate_program_chairs_id])
-
-        ## the approval can not change once the data is being shared
-        client.post_invitation_edit(
-            invitations=f'{SUPPORT_GROUP}/-/Edit',
-            readers=[SUPPORT_GROUP],
-            writers=[SUPPORT_GROUP],
-            signatures=[SUPPORT_GROUP],
-            invitation=openreview.api.Invitation(
-                id=f'{GROUP_ID}/Dual_Submission_Check{request.number}/-/Approval',
-                expdate=openreview.tools.datetime_millis(datetime.datetime.now())
-            )
-        )
 
         venue = openreview.venue.helpers.get_venue(client, venue_id, support_user=SUPPORT_GROUP)
         alternate_venue = openreview.venue.helpers.get_venue(client, alternate_venue_id, support_user=SUPPORT_GROUP)
@@ -178,7 +190,9 @@ Check the process logs of the request, then run it again: {forum_url}'''
         subject=f'Dual submission check completed: {short_name} and {alternate_short_name}',
         message=f'''The dual submission check between {short_name} and {alternate_short_name} has completed.
 
-You can download the results here: {forum_url}&noteId={results_edit['note']['id']}
+You can download the results here: {site_url}/attachment?id={results_edit['note']['id']}&name=results
+
+The program chairs of both venues can also find them in the request: {forum_url}&noteId={results_edit['note']['id']}
 
 The OpenReview Team'''
     )

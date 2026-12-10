@@ -2659,7 +2659,8 @@ OpenReview Team'''
         # Handle path
         output_file_abs_path = os.path.abspath(output_file_path)
         os.makedirs(output_file_abs_path, exist_ok=True) # Ensure directory exists
-        csv_path = os.path.join(output_file_abs_path, f'{short_name_a}--{short_name_b} Similarity Scores.csv')
+        csv_file_name = re.sub(r'[^\w .-]', '_', f'{short_name_a}--{short_name_b}') + ' Similarity Scores.csv'
+        csv_path = os.path.join(output_file_abs_path, csv_file_name)
 
         with open(csv_path, 'w', newline='', encoding='utf-8') as f:
             writer = csv.writer(f)

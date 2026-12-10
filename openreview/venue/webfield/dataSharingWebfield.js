@@ -18,7 +18,7 @@ A dual submission check finds pairs of submissions to two different venues that 
 - Until the OpenReview support team runs the check, the other venue can edit its approval to change its answer, the submissions it shares or its results recipients.
 - A request can't be edited after it is submitted. If the other venue rejects it or asks for different settings, such as the cutoff or the requesting venue's submissions or recipients, agree on them in the forum comments and submit a new request.
 - After the request is approved, the OpenReview support team computes the similarity between the selected submissions of both venues. This can take several hours.
-- The results are posted in the request forum as a CSV file that only the results recipients of both venues and the OpenReview support team can download.
+- The results are posted in the request forum as a CSV file that only the results recipients of both venues and the OpenReview support team can download. The results recipients receive an email with a link to download the file.
 - Each request runs the check once. To run it again, for example after the full paper deadline, submit a new request.
 
 **How the similarity is computed**

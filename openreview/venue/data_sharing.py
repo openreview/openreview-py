@@ -234,7 +234,7 @@ class VenueDataSharing():
                         },
                         'job_id': {
                             'order': 9,
-                            'description': 'Id of an expertise job that already computed the similarity scores (optional). Use it to retry a failed run without computing the scores again.',
+                            'description': 'Id of an expertise job that already computed the similarity scores (optional). A run saves the id of the job it starts, so running the check again reuses those scores. Remove it to compute the scores again.',
                             'value': {
                                 'param': {
                                     'type': 'string',
@@ -273,7 +273,6 @@ class VenueDataSharing():
                 'readers': [self.support_group_id],
                 'writers': [self.support_group_id],
                 'content': self.get_template_edit_content(),
-                'replacement': True,
                 'invitation': {
                     'id': approval_invitation_id,
                     'invitees': ['${3/content/alternate_venue_id/value}'],
@@ -370,7 +369,6 @@ class VenueDataSharing():
                 'readers': [self.support_group_id],
                 'writers': [self.support_group_id],
                 'content': self.get_template_edit_content(),
-                'replacement': True,
                 'invitation': {
                     'id': comment_invitation_id,
                     'invitees': [self.support_group_id, '${3/content/venue_id/value}', '${3/content/alternate_venue_id/value}'],
@@ -441,7 +439,6 @@ class VenueDataSharing():
                 'readers': [self.support_group_id],
                 'writers': [self.support_group_id],
                 'content': self.get_template_edit_content(),
-                'replacement': True,
                 'invitation': {
                     'id': results_invitation_id,
                     'invitees': [self.support_group_id],
