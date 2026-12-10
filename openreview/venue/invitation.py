@@ -2485,8 +2485,10 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
     funcs = {
         'openreview': openreview,
         'datetime': datetime,
+        're': re,
         'base64': base64,
-        'requests': requests
+        'requests': requests,
+        'super_invitation': meta_invitation
     }
     exec(script, funcs)
     funcs['process'](client, edit, invitation)
@@ -2521,50 +2523,6 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                         },
                         'readers': get_chat_readers('${4/content/noteNumber/value}', '${4/content/anonGroupId/value}'),
                         'writers': [venue_id],
-                        # the model and the LLM usage of each answer, readable by the venue only
-                        'content': {
-                            'model': {
-                                'value': {
-                                    'param': {
-                                        'type': 'string',
-                                        'optional': True
-                                    }
-                                },
-                                'readers': [venue_id]
-                            },
-                            # sent before the request to the gateway, then answered or failed, so a run of the process
-                            # after an interruption does not send a request that may have been charged
-                            'gateway_request': {
-                                'value': {
-                                    'param': {
-                                        'type': 'string',
-                                        'enum': ['sent', 'failed', 'answered'],
-                                        'optional': True
-                                    }
-                                },
-                                'readers': [venue_id]
-                            },
-                            'tokens': {
-                                'value': {
-                                    'param': {
-                                        'type': 'integer',
-                                        'minimum': 0,
-                                        'optional': True
-                                    }
-                                },
-                                'readers': [venue_id]
-                            },
-                            'cost': {
-                                'value': {
-                                    'param': {
-                                        'type': 'float',
-                                        'minimum': 0,
-                                        'optional': True
-                                    }
-                                },
-                                'readers': [venue_id]
-                            }
-                        },
                         'note': {
                             'forum': '${4/content/noteId/value}',
                             'replyto': {
@@ -2587,6 +2545,52 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                                             'markdown': True
                                         }
                                     }
+                                },
+                                # the model and the LLM usage of each answer of the assistant, readable by the venue only
+                                'llm_model': {
+                                    'order': 2,
+                                    'value': {
+                                        'param': {
+                                            'type': 'string',
+                                            'optional': True
+                                        }
+                                    },
+                                    'readers': [venue_id]
+                                },
+                                # sent before the request to the gateway, then answered or failed, so a run of the
+                                # process after an interruption does not send a request that may have been charged
+                                'gateway_request_status': {
+                                    'order': 3,
+                                    'value': {
+                                        'param': {
+                                            'type': 'string',
+                                            'enum': ['sent', 'failed', 'answered'],
+                                            'optional': True
+                                        }
+                                    },
+                                    'readers': [venue_id]
+                                },
+                                'tokens_spent': {
+                                    'order': 4,
+                                    'value': {
+                                        'param': {
+                                            'type': 'integer',
+                                            'minimum': 0,
+                                            'optional': True
+                                        }
+                                    },
+                                    'readers': [venue_id]
+                                },
+                                'cost_in_dollars': {
+                                    'order': 5,
+                                    'value': {
+                                        'param': {
+                                            'type': 'float',
+                                            'minimum': 0,
+                                            'optional': True
+                                        }
+                                    },
+                                    'readers': [venue_id]
                                 }
                             }
                         }

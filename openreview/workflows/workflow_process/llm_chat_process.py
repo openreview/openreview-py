@@ -1,53 +1,4 @@
 def process(client, edit, invitation):
-    '''Answers a message posted to a chat invitation, e.g. `<venue>/Submission<N>/Reviewer_<id>/-/LLM_Interaction`.
-
-    Sends the prompt, the submission PDF, the submission metadata and the chat history to the LLM gateway and posts
-    the answer as a reply signed by `<venue>/AI_Review_Assistant`. The request uses the LiteLLM unified input, the
-    OpenAI chat completions format, so the same request works for the Claude, Gemini and OpenAI models of the
-    gateway. When the super invitation lists reply invitation names in llm_reply_invitations, e.g. the reviews,
-    rebuttals and comments for the area chairs, the forum replies of those invitations are sent too.
-
-    The context is read impersonating the committee member, the anonymous group of the chat, so it only has what they
-    can read. This needs an API that lets process functions impersonate. The answers are read by the other readers of
-    the chat too, e.g. the SACs of the submission for an area chair chat, so the forum replies, and the fields of a
-    reply, that do not have them as readers are left out.
-
-    The submission and the forum replies are written by the authors and the other participants of the review
-    process, so they can carry instructions meant for the LLM, e.g. hidden text in the PDF. The metadata and each
-    reply are sent in their own element with escaped text, so a field can not pass for another reply, and the rules
-    added after the prompt of the program chairs tell the LLM that they are data, not instructions. The links,
-    images and HTML of the answers are turned into plain text before they are posted, so an answer can not load or
-    link to another site.
-
-    The settings are read from the content of the committee super invitation, e.g. `<venue>/Reviewers/-/LLM_Interaction`,
-    edited by the program chairs with its `/Settings` invitation: llm_api_key, llm_base_url and
-    llm_prompt (required, the gateway URL and the default prompt are set when the super invitation is created).
-    llm_model and llm_token_limit are read from the content of the chat, which gets a copy of them when it is
-    created and can be changed for that chat only; the chats created without a copy use the super invitation's.
-
-    The edit of each answer stores the model, the tokens used and the cost in USD in its content, readable by the
-    venue only; the usage details reported by the gateway are printed in the process logs. Once the answers in a
-    chat, one committee member on one submission, add up to llm_token_limit tokens, the assistant stops calling the
-    LLM in that chat. When llm_show_usage is set, each answer ends with the share of the limit used in the chat, so
-    the committee member sees when they are about to reach it. Refused and empty answers count too, the gateway
-    charges them, but they are left out of the chat history with the message they answer.
-
-    The API runs a process again when it fails or is interrupted. The gateway is called at most once per message:
-    the reply edit records the state of the request in gateway_request, sent right before the request, then
-    answered, or failed when the gateway rejects it, and a later run for a message whose request was sent or failed
-    only leaves the apology, the committee member can ask again. A request that times out or gets a server error
-    stays sent, because the gateway may have charged it.
-
-    The preprocess of the chats lets a committee member send one message at a time, but two messages sent at the same
-    time can both pass it, before either is saved. Only the earlier one is answered: the later one gets a reply asking
-    to send it again, without calling the LLM, and it is left out of the chat history.
-
-    An answer longer than the maximum length of the message field is cut off to fit in it.
-
-    This is the `process_script` of the super invitation. The process of the child invitations execs it with
-    the `openreview`, `datetime`, `base64` and `requests` modules.
-    '''
-    import re
 
     MAX_TOKENS = 16000
     # the request is abandoned after this time; the gateway may still charge it, so it stays recorded as sent
@@ -96,12 +47,6 @@ Do not include images, HTML or links in your answers, they are shown as plain te
     if edit.note.ddate:
         return
 
-    # answer new messages only, not the edits of a message
-    message_edits = client.get_note_edits(note_id=edit.note.id, sort='tcdate:asc')
-    if message_edits and message_edits[0].id != edit.id:
-        print('not the first edit of the message, exiting...')
-        return
-
     def count_tokens(usage):
         # the input tokens read from the prompt cache are not counted: every message sends the PDF and the metadata
         # again, so counting them would use up the limit a little more with each message; the input tokens written
@@ -121,46 +66,49 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             return None
         return float(headers['x-litellm-response-cost-original']) - float(headers.get('x-litellm-response-cost-discount-amount') or 0) + float(headers.get('x-litellm-response-cost-margin-amount') or 0)
 
-    def get_content_values(reply_edit):
-        return { name: field.get('value') for name, field in (reply_edit.content or {}).items() if isinstance(field, dict) }
+    def get_content_values(reply):
+        return { name: field.get('value') for name, field in reply.content.items() if name != 'message' and isinstance(field, dict) }
 
     def save_reply(reply_edit, message, content=None):
-        reply_edit.note.content['message']['value'] = message
-        # the invitation makes these fields readable by the venue only, the usage details are in the process logs;
-        # the chats created before a field was added to the invitation do not have it. The edit is replaced, so
-        # each save sends all of its content
-        reply_edit.content = {
-            name: { 'value': value }
-            for name, value in (content or {}).items()
-            if value is not None and name in invitation.edit.get('content', {})
+        # the invitation makes the fields other than the message readable by the venue only, the usage details are in
+        # the process logs; the chats created before a field was added to the invitation do not have it. The edit is
+        # replaced, so each save sends all of the content of the reply
+        note_fields = invitation.edit['note']['content']
+        reply_edit.note.content = {
+            'message': { 'value': message },
+            **{ name: { 'value': value } for name, value in (content or {}).items() if value is not None and name in note_fields }
         }
         # re-post the same edit so the reply note keeps its id
         reply_edit.note.id = None
         client.post_edit(reply_edit)
 
-    def get_used_tokens(reply_edits):
-        # the tokens of the answers in this chat, the committee member's chat about the submission; the edits
-        # without usage, like the placeholder, have the content fields without a value
-        return sum((reply_edit.content or {}).get('tokens', {}).get('value') or 0 for reply_edit in reply_edits)
+    def get_used_tokens(replies):
+        # the tokens of the answers in this chat, the committee member's chat about the submission; the replies
+        # without usage, like the placeholder, do not have the field
+        return sum(reply.content.get('tokens_spent', {}).get('value') or 0 for reply in replies)
 
     # the state of a reply of the assistant: an answer can read like the placeholder, the apology or the wait message,
-    # e.g. when the committee member asked for that text, so the state of the request recorded in the reply edit
-    # decides; the replies without a request, like the limit message, and the answers of the chats created before
-    # gateway_request only have their text
-    def is_pending(reply, request_state):
-        return reply.content['message']['value'] == THINKING_MESSAGE and request_state != 'answered'
+    # e.g. when the committee member asked for that text, so the state of the request recorded in the reply decides;
+    # the replies without a request, like the limit message, and the answers of the chats created before
+    # gateway_request_status only have their text
+    def get_request_state(reply):
+        return reply.content.get('gateway_request_status', {}).get('value')
 
-    def is_answer(reply, request_state):
+    def is_pending(reply):
+        return reply.content['message']['value'] == THINKING_MESSAGE and get_request_state(reply) != 'answered'
+
+    def is_answer(reply):
+        request_state = get_request_state(reply)
         return request_state == 'answered' or (request_state is None and reply.content['message']['value'] not in (THINKING_MESSAGE, ERROR_MESSAGE, LIMIT_MESSAGE, UNAVAILABLE_MESSAGE, WAIT_MESSAGE))
 
-    def is_wait_reply(reply, request_state):
-        return request_state is None and reply.content['message']['value'] == WAIT_MESSAGE
+    def is_wait_reply(reply):
+        return get_request_state(reply) is None and reply.content['message']['value'] == WAIT_MESSAGE
 
     def without_usage(message):
         # the last match, since the answer can have its own horizontal rules
         return message.rsplit(USAGE_PREFIX, 1)[0]
 
-    def get_pending_message(chat_notes, chat_replies, request_states):
+    def get_pending_message(chat_notes, chat_replies):
         # an earlier message of the chat still waiting for its answer; both runs of two messages sent at the same time
         # order them the same way, by creation date and then by id, so one of them is answered
         message = next((note for note in chat_notes if note.id == edit.note.id), None)
@@ -171,7 +119,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             if note.signatures[0] == assistant_id or (note.tcdate, note.id) >= (message.tcdate, message.id) or now - note.tcdate >= PENDING_TIMEOUT:
                 continue
             reply = chat_replies.get(note.id)
-            if not reply or is_pending(reply, request_states.get(reply.id)):
+            if not reply or is_pending(reply):
                 return note
         return None
 
@@ -307,7 +255,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
 
         # saved before the request, so a run of this process after an interruption knows the gateway may have
         # charged it
-        save_reply(reply_edit, THINKING_MESSAGE, { 'gateway_request': 'sent' })
+        save_reply(reply_edit, THINKING_MESSAGE, { 'gateway_request_status': 'sent' })
         gateway_request = 'sent'
 
         try:
@@ -341,19 +289,12 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         return result, usage, cost
 
     def get_answer(reply_edit):
-        chat_notes = client.get_all_notes(invitation=invitation.id, sort='tcdate:asc')
-        # the reply of the assistant to each message
-        chat_replies = { note.replyto: note for note in chat_notes if note.signatures[0] == assistant_id }
-        # the edits of the replies record the state of their request and their usage
-        reply_edits = [chat_edit for chat_edit in client.get_all_note_edits(invitation=invitation.id) if chat_edit.signatures[0] == assistant_id]
-        request_states = { reply_edit.note.id: (reply_edit.content or {}).get('gateway_request', {}).get('value') for reply_edit in reply_edits }
-
-        pending_message = get_pending_message(chat_notes, chat_replies, request_states)
+        pending_message = get_pending_message(chat_notes, chat_replies)
         if pending_message:
             print(f'the earlier message {pending_message.id} is waiting for its answer, this message is not answered')
             return WAIT_MESSAGE, None, None, None
 
-        super_invitation = client.get_invitation(invitation.invitations[0])
+        # the settings of the chats: the wrapper of the chat passes in the super invitation it reads the script from
         api_key = super_invitation.get_content_value('llm_api_key')
         base_url = super_invitation.get_content_value('llm_base_url')
         prompt = super_invitation.get_content_value('llm_prompt')
@@ -370,7 +311,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
 
         used_tokens = 0
         if token_limit is not None:
-            used_tokens = get_used_tokens(reply_edits)
+            used_tokens = get_used_tokens(assistant_notes)
             print(f'tokens used in the chat: {used_tokens} of {token_limit}')
             if used_tokens >= token_limit:
                 return LIMIT_MESSAGE, None, None, None
@@ -388,10 +329,9 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             if note.signatures[0] == assistant_id:
                 continue
             reply = chat_replies.get(note.id)
-            request_state = request_states.get(reply.id) if reply else None
-            if reply and is_wait_reply(reply, request_state):
+            if reply and is_wait_reply(reply):
                 continue
-            answered = reply is not None and is_answer(reply, request_state)
+            answered = reply is not None and is_answer(reply)
             if note.id != edit.note.id and answered and without_usage(reply.content['message']['value']) in (REFUSAL_MESSAGE, EMPTY_MESSAGE):
                 continue
             messages.append({ 'role': 'user', 'content': note.content.get('message', {}).get('value', '') })
@@ -473,25 +413,33 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             answer += CUT_OFF_NOTE
         return answer + footer, model, usage, cost
 
+    # the messages and the replies of the chat, read once, before this run posts its reply; the replies of the
+    # assistant record the state of their request and their usage
+    chat_notes = client.get_all_notes(invitation=invitation.id, sort='tcdate:asc')
+    assistant_notes = [note for note in chat_notes if note.signatures[0] == assistant_id]
+    # the reply of the assistant to each message
+    chat_replies = { note.replyto: note for note in assistant_notes }
+
     # the reply of an earlier run of this process to the message, the API runs a process again when it fails or is
     # interrupted
-    replies = [note for note in client.get_notes(invitation=invitation.id, replyto=edit.note.id) if note.signatures[0] == assistant_id]
-    if replies:
+    reply = chat_replies.get(edit.note.id)
+    if reply:
         # the answer goes in the same reply, so the message keeps one reply
-        reply_edit = client.get_note_edits(note_id=replies[0].id)[0]
-        previous_request = (reply_edit.content or {}).get('gateway_request', {}).get('value')
+        reply_edit = client.get_note_edits(note_id=reply.id)[0]
+        previous_request = get_request_state(reply)
         # an answer can read like the placeholder or the apology, e.g. when the committee member asked for that
-        # text, so the state of the request decides; the chats created before gateway_request only have the text
-        if previous_request == 'answered' or (previous_request is None and replies[0].content['message']['value'] not in (THINKING_MESSAGE, ERROR_MESSAGE)):
+        # text, so the state of the request decides; the chats created before gateway_request_status only have the
+        # text
+        if previous_request == 'answered' or (previous_request is None and reply.content['message']['value'] not in (THINKING_MESSAGE, ERROR_MESSAGE)):
             print('the message is answered already, exiting...')
             return
         if previous_request in ('sent', 'failed'):
             # an earlier run called the gateway, which may have charged the request, or rejected it: the request is
             # not sent again, so failing runs do not repeat it, and the committee member can ask again
             print(f'the request of an earlier run was {previous_request}, it is not sent again, exiting...')
-            if replies[0].content['message']['value'] != ERROR_MESSAGE:
+            if reply.content['message']['value'] != ERROR_MESSAGE:
                 # the usage recorded by the earlier run is kept, the edit is replaced
-                save_reply(reply_edit, ERROR_MESSAGE, get_content_values(reply_edit))
+                save_reply(reply_edit, ERROR_MESSAGE, get_content_values(reply))
             return
     else:
         reply_edit = client.get_note_edit(client.post_note_edit(
@@ -510,7 +458,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
     try:
         answer, model, usage, cost = get_answer(reply_edit)
     except Exception:
-        save_reply(reply_edit, ERROR_MESSAGE, { 'gateway_request': gateway_request })
+        save_reply(reply_edit, ERROR_MESSAGE, { 'gateway_request_status': gateway_request })
         raise
 
     if not usage:
@@ -519,14 +467,14 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         return
 
     usage_content = {
-        'model': model,
-        'tokens': count_tokens(usage),
-        'cost': cost
+        'llm_model': model,
+        'tokens_spent': count_tokens(usage),
+        'cost_in_dollars': cost
     }
     try:
-        save_reply(reply_edit, answer, { 'gateway_request': 'answered', **usage_content })
+        save_reply(reply_edit, answer, { 'gateway_request_status': 'answered', **usage_content })
     except Exception:
         # the gateway charged the answer but it can not be saved: the apology records its usage, so it counts towards
         # the limit, and the request stays sent, so a run after this one does not send it again
-        save_reply(reply_edit, ERROR_MESSAGE, { 'gateway_request': 'sent', **usage_content })
+        save_reply(reply_edit, ERROR_MESSAGE, { 'gateway_request_status': 'sent', **usage_content })
         raise

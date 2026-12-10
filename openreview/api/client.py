@@ -2088,12 +2088,11 @@ class OpenReviewClient(object):
         n = response.json()['edits'][0]
         return Edit.from_json(n)
 
-    def get_note_edits(self, note_id = None, invitation = None, with_count=None, sort=None, trash=None, limit=None, after=None):
+    def get_note_edits(self, note_id = None, invitation = None, with_count=None, sort=None, trash=None, limit=None):
         """Get a list of Edit objects for a Note matching the filters provided.
 
         Returns edits that match all the criteria passed in the parameters. When
-        ``with_count`` is True, returns a tuple of ``(edits, count)``. The API returns at most
-        1000 edits per call; use :meth:`get_all_note_edits` to get all of them.
+        ``with_count`` is True, returns a tuple of ``(edits, count)``.
 
         :param note_id: ID of the Note whose edits to retrieve.
         :type note_id: str, optional
@@ -2107,8 +2106,6 @@ class OpenReviewClient(object):
         :type trash: bool, optional
         :param limit: Maximum number of edits to return.
         :type limit: int, optional
-        :param after: Edit id to start getting the list of edits from, the last edit of the previous page.
-        :type after: str, optional
 
         :return: List of Edit objects, or a tuple ``(list[Edit], int)`` when ``with_count`` is True.
         :rtype: list[Edit] | tuple[list[Edit], int]
@@ -2126,8 +2123,6 @@ class OpenReviewClient(object):
             params['count'] = with_count
         if limit is not None:
             params['limit'] = limit
-        if after is not None:
-            params['after'] = after
 
         response = self.session.get(self.note_edits_url, params=tools.format_params(params), headers = self.headers)
         response = self.__handle_response(response)
@@ -2138,33 +2133,6 @@ class OpenReviewClient(object):
             return edits, response.json()['count']
 
         return edits
-
-    def get_all_note_edits(self, note_id = None, invitation = None, sort=None, trash=None):
-        """Get all the Edit objects for the Notes matching the filters provided, reading every page.
-
-        :param note_id: ID of the Note whose edits to retrieve.
-        :type note_id: str, optional
-        :param invitation: Invitation ID to filter edits by.
-        :type invitation: str, optional
-        :param sort: Field to sort results by, e.g. ``tcdate:asc``. Defaults to the edit id.
-        :type sort: str, optional
-        :param trash: If True, includes soft-deleted edits in the results.
-        :type trash: bool, optional
-
-        :return: List of Edit objects
-        :rtype: list[Edit]
-        """
-        params = {}
-        if note_id is not None:
-            params['note_id'] = note_id
-        if invitation is not None:
-            params['invitation'] = invitation
-        if sort is not None:
-            params['sort'] = sort
-        if trash:
-            params['trash'] = trash
-
-        return list(tools.efficient_iterget(self.get_note_edits, desc='Getting V2 Note Edits', **params))
 
     def get_group_edit(self, id):
         """
