@@ -2363,7 +2363,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         self.save_invitation(invitation, replacement=False)
         return invitation
 
-    def set_llm_chat_invitation(self, committee_id):
+    def set_llm_chat_invitation(self, committee_id, additional_llm_models=None):
 
         venue = self.venue
         venue_id = self.venue_id
@@ -2646,7 +2646,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
 
         edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, venue_id)
         edit_invitations_builder.set_edit_dates_one_level_invitation(super_invitation_id)
-        edit_invitations_builder.set_edit_llm_chat_settings_invitation(super_invitation_id, include_reply_invitations=is_area_chairs)
+        edit_invitations_builder.set_edit_llm_chat_settings_invitation(super_invitation_id, include_reply_invitations=is_area_chairs, additional_llm_models=additional_llm_models)
         edit_invitations_builder.set_edit_process_script_invitation(super_invitation_id)
 
         if not is_new:

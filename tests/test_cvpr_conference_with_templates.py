@@ -841,8 +841,9 @@ class TestCVPRConferenceWithTemplates():
             venue.create_llm_chat_stage(venue.get_senior_area_chairs_id())
 
         # one call creates the group that signs the answers, the super invitation of the reviewer chats, one per
-        # reviewer anonymous group, with its Dates, Settings and Process invitations, and the reviewer forum tab
-        venue.create_llm_chat_stage(venue.get_reviewers_id())
+        # reviewer anonymous group, with its Dates, Settings and Process invitations, and the reviewer forum tab; the
+        # venue can add gateway models to the ones the program chairs can choose, e.g. models on its own provider keys
+        venue.create_llm_chat_stage(venue.get_reviewers_id(), additional_llm_models=['claude-haiku-5-5-cvpr', 'gpt-6-luna-cvpr'])
 
         assert openreview_client.get_group('thecvf.com/CVPR/2027/Conference/AI_Review_Assistant')
         for suffix in ['/Dates', '/Settings', '/Process']:
@@ -862,6 +863,11 @@ class TestCVPRConferenceWithTemplates():
         assert llm_super_invitation.content['llm_show_usage']['value'] == False
         # the reviewers do not get the forum replies
         assert 'llm_reply_invitations' not in llm_super_invitation.content
+
+        # the added models follow the default ones, which stay available, e.g. if the venue's own keys fail
+        llm_model_param = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings').edit['content']['llm_model']['value']['param']
+        assert llm_model_param['enum'] == ['claude-sonnet-4-6', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'gemini-2.5-flash', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna', 'claude-haiku-5-5-cvpr', 'gpt-6-luna-cvpr']
+        assert llm_model_param['default'] == 'claude-sonnet-4-6'
 
         # the super invitations of both committees and their edit invitations are not filtered out of the workflow timeline
         domain = openreview_client.get_group('thecvf.com/CVPR/2027/Conference')
@@ -1031,6 +1037,8 @@ class TestCVPRConferenceWithTemplates():
         assert ac_default_prompt.startswith('You are an AI assistant that helps an area chair of CVPR 2027')
         assert ac_llm_super_invitation.content['llm_reply_invitations']['value'] == ['Official_Review', 'Author_Rebuttal', 'Official_Comment']
         assert ac_llm_super_invitation.content['llm_base_url']['value'] == 'https://litellm.openreview.net'
+        # the models are added to the stage of one committee only
+        assert openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Area_Chairs/-/LLM_Interaction/Settings').edit['content']['llm_model']['value']['param']['enum'] == ['claude-sonnet-4-6', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'gemini-2.5-flash', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna']
         assert ac_llm_super_invitation.content['llm_model']['value'] == 'claude-sonnet-4-6'
         assert len(openreview_client.get_all_invitations(invitation='thecvf.com/CVPR/2027/Conference/Area_Chairs/-/LLM_Interaction')) == 0
 
@@ -1120,15 +1128,15 @@ class TestCVPRConferenceWithTemplates():
             'invitations:thecvf.com/CVPR/2027/Conference/Submission${note.number}/Area_Chair_.*/-/LLM_Interaction'
         ]
 
-        # creating the stage again keeps what the program chairs set: the activation date, the settings and the
-        # process script
+        # creating the stage again keeps what the program chairs set: the activation date, the settings, the process
+        # script and the added models, here the one they chose
         reviewer_chats = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')
         pc_client.post_invitation_edit(
             invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings',
             content={
                 'llm_api_key': { 'value': 'sk-test-key' },
                 'llm_base_url': { 'value': 'https://litellm.openreview.net' },
-                'llm_model': { 'value': 'claude-sonnet-5-5' },
+                'llm_model': { 'value': 'claude-haiku-5-5-cvpr' },
                 'llm_prompt': { 'value': 'A prompt written by the program chairs.' },
                 'llm_token_limit': { 'value': 500000 },
                 'llm_show_usage': { 'value': True }
@@ -1146,7 +1154,8 @@ class TestCVPRConferenceWithTemplates():
         llm_super_invitation = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')
         assert llm_super_invitation.cdate == reviewer_chats.cdate
         assert llm_super_invitation.content['llm_api_key']['value'] == 'sk-test-key'
-        assert llm_super_invitation.content['llm_model']['value'] == 'claude-sonnet-5-5'
+        assert llm_super_invitation.content['llm_model']['value'] == 'claude-haiku-5-5-cvpr'
+        assert openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings').edit['content']['llm_model']['value']['param']['enum'][-2:] == ['claude-haiku-5-5-cvpr', 'gpt-6-luna-cvpr']
         assert llm_super_invitation.content['llm_prompt']['value'] == 'A prompt written by the program chairs.'
         assert llm_super_invitation.content['llm_token_limit']['value'] == 500000
         assert llm_super_invitation.content['llm_show_usage']['value'] == True
