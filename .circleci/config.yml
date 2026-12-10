@@ -9,6 +9,9 @@ parameters:
   openreview-api-v2-branch:
     type: string
     default: "main"
+  openreview-web-branch:
+    type: string
+    default: "master"
   python-version:
     type: string
     default: "3.13.1"
@@ -197,26 +200,28 @@ commands:
             node --version
             npm --version
 
-  install-firefox:
-    description: "Install Firefox browser"
+  install-firefox-libs:
+    description: "Install the system libraries the Mozilla Firefox build links against"
     steps:
       - run:
-          # source: https://support.mozilla.org/en-US/kb/install-firefox-linux#w_system-firefox-installation-for-advanced-users
-          # source: https://ubuntu-mate.community/t/firefox-installation-guide-non-snap/25299
-          name: Install Firefox
+          name: Install Firefox system libraries
           command: |
-            # Source the utility functions  
             source ~/openreview-py-repo/.circleci/ci-utils.sh
-            
-            retry wget "https://download.mozilla.org/?product=firefox-latest-ssl&os=linux64&lang=en-US" -O firefox-latest.tar.bz2
-            retry tar -xvf firefox-*.tar.bz2
-            sudo mv firefox /opt
-            sudo ln -s /opt/firefox/firefox /usr/local/bin/firefox
-            retry sudo apt-get install libgtk-3-0
-            retry sudo apt-get install libasound2
-            retry sudo apt-get install libdbus-glib-1-2
-            echo export PATH="$PATH:/usr/local/bin/firefox" >> ~/.bashrc
-            source ~/.bashrc
+            retry sudo apt-get install -y libgtk-3-0 libasound2 libdbus-glib-1-2 libx11-xcb1
+
+  install-browser:
+    description: "Install the Firefox and geckodriver produced by the fetch-browser job"
+    steps:
+      - install-firefox-libs
+      - run:
+          name: Install Firefox and geckodriver
+          command: |
+            # The image also ships an apt Firefox in /usr/bin; the fetched one must win on PATH.
+            sudo ln -sf ~/browser/firefox/firefox /usr/local/bin/firefox
+            test "$(command -v firefox)" = /usr/local/bin/firefox
+            firefox --version
+            ln -sf ~/browser/geckodriver ~/openreview-py-repo/tests/drivers/geckodriver
+            ~/openreview-py-repo/tests/drivers/geckodriver --version
 
   start-apis:
     description: "Start and wait for API V1 and V2"
@@ -249,8 +254,6 @@ commands:
   start-openreview-web:
     description: "Start the openreview-web build produced by the build-web job"
     steps:
-      - attach_workspace:
-          at: ~/
       - run:
           name: Start openreview-web
           command: |
@@ -258,22 +261,6 @@ commands:
             export NEXT_PORT=3030
             NODE_ENV=production SUPER_USER=openreview.net npm run start
           background: true
-
-  install-geckodriver:
-    description: "Install Firefox geckodriver"
-    steps:
-      - run:
-          name: Install Firefox driver
-          command: |
-            # Source the utility functions  
-            source ~/openreview-py-repo/.circleci/ci-utils.sh
-            
-            retry sudo apt-get update
-            retry sudo apt-get install firefox
-            cd ~/openreview-py-repo/tests/drivers
-            wget https://github.com/mozilla/geckodriver/releases/download/v0.36.0/geckodriver-v0.36.0-linux64.tar.gz
-            tar -xvzf geckodriver*
-            chmod +x geckodriver
 
   install-pytest:
     description: "Install pytest and dependencies"
@@ -295,11 +282,15 @@ commands:
             cp ~/openreview/logs/* ~/openreview-py-repo/test-reports/ 2>/dev/null || true
             cp ~/openreview-v2/logs/* ~/openreview-py-repo/test-reports/ 2>/dev/null || true
 
-  store-test-artifacts:
-    description: "Store test results and artifacts"
+  store-test-results:
+    description: "Upload JUnit results to CircleCI"
     steps:
       - store_test_results:
           path: test-reports
+
+  store-test-artifacts:
+    description: "Store test reports and API logs as artifacts"
+    steps:
       - store_artifacts:
           when: always
           path: test-reports
@@ -331,9 +322,10 @@ jobs:
       - checkout
       - install-nodejs
       - run:
-          name: Clone openreview-web
+          name: Clone openreview-web branch << pipeline.parameters.openreview-web-branch >>
           command: |
             git clone https://github.com/openreview/openreview-web.git ~/openreview-web
+            cd ~/openreview-web && git checkout << pipeline.parameters.openreview-web-branch >>
             echo "openreview-web commit: $(git -C ~/openreview-web rev-parse HEAD)"
       - run:
           name: Build openreview-web
@@ -352,6 +344,41 @@ jobs:
           root: ~/
           paths:
             - openreview-web
+  fetch-browser:
+    # Downloads Firefox and geckodriver once per workflow and hands them to the test jobs
+    # through the workspace, so every node runs the same browser build and only one node
+    # depends on GitHub's release CDN, whose signed redirects intermittently fail with
+    # "ERROR 618: jwt:expired". Runs on the test jobs' VM image so the smoke check below
+    # exercises the same system libraries.
+    machine:
+      image: ubuntu-2204:current
+    resource_class: medium
+    working_directory: ~/openreview-py-repo
+    environment:
+      GECKODRIVER_VERSION: v0.36.0
+      GECKODRIVER_SHA256: 0bde38707eb0a686a20c6bd50f4adcc7d60d4f73c60eb83ee9e0db8f65823e04
+    steps:
+      - checkout
+      - install-firefox-libs
+      - run:
+          name: Download Firefox and geckodriver
+          command: |
+            source ~/openreview-py-repo/.circleci/ci-utils.sh
+            mkdir -p ~/browser
+            cd ~/browser
+            retry wget -q "https://download.mozilla.org/?product=firefox-latest-ssl&os=linux64&lang=en-US" -O firefox.tar
+            tar -xf firefox.tar
+            rm firefox.tar
+            retry wget -q "https://github.com/mozilla/geckodriver/releases/download/${GECKODRIVER_VERSION}/geckodriver-${GECKODRIVER_VERSION}-linux64.tar.gz" -O geckodriver.tar.gz
+            echo "${GECKODRIVER_SHA256}  geckodriver.tar.gz" | sha256sum -c -
+            tar -xzf geckodriver.tar.gz
+            rm geckodriver.tar.gz
+            ./firefox/firefox --version
+            ./geckodriver --version
+      - persist_to_workspace:
+          root: ~/
+          paths:
+            - browser
   build-pr-tests:
     # Run only tests from files that were modified/added in the PR
     executor: mongo8-vm
@@ -411,10 +438,11 @@ jobs:
       - install-nodejs
       - clone-repos
       - create-directories
-      - install-firefox
+      - attach_workspace:
+          at: ~/
+      - install-browser
       - start-apis
       - start-openreview-web
-      - install-geckodriver
       - install-pytest
       - run:
           name: Run PR-specific tests
@@ -435,6 +463,7 @@ jobs:
               echo "No test files to run"
             fi
       - copy-logs-on-failure
+      - store-test-results
       - store-test-artifacts
   build:
     executor: mongo8-vm
@@ -452,41 +481,51 @@ jobs:
       - install-nodejs
       - clone-repos
       - create-directories
-      - install-firefox
+      - attach_workspace:
+          at: ~/
+      - install-browser
       - start-apis
       - start-openreview-web
-      - install-geckodriver
       - install-pytest
       - run:
           name: Run tests
           environment:
             PYTHONUNBUFFERED: "1"
+          # Not Smarter Testing's `circleci testsuite run`: it stops every node 40 minutes
+          # after the job starts, and test_arr_venue_v2.py alone ends seconds before that (#3341).
           command: |
             cd ~/openreview-py-repo
-            
-            # Container 0: ONLY test_journal.py (~22 min)
-            if [ "$CIRCLE_NODE_INDEX" -eq 0 ]; then
-              pytest tests/test_journal.py --durations=0 -v -o junit_family=legacy \
-                --junitxml=test-reports/junit-journal.xml \
-                --driver Firefox --driver-path tests/drivers/geckodriver
-            fi
-            
-            # Container 1: ONLY test_arr_venue_v2.py (~38 min)
-            if [ "$CIRCLE_NODE_INDEX" -eq 1 ]; then
-              pytest tests/test_arr_venue_v2.py --durations=0 -v -o junit_family=legacy \
-                --junitxml=test-reports/junit-arr.xml \
-                --driver Firefox --driver-path tests/drivers/geckodriver
-            fi
-            
-            # Containers 2-9: Everything else distributed by timings
-            if [ "$CIRCLE_NODE_INDEX" -ge 2 ]; then
-              TEST_FILES=$(circleci tests glob "tests/test_*.py" | grep -v "test_journal.py\|test_arr_venue_v2.py")
-              echo "$TEST_FILES" | circleci tests run \
-                --command="xargs pytest --durations=0 -v -o junit_family=legacy --junitxml=test-reports/junit.xml --driver Firefox --driver-path tests/drivers/geckodriver" \
-                --verbose --split-by=timings
-            fi
+            .circleci/discover-test-files.sh | circleci tests run \
+              --command="xargs .circleci/run-test-files.sh test-reports/junit" \
+              --verbose --split-by=timings
+      - run:
+          name: Collect this node's JUnit reports
+          when: always
+          command: |
+            mkdir -p ~/openreview-py-repo/test-reports/junit ~/junit-results
+            cp -r ~/openreview-py-repo/test-reports/junit ~/junit-results/node-$CIRCLE_NODE_INDEX
+      - persist_to_workspace:
+          when: always
+          root: ~/
+          paths:
+            - junit-results
       - copy-logs-on-failure
+      - store-test-results
       - store-test-artifacts
+  verify-test-results:
+    # Fails unless every discovered test file reported results and passed, so a green
+    # build can never hide test files that did not run on any node.
+    docker:
+      - image: cimg/python:3.10
+    resource_class: small
+    steps:
+      - checkout
+      - attach_workspace:
+          at: ~/workspace
+      - run:
+          name: Check every test file ran and passed
+          command: |
+            .circleci/discover-test-files.sh | xargs python .circleci/verify_test_results.py ~/workspace/junit-results
   debug-tests:
     # Run an explicit set of tests against custom openreview-api / openreview-api-v1
     # branches. Triggered by passing a non-empty `pytest-files` pipeline parameter
@@ -505,10 +544,11 @@ jobs:
       - install-nodejs
       - clone-repos
       - create-directories
-      - install-firefox
+      - attach_workspace:
+          at: ~/
+      - install-browser
       - start-apis
       - start-openreview-web
-      - install-geckodriver
       - install-pytest
       - run:
           name: Run pytest-files
@@ -522,6 +562,7 @@ jobs:
               --junitxml=test-reports/junit-debug.xml \
               --driver Firefox --driver-path tests/drivers/geckodriver
       - copy-logs-on-failure
+      - store-test-results
       - store-test-artifacts
   deploy-dev:
     working_directory: ~/openreview-py-repo
@@ -547,19 +588,26 @@ workflows:
       - build-web:
           requires:
             - install-package
+      - fetch-browser
       - build-pr-tests:
           requires:
             - install-package
             - build-web
+            - fetch-browser
           python-version: "3.10"
       - build:
           requires:
             - build-pr-tests
             - build-web
+            - fetch-browser
           python-version: "3.10"
+      - verify-test-results:
+          requires:
+            - build: [success, failed]
       - deploy-dev:
           requires:
             - build
+            - verify-test-results
           filters:
             branches:
               only: master
@@ -568,7 +616,9 @@ workflows:
       equal: [ "", << pipeline.parameters.pytest-files >> ]
     jobs:
       - build-web
+      - fetch-browser
       - debug-tests:
           requires:
             - build-web
+            - fetch-browser
           python-version: "3.10"

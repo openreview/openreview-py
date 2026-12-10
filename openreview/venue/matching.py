@@ -1,4 +1,5 @@
 import csv
+from array import array
 import datetime
 import os
 import openreview
@@ -319,32 +320,29 @@ class Matching(object):
         invitation = self.venue.invitation_builder.save_invitation(invitation, replacement=True)
         return invitation
 
-    def _build_conflicts(self, submissions, user_profiles, get_profile_info, compute_conflicts_n_years):
+    def _build_conflicts(self, submissions, get_profile_info, compute_conflicts_n_years):
         if self.alternate_matching_group:
             return
-        return self._build_note_conflicts(submissions, user_profiles, get_profile_info, compute_conflicts_n_years)
+        return self._build_note_conflicts(submissions, get_profile_info, compute_conflicts_n_years)
 
-    def _build_note_conflicts(self, submissions, user_profiles, get_profile_info, compute_conflicts_n_years):
+    def _build_note_conflicts(self, submissions, get_profile_info, compute_conflicts_n_years):
         invitation = self._create_edge_invitation(self.venue.get_conflict_score_id(self.match_group.id))
         invitation_id = invitation.id
         print(invitation_id)
-        # Get profile info from the match group
-        info_function = tools.info_function_builder(get_profile_info)
-        user_profiles_info = [info_function(p, compute_conflicts_n_years) for p in user_profiles]
-        # Get profile info from all the authors
-        all_authorids = []
-        for submission in submissions:
-            authorids = submission.authorids
-            all_authorids = all_authorids + authorids
 
-        author_profile_by_id = tools.get_profiles(self.client, list(set(all_authorids)), with_publications=True, with_relations=True, as_dict=True)
+        info_function = tools.info_function_builder(get_profile_info)
+        info_by_id_or_email = tools.get_profiles_info(self.client, self.match_group.members + [authorid for submission in submissions for authorid in submission.authorids], get_profile_info, compute_conflicts_n_years)
+
+        user_profiles_info = list({ info_by_id_or_email[member]['id']: info_by_id_or_email[member] for member in self.match_group.members if member in info_by_id_or_email }.values())
+        print(f'Computing conflicts of {len(submissions)} submissions with {len(user_profiles_info)} committee members')
 
         ## for AC conflicts, check SAC conflicts too
         sac_user_info_by_id = {}
         if self.is_area_chair:
             sacs_by_ac =  { g['id']['head']: [v['tail'] for v in g['values']] for g in self.client.get_grouped_edges(invitation=self.venue.get_assignment_id(self.senior_area_chairs_id, deployed=True), groupby='head', select=None, domain=self.venue.venue_id) }
             if sacs_by_ac:
-                sac_user_profiles = openreview.tools.get_profiles(self.client, self.client.get_group(self.senior_area_chairs_id).members, with_publications=True, with_relations=True)
+                print('Getting the conflict info of the senior area chairs')
+                sac_user_profiles =openreview.tools.get_profiles(self.client, self.client.get_group(self.senior_area_chairs_id).members, with_publications=True, with_relations=True, publications_select=None if self.sac_profile_info else tools.CONFLICT_PUBLICATION_FIELDS)
                 if self.sac_profile_info:
                     info_funcion = tools.info_function_builder(self.sac_profile_info)
                     sac_user_info_by_id = { p.id: info_funcion(p, self.sac_n_years, self.venue.get_submission_venue_id()) for p in sac_user_profiles }
@@ -353,12 +351,14 @@ class Matching(object):
 
             pcs_by_sac = { g['id']['head']: g['values'][0]['tail'] for g in self.client.get_grouped_edges(invitation=self.venue.get_assignment_id(self.venue.get_program_chairs_id(), deployed=True), groupby='head', select=None, domain=self.venue.venue_id) }
             if pcs_by_sac:
-                pc_user_profiles = openreview.tools.get_profiles(self.client, self.client.get_group(self.venue.get_program_chairs_id()).members, with_publications=True, with_relations=True)   
+                print('Getting the conflict info of the program chairs')
+                pc_user_profiles =openreview.tools.get_profiles(self.client, self.client.get_group(self.venue.get_program_chairs_id()).members, with_publications=True, with_relations=True, publications_select=tools.CONFLICT_PUBLICATION_FIELDS)
                 pc_user_info_by_id = { p.id: info_function(p, compute_conflicts_n_years) for p in pc_user_profiles }
 
-        edges = []
+        heads = array('I')
+        tails = array('I')
 
-        for submission in tqdm(submissions, total=len(submissions), desc='_build_conflicts'):
+        for submission_index, submission in enumerate(tools.progress_bar(submissions, total=len(submissions), desc='_build_conflicts')):
             # Get author profiles
             authorids = submission.authorids
 
@@ -368,8 +368,8 @@ class Matching(object):
             author_relations = set()
             author_publications = set()
             for authorid in authorids:
-                if author_profile_by_id.get(authorid):
-                    author_info = info_function(author_profile_by_id[authorid], compute_conflicts_n_years)
+                author_info = info_by_id_or_email.get(authorid)
+                if author_info:
                     author_ids.add(author_info['id'])
                     author_domains.update(author_info['domains'])
                     author_relations.update(author_info['relations'])
@@ -378,7 +378,7 @@ class Matching(object):
                     print(f'Profile not found: {authorid}')
 
             # Compute conflicts for each user and all the paper authors
-            for user_info in user_profiles_info:
+            for user_index, user_info in enumerate(user_profiles_info):
                 conflicts = set()
                 conflicts.update(author_ids.intersection(set([user_info['id']])))
                 conflicts.update(author_domains.intersection(user_info['domains']))
@@ -411,27 +411,36 @@ class Matching(object):
                             conflicts.update(author_publications.intersection(pc_info['publications']))
 
                 if conflicts:
-                    edges.append(Edge(
-                        invitation=invitation_id,
-                        head=submission.id,
-                        tail=user_info['id'],
-                        weight=-1,
-                        label='Conflict',
-                        readers=self._get_edge_readers(
-                            invitation=invitation,
-                            tail=user_info['id'],
-                            number=submission.number
-                        ),
-                        writers=[self.venue.id],
-                        signatures=[self.venue.id]
-                    ))
+                    heads.append(submission_index)
+                    tails.append(user_index)
 
+        print(f'Found {len(heads)} conflicts, deleting the previous conflicts')
         ## Delete previous conflicts
         self.client.delete_edges(invitation_id)
 
-        openreview.tools.post_bulk_edges(client=self.client, edges=edges)
+        print(f'Posting {len(heads)} conflict edges')
+        openreview.tools.post_bulk_edges_from_iterator(client=self.client, edges=self._iter_conflict_edges(invitation, submissions, user_profiles_info, heads, tails), total=len(heads))
 
         return invitation
+
+    def _iter_conflict_edges(self, invitation, submissions, user_profiles_info, heads, tails):
+        for submission_index, user_index in zip(heads, tails):
+            submission = submissions[submission_index]
+            user_id = user_profiles_info[user_index]['id']
+            yield Edge(
+                invitation=invitation.id,
+                head=submission.id,
+                tail=user_id,
+                weight=-1,
+                label='Conflict',
+                readers=self._get_edge_readers(
+                    invitation=invitation,
+                    tail=user_id,
+                    number=submission.number
+                ),
+                writers=[self.venue.id],
+                signatures=[self.venue.id]
+            )
 
     def _build_custom_max_papers(self, user_profiles):
         invitation=self._create_edge_invitation(self.venue.get_custom_max_papers_id(self.match_group.id))
@@ -446,11 +455,18 @@ class Matching(object):
 
         print ('Reduced loads received: ', len(reduced_loads))
 
+        ## Responses to an email invitation are keyed by that email, the venue can not read the profile emails
+        reduced_load_by_profile_id = {}
+        reduced_load_by_email = { user.lower(): load for user, load in reduced_loads.items() if '@' in user }
+        for email, profile in openreview.tools.get_profiles(self.client, list(reduced_load_by_email), as_dict=True).items():
+            reduced_load_by_profile_id.setdefault(profile.id, reduced_load_by_email[email])
+
         edges = []
         for user_profile in tqdm(user_profiles):
 
-            custom_load = None
-            ids = user_profile.content['emailsConfirmed'] + [ n['username'] for n in user_profile.content['names'] if 'username' in n]
+            custom_load = reduced_load_by_profile_id.get(user_profile.id)
+            ## user_profile.id is an email when the member has no profile
+            ids = [user_profile.id] + [ n['username'] for n in user_profile.content['names'] if 'username' in n]
             for i in ids:
                 if not custom_load and (i in reduced_loads):
                     custom_load = reduced_loads[i]
@@ -486,12 +502,14 @@ class Matching(object):
         return invitation
 
     def _build_scores_from_file(self, score_invitation_id, score_file, submissions):
+        scores = self._read_score_file(score_file)
         if self.alternate_matching_group:
-            return self._build_profile_scores(score_invitation_id, score_file=score_file)
-        scores = []
-        with open(score_file) as file_handle:
-            scores = [row for row in csv.reader(file_handle)]
+            return self._build_profile_scores(score_invitation_id, scores=scores)
         return self._build_note_scores(score_invitation_id, scores, submissions)
+
+    def _read_score_file(self, score_file):
+        with open(score_file) as file_handle:
+            yield from csv.reader(file_handle)
 
     def _build_scores_from_stream(self, score_invitation_id, scores_stream, submissions):
         scores = [input_line.split(',') for input_line in scores_stream.decode().strip().split('\n')]
@@ -499,84 +517,87 @@ class Matching(object):
             return self._build_profile_scores(score_invitation_id, scores=scores)
         return self._build_note_scores(score_invitation_id, scores, submissions)
 
-    def _build_profile_scores(self, score_invitation_id, score_file=None, scores=None):
+    def _load_scores(self, scores, submissions_per_id=None):
+        head_indexes = {}
+        tail_indexes = {}
+        heads = array('I')
+        tails = array('I')
+        weights = array('d')
+        deleted_papers = set()
+        for row in scores:
+            if not row:
+                continue
+            if submissions_per_id is not None and not submissions_per_id.get(row[0]):
+                deleted_papers.add(row[0])
+                continue
+            weight = max(round(float(row[2]), 4), 0)
+            heads.append(head_indexes.setdefault(row[0], len(head_indexes)))
+            tails.append(tail_indexes.setdefault(row[1], len(tail_indexes)))
+            weights.append(weight)
+        return list(head_indexes), list(tail_indexes), heads, tails, weights, deleted_papers
+
+    def _build_profile_scores(self, score_invitation_id, scores):
+
+        head_ids, tail_ids, heads, tails, weights, _ = self._load_scores(scores)
 
         invitation = self._create_edge_invitation(score_invitation_id)
-        invitation_id = invitation.id
-        edges = []
 
-        # Validate and select scores
-        if not scores and not score_file:
-            raise openreview.OpenReviewException('No profile scores provided')
-        if scores:
-            score_handle = scores
-        elif score_file:
-            score_handle = csv.reader(open(score_file))
+        self.client.delete_edges(invitation.id)
 
-        for row in tqdm(score_handle, desc='_build_scores'):
-
-            score = str(max(round(float(row[2]), 4), 0))
-            edges.append(Edge(
-                    invitation=invitation_id,
-                    head=row[0],
-                    tail=row[1],
-                    weight=float(score),
-                    readers=self._get_edge_readers(
-                        invitation=invitation,
-                        tail=row[1],
-                        head=row[0],
-                    ),
-                    writers=[self.venue.id],
-                    signatures=[self.venue.id]
-                ))
-
-        ## Delete previous scores
-        self.client.delete_edges(invitation_id)
-
-        openreview.tools.post_bulk_edges(client=self.client, edges=edges)
+        openreview.tools.post_bulk_edges_from_iterator(client=self.client, edges=self._iter_profile_score_edges(invitation, head_ids, tail_ids, heads, tails, weights))
 
         return invitation
+
+    def _iter_profile_score_edges(self, invitation, head_ids, tail_ids, heads, tails, weights):
+        for head_index, tail_index, weight in zip(heads, tails, weights):
+            head = head_ids[head_index]
+            tail = tail_ids[tail_index]
+            yield Edge(
+                invitation=invitation.id,
+                head=head,
+                tail=tail,
+                weight=weight,
+                readers=self._get_edge_readers(
+                    invitation=invitation,
+                    tail=tail,
+                    head=head,
+                ),
+                writers=[self.venue.id],
+                signatures=[self.venue.id]
+            )
 
     def _build_note_scores(self, score_invitation_id, scores, submissions):
 
-        invitation = self._create_edge_invitation(score_invitation_id)
-        invitation_id = invitation.id
-
         submissions_per_id = {note.id: note.number for note in submissions}
 
-        edges = []
-        deleted_papers = set()
-        for score_line in tqdm(scores, desc='_build_scores'):
-            if score_line:
-                paper_note_id = score_line[0]
-                paper_number = submissions_per_id.get(paper_note_id)
-                if paper_number:
-                    profile_id = score_line[1]
-                    score = str(max(round(float(score_line[2]), 4), 0))
-                    edges.append(openreview.Edge(
-                        invitation=invitation_id,
-                        head=paper_note_id,
-                        tail=profile_id,
-                        weight=float(score),
-                        readers=self._get_edge_readers(
-                            invitation=invitation,
-                            tail=profile_id,
-                            number=paper_number),
-                        # nonreaders=[self.venue.get_authors_id(number=paper_number)],
-                        writers=[self.venue.id],
-                        signatures=[self.venue.id]
-                    ))
-                else:
-                    deleted_papers.add(paper_note_id)
+        head_ids, tail_ids, heads, tails, weights, deleted_papers = self._load_scores(scores, submissions_per_id)
 
         print('deleted papers', deleted_papers)
 
-        ## Delete previous scores
-        self.client.delete_edges(invitation_id)
+        invitation = self._create_edge_invitation(score_invitation_id)
 
-        openreview.tools.post_bulk_edges(client=self.client, edges=edges)
+        self.client.delete_edges(invitation.id)
+
+        openreview.tools.post_bulk_edges_from_iterator(client=self.client, edges=self._iter_note_score_edges(invitation, submissions_per_id, head_ids, tail_ids, heads, tails, weights))
 
         return invitation
+
+    def _iter_note_score_edges(self, invitation, submissions_per_id, head_ids, tail_ids, heads, tails, weights):
+        for head_index, tail_index, weight in zip(heads, tails, weights):
+            paper_note_id = head_ids[head_index]
+            profile_id = tail_ids[tail_index]
+            yield openreview.Edge(
+                invitation=invitation.id,
+                head=paper_note_id,
+                tail=profile_id,
+                weight=weight,
+                readers=self._get_edge_readers(
+                    invitation=invitation,
+                    tail=profile_id,
+                    number=submissions_per_id[paper_note_id]),
+                writers=[self.venue.id],
+                signatures=[self.venue.id]
+            )
 
     def _compute_scores(self, score_invitation_id, submissions, model='specter2+scincl', percentile_selection=None):
 
@@ -613,7 +634,7 @@ class Matching(object):
                 result = client.get_expertise_results(job_id['jobId'], format='csv')
 
                 # CSV columns: entityA, entityB, score; downstream builders expect [entityB, entityA, score]
-                scores = [[row['entityB'], row['entityA'], row['score']] for row in result]
+                scores = ([row['entityB'], row['entityA'], row['score']] for row in result)
 
                 metadata = client.get_expertise_metadata(job_id['jobId'])
                 matching_status['no_profiles'] = metadata.get('no_profile', [])
@@ -639,7 +660,7 @@ class Matching(object):
 
         result = client.get_expertise_results(job_id, wait_for_complete=True, format='csv')
         # CSV columns: entityA, entityB, score; downstream builders expect [entityB, entityA, score]
-        scores = [[row['entityB'], row['entityA'], row['score']] for row in result]
+        scores = ([row['entityB'], row['entityA'], row['score']] for row in result)
 
         metadata = client.get_expertise_metadata(job_id)
         matching_status['no_profiles'] = metadata.get('no_profile', [])
@@ -1020,7 +1041,7 @@ class Matching(object):
                 'WARNING: not all reviewers have been converted to profile IDs.',
                 'Members without profiles will not have metadata created.')
 
-        user_profiles = openreview.tools.get_profiles(client, self.match_group.members, with_publications=compute_conflicts, with_relations=compute_conflicts)
+        user_profiles = openreview.tools.get_profiles(client, self.match_group.members)
 
         submissions = self._get_submissions()
 
@@ -1081,7 +1102,7 @@ class Matching(object):
 
         if compute_conflicts:
             func_to_get_profile = openreview.tools.get_neurips_profile_info if compute_conflicts == 'NeurIPS' else openreview.tools.get_comprehensive_profile_info if compute_conflicts == 'Comprehensive' else openreview.tools.get_profile_info
-            self._build_conflicts(submissions, user_profiles, func_to_get_profile, compute_conflicts_n_years)
+            self._build_conflicts(submissions, func_to_get_profile, compute_conflicts_n_years)
 
         if venue.automatic_reviewer_assignment:
             invitation = self._create_edge_invitation(venue.get_assignment_id(self.match_group.id))
@@ -1570,7 +1591,8 @@ class Matching(object):
             cdate = tools.datetime_millis(venue.submission_stage.due_date) + (60*60*1000*24*3),
             date_processes = [{
                 'dates': ["#{4/cdate}", venue.invitation_builder.update_date_string],
-                'script': venue.invitation_builder.get_process_content('../workflows/process/compute_affinity_scores_process.py')
+                'script': venue.invitation_builder.get_process_content('../workflows/process/compute_affinity_scores_process.py'),
+                'timeout': tools.MAX_PROCESS_TIMEOUT
             }],
             content = content,
             edge = {
@@ -1651,8 +1673,9 @@ class Matching(object):
                 description = f'This step runs automatically at its "activation date", and creates "edges" between the {venue.get_committee_name(self.match_group.id, pretty=True)} group and article submissions to represent identified conflicts of interest. Configure the conflict of interest policy to be applied and specify the number of years of data to be retrieved from the OpenReview profile for conflict detection.',
                 cdate = tools.datetime_millis(venue.submission_stage.due_date) + (60*60*1000*24*3),
                 date_processes = [{
-                    'dates': ["#{4/cdate}", "#{4/mdate} + " + str(5000)],
-                    'script': venue.invitation_builder.get_process_content('../workflows/process/compute_conflicts_process.py')
+                    'dates': ["#{4/cdate}", venue.invitation_builder.update_date_string],
+                    'script': venue.invitation_builder.get_process_content('../workflows/process/compute_conflicts_process.py'),
+                    'timeout': tools.MAX_PROCESS_TIMEOUT
                 }],
                 content = {
                     'committee_name': {

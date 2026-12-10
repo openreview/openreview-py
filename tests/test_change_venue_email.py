@@ -38,7 +38,7 @@ class TestChangeVenueEmail():
                     'venue_website_url': { 'value': 'https://venueemail.cc/Conferences/2025' },
                     'location': { 'value': 'Amherst, Massachusetts' },
                     'venue_start_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(weeks=52)) },
-                    'program_chair_emails': { 'value': ['programchair@venueemail.cc'] },
+                    'program_chair_emails': { 'value': ['~ProgramChair_VenueEmail1'] },
                     'contact_email': { 'value': 'venueemail2025.programchairs@gmail.com' },
                     'submission_start_date': { 'value': openreview.tools.datetime_millis(start_date) },
                     'submission_deadline': { 'value': openreview.tools.datetime_millis(due_date) },
@@ -102,13 +102,13 @@ class TestChangeVenueEmail():
         assert request_note.domain == 'openreview.net/Support'
 
         review_notification_inv = openreview_client.get_invitation('VenueEmail.cc/2025/Conference/-/Author_Reviews_Notification')
-        assert review_notification_inv.message['replyTo']['param']['regex'] == r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})'
+        assert review_notification_inv.message['replyTo']['param']['regex'] == r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})'
 
         accept_decision_notification_inv = openreview_client.get_invitation('VenueEmail.cc/2025/Conference/-/Author_Accept_Decision_Notification')
-        assert accept_decision_notification_inv.message['replyTo']['param']['regex'] == r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})'
+        assert accept_decision_notification_inv.message['replyTo']['param']['regex'] == r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})'
 
         reject_decision_notification_inv = openreview_client.get_invitation('VenueEmail.cc/2025/Conference/-/Author_Reject_Decision_Notification')
-        assert reject_decision_notification_inv.message['replyTo']['param']['regex'] == r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})'
+        assert reject_decision_notification_inv.message['replyTo']['param']['regex'] == r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})'
 
     def test_change_venue_email(self, openreview_client, helpers):
 
@@ -136,13 +136,13 @@ class TestChangeVenueEmail():
         assert venue_group.content['contact']['value'] == 'new-contact@venueemail.cc'
 
         review_notification_inv = openreview_client.get_invitation('VenueEmail.cc/2025/Conference/-/Author_Reviews_Notification')
-        assert review_notification_inv.message['replyTo']['param']['regex'] == r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})'
+        assert review_notification_inv.message['replyTo']['param']['regex'] == r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})'
 
         accept_decision_notification_inv = openreview_client.get_invitation('VenueEmail.cc/2025/Conference/-/Author_Accept_Decision_Notification')
-        assert accept_decision_notification_inv.message['replyTo']['param']['regex'] == r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})'
+        assert accept_decision_notification_inv.message['replyTo']['param']['regex'] == r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})'
 
         reject_decision_notification_inv = openreview_client.get_invitation('VenueEmail.cc/2025/Conference/-/Author_Reject_Decision_Notification')
-        assert reject_decision_notification_inv.message['replyTo']['param']['regex'] == r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})'
+        assert reject_decision_notification_inv.message['replyTo']['param']['regex'] == r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})'
 
     def test_recruitment_invitations(self, openreview_client, helpers):
 
@@ -208,16 +208,16 @@ Program Chairs'''
     def test_check_message_invitations(self, openreview_client, helpers):
 
         authors_message_inv = openreview_client.get_invitation('VenueEmail.cc/2025/Conference/Authors/-/Message')
-        assert authors_message_inv.message['replyTo']['param']['regex'] == r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})'
+        assert authors_message_inv.message['replyTo']['param']['regex'] == r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})'
 
         authors_accepted_message_inv = openreview_client.get_invitation('VenueEmail.cc/2025/Conference/Authors/Accepted/-/Message')
-        assert authors_accepted_message_inv.message['replyTo']['param']['regex'] ==r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})'
+        assert authors_accepted_message_inv.message['replyTo']['param']['regex'] ==r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})'
 
         reviewers_message_inv = openreview_client.get_invitation('VenueEmail.cc/2025/Conference/Reviewers/-/Message')
-        assert reviewers_message_inv.message['replyTo']['param']['regex'] == r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})'
+        assert reviewers_message_inv.message['replyTo']['param']['regex'] == r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})'
 
         reviewers_invited_message_inv = openreview_client.get_invitation('VenueEmail.cc/2025/Conference/Reviewers/Invited/-/Message')
-        assert reviewers_invited_message_inv.message['replyTo']['param']['regex'] == r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})'
+        assert reviewers_invited_message_inv.message['replyTo']['param']['regex'] == r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})'
 
         venue_message_inv = openreview_client.get_invitation('VenueEmail.cc/2025/Conference/-/Message')
-        assert venue_message_inv.message['replyTo']['param']['regex'] == r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})'
+        assert venue_message_inv.message['replyTo']['param']['regex'] == r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})'

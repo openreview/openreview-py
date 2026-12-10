@@ -8,6 +8,7 @@ import os
 
 from openreview import OpenReviewException
 from openreview.tools import concurrent_requests
+from unittest.mock import MagicMock
 
 class TestTools():
     def test_concurrent_requests(self, openreview_client):
@@ -323,6 +324,12 @@ class TestTools():
         assert notes
         assert len(notes) == 1333
 
+        selected_notes = openreview_client.get_all_notes(invitation='GetAllNotes/-/Submission', select='content.title')
+        assert len(selected_notes) == 1333
+        assert { note.id for note in selected_notes } == { note.id for note in notes }
+        assert { note.content['title']['value'] for note in selected_notes } == { 'Test Note ' + str(number) for number in num_array }
+        assert all(note.cdate is None for note in selected_notes)
+
     def test_get_preferred_name(self, openreview_client, test_client):
         superuser_profile = openreview_client.get_profile('test@mail.com')
         preferred_name = openreview.tools.get_preferred_name(superuser_profile)
@@ -367,6 +374,70 @@ class TestTools():
         assert openreview.tools.subdomains('ground.ai') == ['ground.ai']
         assert openreview.tools.subdomains('cs.umass.edu') == ['cs.umass.edu', 'umass.edu']
         assert openreview.tools.subdomains('   ') == []
+
+    def test_post_bulk_edges_from_iterator(self):
+        client = MagicMock()
+        openreview.tools.post_bulk_edges_from_iterator(client, iter([]), batch_size=3)
+        client.post_edges.assert_not_called()
+
+        client = MagicMock()
+        openreview.tools.post_bulk_edges_from_iterator(client, (edge for edge in range(6)), batch_size=3)
+        assert [call.args[0] for call in client.post_edges.call_args_list] == [[0, 1, 2], [3, 4, 5]]
+
+        client = MagicMock()
+        openreview.tools.post_bulk_edges_from_iterator(client, (edge for edge in range(7)), batch_size=3)
+        assert [call.args[0] for call in client.post_edges.call_args_list] == [[0, 1, 2], [3, 4, 5], [6]]
+
+        client = MagicMock()
+        openreview.tools.post_bulk_edges_from_iterator(client, [0, 1], batch_size=3)
+        assert [call.args[0] for call in client.post_edges.call_args_list] == [[0, 1]]
+
+    def test_progress_bar(self, monkeypatch, capsys):
+        progress = openreview.tools.progress_bar(total=4, desc='Loading', mininterval=0, miniters=1)
+        assert type(progress) is openreview.tools.PercentageProgress
+        for _ in range(4):
+            progress.update(1)
+        progress.close()
+        output = capsys.readouterr().out
+        assert '\r' not in output
+        lines = output.splitlines()
+        assert all(line.startswith('Loading: ') for line in lines)
+        assert [line.split()[1:3] for line in lines] == [['0%', '0/4'], ['25%', '1/4'], ['50%', '2/4'], ['75%', '3/4'], ['100%', '4/4']]
+
+        master, slave = os.openpty()
+        with open(slave, 'w') as terminal, monkeypatch.context() as patch:
+            patch.setattr(sys, 'stderr', terminal)
+            progress = openreview.tools.progress_bar(total=4, desc='Loading')
+            assert type(progress) is openreview.tools.tqdm
+            progress.close()
+        os.close(master)
+
+        with monkeypatch.context() as patch:
+            patch.setitem(sys.modules, 'ipykernel', types.ModuleType('ipykernel'))
+            progress = openreview.tools.progress_bar(total=4, desc='Loading')
+            assert type(progress) is openreview.tools.tqdm
+            progress.close()
+        capsys.readouterr()
+
+        for value in openreview.tools.PercentageProgress(range(10), desc='Stopping', step=25, mininterval=0, miniters=1):
+            if value == 4:
+                break
+        lines = capsys.readouterr().out.splitlines()
+        assert [line.split()[1:3] for line in lines] == [['0%', '0/10'], ['30%', '3/10'], ['40%', '4/10']]
+
+        progress = openreview.tools.progress_bar(desc='Counting', unit='edges', mininterval=0, miniters=1)
+        progress.update(5)
+        progress.update(5)
+        progress.close()
+        lines = capsys.readouterr().out.splitlines()
+        assert [line.split()[1] for line in lines] == ['0', '10']
+
+        client = MagicMock()
+        openreview.tools.post_bulk_edges_from_iterator(client, (edge for edge in range(6)), batch_size=3, total=6)
+        assert [call.args[0] for call in client.post_edges.call_args_list] == [[0, 1, 2], [3, 4, 5]]
+        lines = capsys.readouterr().out.splitlines()
+        assert lines[0].split()[2:4] == ['0%', '0/6']
+        assert lines[-1].split()[2:4] == ['100%', '6/6']
 
     def test_replace_members_with_ids(self, openreview_client, test_client):
         test_client = openreview.api.OpenReviewClient(token=test_client.token)
@@ -463,9 +534,10 @@ class TestTools():
             }
         )
 
+        ## Domains come from the institution history only, the email domains are ignored
         info = openreview.tools.get_profile_info(profile1)
-        assert info['emails'] == set()
-        assert info['domains'] == set(['cmu.edu', '126.com'])
+        assert 'emails' not in info
+        assert info['domains'] == set(['126.com'])
         assert info['id'] == '~Test_Conflict1'
         assert info['relations'] == set([])
         assert info['publications'] == set([])
@@ -494,13 +566,64 @@ class TestTools():
         )
 
         info = openreview.tools.get_profile_info(profile1)
-        assert info['emails'] == set()
-        assert info['domains'] == set(['cmu.edu', '126.com'])
+        assert 'emails' not in info
+        assert info['domains'] == set(['126.com'])
         assert info['id'] == '~Test_Conflict1'
         assert info['relations'] == set([])
-        assert info['publications'] == set([])        
+        assert info['publications'] == set([])
 
-    
+        ## No policy reads the profile emails, not even when the institution history is empty
+        no_history_profile = openreview.Profile(
+            id = '~Test_Conflict4',
+            content = {
+                'emails': ['user4@cmu.edu']
+            }
+        )
+        assert openreview.tools.get_profile_info(no_history_profile)['domains'] == set()
+        assert openreview.tools.get_neurips_profile_info(no_history_profile)['domains'] == set()
+        assert openreview.tools.get_comprehensive_profile_info(no_history_profile)['domains'] == set()
+
+        no_history_coauthor = openreview.Profile(
+            id = '~Test_Conflict5',
+            content = {
+                'emails': ['user5@cmu.edu']
+            }
+        )
+        assert openreview.tools.get_conflicts([no_history_coauthor], no_history_profile) == []
+        assert openreview.tools.get_conflicts([no_history_coauthor], no_history_profile, policy='NeurIPS') == []
+        assert openreview.tools.get_conflicts([no_history_coauthor], no_history_profile, policy='Comprehensive') == []
+
+        ## A member without a profile is identified by an email, every policy uses the domain of that email id
+        email_only_profile = openreview.Profile(
+            id = 'user6@cmu.edu',
+            content = {
+                'emails': ['user6@cmu.edu'],
+                'preferredEmail': 'user6@cmu.edu',
+                'emailsConfirmed': ['user6@cmu.edu'],
+                'names': []
+            }
+        )
+        assert openreview.tools.get_profile_info(email_only_profile)['domains'] == set(['cmu.edu'])
+        assert openreview.tools.get_neurips_profile_info(email_only_profile)['domains'] == set(['cmu.edu'])
+        assert openreview.tools.get_comprehensive_profile_info(email_only_profile)['domains'] == set(['cmu.edu'])
+
+        cmu_profile = openreview.Profile(
+            id = '~Test_Conflict6',
+            content = {
+                'history': [{
+                    'position': 'Professor',
+                    'institution': { 'domain': 'cmu.edu' },
+                    'start': 2015,
+                    'end': None
+                }]
+            }
+        )
+        assert openreview.tools.get_conflicts([cmu_profile], email_only_profile) == ['cmu.edu']
+        assert openreview.tools.get_conflicts([cmu_profile], email_only_profile, policy='NeurIPS') == ['cmu.edu']
+        assert openreview.tools.get_conflicts([cmu_profile], email_only_profile, policy='Comprehensive') == ['cmu.edu']
+        assert openreview.tools.get_conflicts([email_only_profile], cmu_profile) == ['cmu.edu']
+
+
     def test_get_conflicts(self, openreview_client, helpers):
 
         helpers.create_user('user@gmail.com', 'First', 'Last')
@@ -710,17 +833,8 @@ class TestTools():
 
         def cmu_is_a_never_conflict(profile, n_years=None):
             domains = set()
-            emails = set()
             relations = set()
             publications = set()
-
-            ## Emails section
-            for email in profile.content['emails']:
-                # split email
-                domain = email.split('@')[1]
-                if domain != 'cmu.edu':
-                    domains.add(domain)
-                    emails.add(email)
 
             ## Institution section
             for history in profile.content.get('history', []):
@@ -736,52 +850,11 @@ class TestTools():
             return {
                 'id': profile.id,
                 'domains': domains,
-                'emails': emails,
-                'relations': relations,
-                'publications': publications
-            }
-        
-        with pytest.raises(Exception) as error:
-            conflicts = openreview.tools.get_conflicts([profile1, intern_profile], profile2, policy=cmu_is_a_never_conflict)
-        assert  str(error.value) == 'list index out of range'
-
-        def cmu_is_a_never_conflict_updated(profile, n_years=None):
-            domains = set()
-            emails = set()
-            relations = set()
-            publications = set()
-
-            ## Emails section
-            for email in profile.content['emails']:
-                # split email
-                if '@' in email:
-                    domain = email.split('@')[1]
-                    if domain != 'cmu.edu':
-                        domains.add(domain)
-                        emails.add(email)
-                else:
-                    print('Profile with invalid email:', profile.id, email)
-
-            ## Institution section
-            for history in profile.content.get('history', []):
-                try:
-                    end = int(history.get('end', 0) or 0)
-                except:
-                    end = 0
-                if not end:
-                    domain = history.get('institution', {}).get('domain', '')
-                    if domain != 'cmu.edu':
-                        domains.add(domain)
-
-            return {
-                'id': profile.id,
-                'domains': domains,
-                'emails': emails,
                 'relations': relations,
                 'publications': publications
             }
 
-        conflicts = openreview.tools.get_conflicts([profile1, intern_profile], profile2, policy=cmu_is_a_never_conflict_updated)
+        conflicts = openreview.tools.get_conflicts([profile1, intern_profile], profile2, policy=cmu_is_a_never_conflict)
         assert len(conflicts) == 1
         assert 'umass.edu' in conflicts
 
@@ -913,6 +986,133 @@ class TestTools():
         assert profiles['test_user@mail.com'].id == 'test_user@mail.com'
         assert profiles['~Test_Name1'] is None
 
+    def test_get_profiles_aliases_share_publications_and_relations(self, openreview_client):
+
+        openreview_client.post_group_edit(
+            invitation = 'openreview.net/-/Edit',
+            signatures = ['~Super_User1'],
+            group = openreview.api.Group(
+                id = 'ProfileAliases',
+                members = [],
+                signatures = ['~Super_User1'],
+                signatories = ['ProfileAliases'],
+                readers = ['everyone'],
+                writers = ['ProfileAliases']
+            ))
+
+        openreview_client.post_invitation_edit(
+            invitations = 'openreview.net/-/Edit',
+            readers = ['everyone'],
+            writers = ['~Super_User1'],
+            signatures = ['~Super_User1'],
+            invitation = openreview.api.Invitation(
+                id = 'ProfileAliases/-/Submission',
+                readers = ['everyone'],
+                writers = ['~Super_User1'],
+                signatures = ['~Super_User1'],
+                invitees = ['everyone'],
+                edit = {
+                    'readers': ['everyone'],
+                    'writers': ['~Super_User1'],
+                    'signatures': { 'param': { 'regex': '~.*' } },
+                    'note': {
+                        'readers': ['everyone'],
+                        'writers': ['~Super_User1'],
+                        'signatures': ['~Super_User1'],
+                        'content': {
+                            'title': {
+                                'value': {
+                                    'param': {
+                                        'type': 'string',
+                                        'regex': '.*'
+                                    }
+                                }
+                            },
+                            'authorids': {
+                                'value': {
+                                    'param': {
+                                        'type': 'string[]',
+                                        'regex': '~.*'
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+        )
+
+        note_edit = openreview_client.post_note_edit(
+            invitation = 'ProfileAliases/-/Submission',
+            signatures = ['~Super_User1'],
+            note = openreview.api.Note(
+                content = {
+                    'title': { 'value': 'Paper by a profile with two confirmed emails' },
+                    'authorids': { 'value': ['~SomeFirstName_User1', '~First_Last1'] }
+                }
+            )
+        )
+        publication_id = note_edit['note']['id']
+
+        profile = openreview_client.get_profile('~SomeFirstName_User1')
+        profile.content['relations'] = profile.content.get('relations', []) + [{
+            'relation': 'Coauthor',
+            'name': 'First Last',
+            'email': 'user@gmail.com',
+            'start': 2020,
+            'end': None
+        }]
+        openreview_client.post_profile(profile)
+
+        profiles = openreview.tools.get_profiles(
+            openreview_client,
+            ['test@mail.com', 'alternate@mail.com', '~Another_Name1'],
+            with_publications=True,
+            with_relations=True,
+            as_dict=True,
+            publications_select=openreview.tools.CONFLICT_PUBLICATION_FIELDS
+        )
+        profile = profiles['~Another_Name1']
+        assert profile.id == '~SomeFirstName_User1'
+        assert profiles['test@mail.com'] is profile
+        assert profiles['alternate@mail.com'] is profile
+        assert publication_id in [publication.id for publication in profile.content['publications']]
+        coauthor_relation = [relation for relation in profile.content['relations'] if relation.get('email') == 'user@gmail.com'][0]
+        assert coauthor_relation['profile_id'] == '~First_Last1'
+
+        for ids_or_emails in [['test@mail.com'], ['alternate@mail.com'], ['~Another_Name1'], ['~SomeFirstName_User1'], ['alternate@mail.com', 'test@mail.com', '~SomeFirstName_User1']]:
+            profiles = openreview.tools.get_profiles(
+                openreview_client,
+                ids_or_emails,
+                with_publications=True,
+                with_relations=True,
+                as_dict=True,
+                publications_select=openreview.tools.CONFLICT_PUBLICATION_FIELDS
+            )
+            for id_or_email in ids_or_emails:
+                profile = profiles[id_or_email]
+                assert profile.id == '~SomeFirstName_User1'
+                assert publication_id in [publication.id for publication in profile.content['publications']]
+                assert '~First_Last1' in [relation.get('profile_id') for relation in profile.content['relations']]
+                profile_info = openreview.tools.info_function_builder(openreview.tools.get_profile_info)(profile)
+                assert publication_id in profile_info['publications']
+                assert '~First_Last1' in profile_info['relations']
+
+        for emails in [['test@mail.com', 'alternate@mail.com'], ['alternate@mail.com', 'test@mail.com']]:
+            profiles_info = openreview.tools.get_profiles_info(openreview_client, emails + ['~SomeFirstName_User1', '~Another_Name1'], batch_size=2)
+            info = profiles_info['~SomeFirstName_User1']
+            assert info['id'] == '~SomeFirstName_User1'
+            assert publication_id in info['publications']
+            assert '~First_Last1' in info['relations']
+            assert profiles_info['test@mail.com'] is info
+            assert profiles_info['alternate@mail.com'] is info
+            assert profiles_info['~Another_Name1'] is info
+
+        profile = openreview.tools.get_profiles(openreview_client, ['~SomeFirstName_User1'], with_publications=True, publications_select='cdate,content.year')[0]
+        publication_ids = [publication.id for publication in profile.content['publications']]
+        assert publication_ids.count(publication_id) == 1
+        assert len(publication_ids) == len(set(publication_ids))
+        assert all(publication.cdate for publication in profile.content['publications'])
 
     def test_filter_by_publications(self, test_client):
         
@@ -992,6 +1192,15 @@ class TestTools():
 
         filtered_publications = openreview.tools.filter_publications_by_year(publications, 2018)
         assert len(filtered_publications) == 0
+
+        publications_without_content = [
+            openreview.api.Note(
+                id = '7',
+                cdate = openreview.tools.datetime_millis(datetime.datetime(2016, 4, 30))
+            )
+        ]
+        assert openreview.tools.filter_publications_by_year(publications_without_content, 2015) == {'7'}
+        assert openreview.tools.filter_publications_by_year(publications_without_content, 2016) == set()
 
     def test_percentile_empty_data_raises(self):
         with pytest.raises(ValueError, match="data must be non-empty"):

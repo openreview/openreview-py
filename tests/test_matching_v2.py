@@ -163,6 +163,22 @@ class TestMatching():
         venue.submission_stage.exp_date = datetime.datetime.now() + datetime.timedelta(seconds = 90)
         venue.create_submission_stage()
         helpers.await_queue_edit(openreview_client, f'{venue.id}/-/Post_Submission-0-0')
+
+        celeste_profile = openreview.tools.get_profiles(openreview_client, ['~Celeste_MartinezG1'], with_publications=True, publications_select=openreview.tools.CONFLICT_PUBLICATION_FIELDS)[0]
+        assert len(celeste_profile.content['publications']) == 3
+        for publication in celeste_profile.content['publications']:
+            assert publication.tcdate
+            assert list(publication.content.keys()) == ['venueid']
+            assert publication.content['venueid']['value'] == venue.get_submission_venue_id()
+
+        profiles_info = openreview.tools.get_profiles_info(openreview_client, ['~Celeste_MartinezG1', 'celeste@mailten.com', '~Author_A1', '~Not_Found1'], batch_size=2)
+        assert set(profiles_info.keys()) == {'~Celeste_MartinezG1', 'celeste@mailten.com', '~Author_A1'}
+        assert profiles_info['~Celeste_MartinezG1'] is profiles_info['celeste@mailten.com']
+        assert profiles_info['~Celeste_MartinezG1']['publications'] == { publication.id for publication in celeste_profile.content['publications'] }
+        assert profiles_info['~Author_A1']['id'] == '~Author_A1'
+        assert profiles_info['~Author_A1']['publications'] == { note_1['note']['id'] }
+        assert 'cmu.edu' in profiles_info['~Author_A1']['domains']
+
         # Set up reviewer matching
         venue.setup_committee_matching(committee_id=venue.get_area_chairs_id())
         venue.setup_committee_matching(committee_id=venue.get_reviewers_id(), compute_conflicts=True)
@@ -939,4 +955,96 @@ class TestMatching():
 
         affinity_scores = pc_client.get_edges_count(invitation=venue.id + '/Reviewers_Mentors/-/Affinity_Score')
         assert affinity_scores == 6
+
+    def test_bad_affinity_scores_keep_existing_scores(self, venue, pc_client):
+
+        byte_stream = '~Reviewer_Venue1,ac1_venue@cmu.edu,0.5\nr2_venue@google.com,ac2_venue@umass.edu,not_a_score\n'.encode()
+
+        with pytest.raises(ValueError, match='not_a_score'):
+            venue.setup_committee_matching(committee_id=venue.id + '/Reviewers_Mentors',
+            compute_affinity_scores=byte_stream,
+            alternate_matching_group=venue.id + '/Reviewers_Mentees')
+
+        affinity_scores = pc_client.get_edges_count(invitation=venue.id + '/Reviewers_Mentors/-/Affinity_Score')
+        assert affinity_scores == 6
+
+    def test_conflict_transfer_from_program_chairs(self, venue, openreview_client, helpers):
+
+        helpers.create_user('sac1_venue@sacs.org', 'SeniorAreaChair', 'Venue')
+        helpers.create_user('pc4_venue@mit.edu', 'ProgramChair', 'Venue')
+
+        openreview_client.post_group_edit(
+            invitation=f'{venue.id}/-/Edit',
+            readers=[venue.id],
+            writers=[venue.id],
+            signatures=[venue.id],
+            group=Group(
+                id=venue.get_senior_area_chairs_id(),
+                readers=[venue.id],
+                writers=[venue.id],
+                signatures=[venue.id],
+                signatories=[venue.id],
+                members=['~SeniorAreaChair_Venue1']
+            )
+        )
+        openreview_client.add_members_to_group(venue.get_program_chairs_id(), ['~ProgramChair_Venue1'])
+
+        for committee_id in [venue.get_senior_area_chairs_id(), venue.get_program_chairs_id()]:
+            openreview_client.post_invitation_edit(
+                invitations=f'{venue.id}/-/Edit',
+                readers=[venue.id],
+                writers=[venue.id],
+                signatures=[venue.id],
+                invitation=openreview.api.Invitation(
+                    id=venue.get_assignment_id(committee_id, deployed=True),
+                    readers=[venue.id],
+                    writers=[venue.id],
+                    signatures=[venue.id],
+                    invitees=[venue.id],
+                    edge={
+                        'readers': [venue.id],
+                        'writers': [venue.id],
+                        'signatures': [venue.id],
+                        'head': { 'param': { 'type': 'profile' } },
+                        'tail': { 'param': { 'type': 'profile' } },
+                        'weight': { 'param': { 'minimum': -1 } }
+                    }
+                )
+            )
+
+        openreview_client.post_edge(Edge(
+            invitation=venue.get_assignment_id(venue.get_senior_area_chairs_id(), deployed=True),
+            head='~AreaChair_Venue1',
+            tail='~SeniorAreaChair_Venue1',
+            weight=1,
+            readers=[venue.id],
+            writers=[venue.id],
+            signatures=[venue.id]
+        ))
+
+        notes = venue.get_submissions(sort='number:asc')
+        assert len(notes) == 3
+        conflict_id = venue.get_conflict_score_id(venue.get_area_chairs_id())
+
+        venue.setup_committee_matching(committee_id=venue.get_area_chairs_id(), compute_conflicts=True)
+
+        assert openreview_client.get_edges_count(invitation=conflict_id) == 2
+        assert [edge.head for edge in openreview_client.get_edges(invitation=conflict_id, tail='~AreaChair_Venue1')] == [notes[0].id]
+        assert [edge.head for edge in openreview_client.get_edges(invitation=conflict_id, tail='ac2_venue@umass.edu')] == [notes[2].id]
+
+        openreview_client.post_edge(Edge(
+            invitation=venue.get_assignment_id(venue.get_program_chairs_id(), deployed=True),
+            head='~SeniorAreaChair_Venue1',
+            tail='~ProgramChair_Venue1',
+            weight=1,
+            readers=[venue.id],
+            writers=[venue.id],
+            signatures=[venue.id]
+        ))
+
+        venue.setup_committee_matching(committee_id=venue.get_area_chairs_id(), compute_conflicts=True)
+
+        assert openreview_client.get_edges_count(invitation=conflict_id) == 3
+        assert sorted(edge.head for edge in openreview_client.get_edges(invitation=conflict_id, tail='~AreaChair_Venue1')) == sorted([notes[0].id, notes[1].id])
+        assert [edge.head for edge in openreview_client.get_edges(invitation=conflict_id, tail='ac2_venue@umass.edu')] == [notes[2].id]
 

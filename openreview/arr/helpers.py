@@ -49,7 +49,6 @@ from openreview.stages.arr_content import (
 from openreview.stages.default_content import comment_v2
 
 class ARRWorkflow(object):
-    UPDATE_WAIT_TIME = 5000
     DEFAULT_AUTHOR_RESPONSE_EXTENSION_CRON = '0 */12 * * *'
     CONFIGURATION_INVITATION_CONTENT = {
         "form_expiration_date": {
@@ -992,7 +991,7 @@ class ARRWorkflow(object):
                 super_invitation_id=f"{self.venue_id}/-/Review_Rating",
                 stage_arguments={
                     'name': 'Review_Issue_Report',
-                    'reply_to': openreview.stages.CustomStage.ReplyTo.REVIEWS,
+                    'reply_to': 'Official_Review',
                     'source': openreview.stages.CustomStage.Source.ALL_SUBMISSIONS,
                     'invitees': [openreview.stages.CustomStage.Participants.AUTHORS],
                     'readers': [
@@ -1013,7 +1012,7 @@ class ARRWorkflow(object):
                 super_invitation_id=f"{self.venue_id}/-/Meta-Review_Issue_Report",
                 stage_arguments={
                     'name': 'Meta-Review_Issue_Report',
-                    'reply_to': openreview.stages.CustomStage.ReplyTo.METAREVIEWS,
+                    'reply_to': 'Meta_Review',
                     'source': openreview.stages.CustomStage.Source.ALL_SUBMISSIONS,
                     'invitees': [openreview.stages.CustomStage.Participants.AUTHORS],
                     'readers': [
@@ -1081,7 +1080,7 @@ class ARRWorkflow(object):
                 super_invitation_id=f"{self.venue_id}/-/Great_or_Irresponsible_Reviewer_Report",
                 stage_arguments={
                     'name': 'Great_or_Irresponsible_Reviewer_Report',
-                    'reply_to': openreview.stages.CustomStage.ReplyTo.REVIEWS,
+                    'reply_to': 'Official_Review',
                     'source': openreview.stages.CustomStage.Source.ALL_SUBMISSIONS,
                     'invitees': [
                         openreview.stages.CustomStage.Participants.SENIOR_AREA_CHAIRS_ASSIGNED,
@@ -1103,7 +1102,7 @@ class ARRWorkflow(object):
                 super_invitation_id=f"{self.venue_id}/-/Great_or_Irresponsible_AC_Report",
                 stage_arguments={
                     'name': 'Great_or_Irresponsible_AC_Report',
-                    'reply_to': openreview.stages.CustomStage.ReplyTo.METAREVIEWS,
+                    'reply_to': 'Meta_Review',
                     'source': openreview.stages.CustomStage.Source.ALL_SUBMISSIONS,
                     'invitees': [
                         openreview.stages.CustomStage.Participants.SENIOR_AREA_CHAIRS_ASSIGNED
@@ -1374,7 +1373,6 @@ class ARRWorkflow(object):
                 stage.set_stage(
                     self.client, self.client_v2, self.venue, self.invitation_builder, self.request_form_id
                 )
-                time.sleep(ARRStage.UPDATE_WAIT_TIME)
 
 
 class ARRStage(object):
