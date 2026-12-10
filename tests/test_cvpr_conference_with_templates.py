@@ -67,9 +67,6 @@ def llm_mock():
                 # a provider that leaves the cached tokens out of prompt_tokens
                 usage = { 'prompt_tokens': 50, 'completion_tokens': 20, 'total_tokens': 70, 'prompt_tokens_details': { 'cached_tokens': 80 } }
             content = f'Answer from the LLM mock to: {question}'
-            # answers with the text of the placeholder, as an LLM asked to repeat it would
-            if '[placeholder]' in question:
-                content = 'Thinking...'
             # answers with more than the maximum length of a message
             if '[long]' in question:
                 content += '\n\n' + 'a' * 25000
@@ -934,9 +931,8 @@ class TestCVPRConferenceWithTemplates():
                     'thecvf.com/CVPR/2027/Conference/AI_Review_Assistant',
                     anon_group.id
                 ]
-                # the model, the request state, the tokens and the cost stored in each answer are readable by the
-                # venue only
-                for field in ['llm_model', 'gateway_request_status', 'tokens_spent', 'cost_in_dollars']:
+                # the model, the tokens and the cost stored in each answer are readable by the venue only
+                for field in ['llm_model', 'tokens_spent', 'cost_in_dollars']:
                     assert chat_invitation.edit['note']['content'][field]['readers'] == ['thecvf.com/CVPR/2027/Conference']
 
         assert len(openreview_client.get_all_invitations(invitation='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')) == 26
@@ -1319,10 +1315,11 @@ class TestCVPRConferenceWithTemplates():
             return get_reply(anon_group_id, message_edit)
 
         # runs the process of the message again, as the API does when a run is interrupted, e.g. when the worker
-        # restarts; the chats run the process_script of their super invitation the same way
-        def run_process_again(anon_group_id, message_edit):
+        # restarts; the chats run the process_script of their super invitation the same way, which can be given, e.g.
+        # with a setting missing
+        def run_process_again(anon_group_id, message_edit, super_invitation=None):
             chat_invitation = openreview_client.get_invitation(f'{anon_group_id}/-/LLM_Interaction')
-            super_invitation = openreview_client.get_invitation(chat_invitation.invitations[0])
+            super_invitation = super_invitation or openreview_client.get_invitation(chat_invitation.invitations[0])
             funcs = { 'openreview': openreview, 'datetime': datetime, 're': re, 'base64': base64, 'requests': requests, 'super_invitation': super_invitation }
             exec(super_invitation.content['process_script']['value'], funcs)
             funcs['process'](openreview_client, openreview_client.get_note_edit(message_edit['id']), chat_invitation)
@@ -1534,6 +1531,20 @@ class TestCVPRConferenceWithTemplates():
         ]
         assert messages[-1]['content'][-1]['text'] == 'Which metrics are reported?'
 
+        # a run that fails before the request leaves the placeholder as it is, and the API runs the process again,
+        # which answers in the same reply
+        set_chat_scripts(no_script, no_script)
+        _, _, message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'What is the main limitation?')
+        helpers.await_queue_edit(openreview_client, edit_id=message_edit['id'])
+        set_chat_scripts(chat_invitation.preprocess, chat_invitation.process)
+        super_invitation_without_key = openreview_client.get_invitation(chat_invitation.invitations[0])
+        del super_invitation_without_key.content['llm_api_key']
+        with pytest.raises(openreview.OpenReviewException, match=r'The LLM key, URL or prompt is missing'):
+            run_process_again(new_anon_group_id, message_edit, super_invitation=super_invitation_without_key)
+        assert get_reply(new_anon_group_id, message_edit).content['message']['value'] == 'Thinking...'
+        run_process_again(new_anon_group_id, message_edit)
+        assert get_reply(new_anon_group_id, message_edit).content['message']['value'] == 'Answer from the LLM mock to: What is the main limitation?'
+
         # the messages have a maximum length, and a longer answer is cut off to fit
         with pytest.raises(openreview.OpenReviewException, match=r'must NOT have more than 20000 characters'):
             ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'a' * 20001)
@@ -1629,37 +1640,28 @@ class TestCVPRConferenceWithTemplates():
         assert len(llm_mock['requests']) == requests_count
         get_reply(anon_group_id, message_edit)
 
-        # an answer that reads like the placeholder is an answer too: a run after an interruption does not call the
-        # gateway again, and the committee member can send the next message
-        _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 2, 'Reviewer_', 'Reply with the placeholder text [placeholder]')
-        answer = get_answer(anon_group_id, message_edit)
-        assert answer.content['message']['value'] == 'Thinking...'
-        requests_count = len(llm_mock['requests'])
-        run_process_again(anon_group_id, message_edit)
-        assert len(llm_mock['requests']) == requests_count
-        assert get_reply(anon_group_id, message_edit).content['message']['value'] == 'Thinking...'
-
         # the gateway fails with a server error, which can come after the model answered, so the gateway may have
-        # charged it: the committee member gets the apology and the request stays marked as sent, so a run after an
-        # interruption does not send it again
+        # charged it: the committee member gets the apology, so a run after an interruption does not send it again
         _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 2, 'Reviewer_', 'Which baselines are compared? [error]')
         helpers.await_queue_edit(openreview_client, edit_id=message_edit['id'], error=True)
         reply = get_reply(anon_group_id, message_edit)
         assert reply.content['message']['value'] == 'Sorry, I could not answer this message. Please try again later.'
-        assert reply.content['gateway_request_status']['value'] == 'sent'
+        # the error has its own name, so the API does not run the process again
+        process_error = openreview_client.get_process_logs(id=message_edit['id'])[0]['error']
+        assert process_error['name'] == 'LLMGatewayError'
+        assert process_error['message'] == 'LLM gateway error 500'
 
         requests_count = len(llm_mock['requests'])
         run_process_again(anon_group_id, message_edit)
         assert len(llm_mock['requests']) == requests_count
         assert get_reply(anon_group_id, message_edit).content['message']['value'] == 'Sorry, I could not answer this message. Please try again later.'
 
-        # the gateway rejects the request, e.g. a rate limit, so it was not charged: the request is marked as failed,
-        # and it is not sent again either
+        # the gateway rejects the request, e.g. a rate limit: the committee member gets the apology too, and the
+        # request is not sent again either
         _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 2, 'Reviewer_', 'Which baselines are compared? [rejected]')
         helpers.await_queue_edit(openreview_client, edit_id=message_edit['id'], error=True)
         reply = get_reply(anon_group_id, message_edit)
         assert reply.content['message']['value'] == 'Sorry, I could not answer this message. Please try again later.'
-        assert reply.content['gateway_request_status']['value'] == 'failed'
         # the error of the gateway quotes the key, the process log does not
         process_log = '\n'.join(openreview_client.get_process_logs(id=message_edit['id'])[0]['log'])
         assert 'Rate limit exceeded for the key ***' in process_log
@@ -1672,24 +1674,18 @@ class TestCVPRConferenceWithTemplates():
         _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 2, 'Reviewer_', 'Which baselines are compared?')
         answer = get_answer(anon_group_id, message_edit)
         assert answer.content['message']['value'] == 'Answer from the LLM mock to: Which baselines are compared?'
-        # the answer that reads like the placeholder stays in the chat history
-        messages = llm_mock['requests'][-1]['body']['messages']
-        placeholder_index = messages.index({ 'role': 'user', 'content': 'Reply with the placeholder text [placeholder]' })
-        assert messages[placeholder_index + 1] == { 'role': 'assistant', 'content': 'Thinking...' }
-        assert answer.content['gateway_request_status']['value'] == 'answered'
         assert answer.content['tokens_spent']['value'] == 120
 
         # the gateway answers, so it charges the request, but the run fails before saving the answer: a run after
         # the interruption does not send the request again, the committee member can ask again
         _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 2, 'Reviewer_', 'Which hyperparameters matter most? [lost]')
         helpers.await_queue_edit(openreview_client, edit_id=message_edit['id'], error=True)
+        assert openreview_client.get_process_logs(id=message_edit['id'])[0]['error']['message'] == 'The LLM gateway request failed: JSONDecodeError'
         requests_count = len(llm_mock['requests'])
         run_process_again(anon_group_id, message_edit)
         assert len(llm_mock['requests']) == requests_count
         reply = get_reply(anon_group_id, message_edit)
         assert reply.content['message']['value'] == 'Sorry, I could not answer this message. Please try again later.'
-        # the request stays marked as sent without tokens, so the venue can find the requests with an unknown usage
-        assert reply.content['gateway_request_status']['value'] == 'sent'
         assert reply.content['tokens_spent'].get('value') is None
 
         # a review can carry instructions meant for the LLM, e.g. text that tries to close its element and pass for

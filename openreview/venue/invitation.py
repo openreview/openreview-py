@@ -2561,21 +2561,8 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                                     },
                                     'readers': [venue_id]
                                 },
-                                # sent before the request to the gateway, then answered or failed, so a run of the
-                                # process after an interruption does not send a request that may have been charged
-                                'gateway_request_status': {
-                                    'order': 3,
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'enum': ['sent', 'failed', 'answered'],
-                                            'optional': True
-                                        }
-                                    },
-                                    'readers': [venue_id]
-                                },
                                 'tokens_spent': {
-                                    'order': 4,
+                                    'order': 3,
                                     'value': {
                                         'param': {
                                             'type': 'integer',
@@ -2586,7 +2573,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                                     'readers': [venue_id]
                                 },
                                 'cost_in_dollars': {
-                                    'order': 5,
+                                    'order': 4,
                                     'value': {
                                         'param': {
                                             'type': 'float',

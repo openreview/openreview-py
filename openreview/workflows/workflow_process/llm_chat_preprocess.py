@@ -23,11 +23,7 @@ def process(client, edit, invitation):
         return
 
     latest_note = latest_notes[0]
-    answered = False
-    if latest_note.signatures[0] == assistant_id:
-        # an answer can read like the placeholder, e.g. when the committee member asked for that text, but the reply
-        # records the answered request
-        answered = latest_note.content['message']['value'] != THINKING_MESSAGE or latest_note.content.get('gateway_request_status', {}).get('value') == 'answered'
+    answered = latest_note.signatures[0] == assistant_id and latest_note.content['message']['value'] != THINKING_MESSAGE
 
     now = openreview.tools.datetime_millis(datetime.datetime.now())
     if not answered and now - latest_note.tcdate < PENDING_TIMEOUT:

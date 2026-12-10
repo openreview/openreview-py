@@ -59,10 +59,10 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             return None
         return float(headers['x-litellm-response-cost-original']) - float(headers.get('x-litellm-response-cost-discount-amount') or 0) + float(headers.get('x-litellm-response-cost-margin-amount') or 0)
 
-    def save_reply(reply_edit, message, gateway_request_status=None, llm_model=None, tokens_spent=None, cost_in_dollars=None):
+    def save_reply(reply_edit, message, llm_model=None, tokens_spent=None, cost_in_dollars=None):
         # the invitation makes the fields other than the message readable by the venue only. The edit is replaced, so
         # each save sends all of the content of the reply
-        fields = { 'gateway_request_status': gateway_request_status, 'llm_model': llm_model, 'tokens_spent': tokens_spent, 'cost_in_dollars': cost_in_dollars }
+        fields = { 'llm_model': llm_model, 'tokens_spent': tokens_spent, 'cost_in_dollars': cost_in_dollars }
         reply_edit.note.content = {
             'message': { 'value': message },
             **{ name: { 'value': value } for name, value in fields.items() if value is not None }
@@ -182,72 +182,27 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         # - the links of the TeX formulas
         return text.replace('\\href', 'href')
 
-    def request_answer(reply_edit, model, body, api_key, base_url):
-        nonlocal gateway_request
-
-        # saved before the request, so a run of this process after an interruption knows the gateway may have
-        # charged it
-        save_reply(reply_edit, THINKING_MESSAGE, gateway_request_status='sent')
-        gateway_request = 'sent'
-
-        try:
-            response = requests.post(
-                f'{base_url.rstrip("/")}/chat/completions',
-                headers={
-                    'Authorization': f'Bearer {api_key}',
-                    'content-type': 'application/json'
-                },
-                json=body,
-                timeout=REQUEST_TIMEOUT
-            )
-        except requests.exceptions.RequestException as e:
-            # e.g. a timeout: the gateway may have charged the request, it stays sent
-            print('The LLM gateway request failed:', repr(e)[:MAX_LOGGED_ERROR_LENGTH])
-            raise openreview.OpenReviewException(f'The LLM gateway request failed: {type(e).__name__}')
-
+    def request_answer(body, api_key, base_url):
+        response = requests.post(
+            f'{base_url.rstrip("/")}/chat/completions',
+            headers={
+                'Authorization': f'Bearer {api_key}',
+                'content-type': 'application/json'
+            },
+            json=body,
+            timeout=REQUEST_TIMEOUT
+        )
         if not response.ok:
             # the error can quote the key, e.g. a rate limit of the key
             print(f'LLM gateway error {response.status_code}:', response.text.replace(api_key, '***')[:MAX_LOGGED_ERROR_LENGTH])
-            # the gateway rejected the request, e.g. a wrong key or a rate limit, so it was not charged; a server
-            # error can come from a proxy after the model answered, so that request stays sent
-            if response.status_code < 500:
-                gateway_request = 'failed'
-            raise openreview.OpenReviewException(f'LLM gateway error {response.status_code}')
+        response.raise_for_status()
+        return response
 
-        result = response.json()
-        usage = { 'model': result.get('model', model), **(result.get('usage') or {}) }
-        cost = get_cost(response.headers)
-        print('LLM usage:', usage, 'cost:', cost)
-        return result, usage, cost
-
-    def get_answer(reply_edit):
-        # the settings of the chats: the wrapper of the chat passes in the super invitation it reads the script from
-        api_key = super_invitation.get_content_value('llm_api_key')
-        base_url = super_invitation.get_content_value('llm_base_url')
-        prompt = super_invitation.get_content_value('llm_prompt')
-        show_usage = super_invitation.get_content_value('llm_show_usage', False)
-        if not api_key or not base_url or not prompt:
-            raise openreview.OpenReviewException('The LLM key, URL or prompt is missing, set them with the LLM_Interaction/Settings invitation')
-
-        # the chat's own model and token limit, copied from the super invitation when the chat was created
-        model = invitation.get_content_value('llm_model') or super_invitation.get_content_value('llm_model', 'claude-sonnet-4-6')
-        token_limit = invitation.get_content_value('llm_token_limit')
-        if token_limit is None:
-            token_limit = super_invitation.get_content_value('llm_token_limit')
-        print(f'model of the chat: {model}')
-
-        used_tokens = 0
-        if token_limit is not None:
-            # the tokens of the answers in this chat, the committee member's chat about the submission; the replies
-            # without usage, like the placeholder, have no value
-            used_tokens = sum(note.content.get('tokens_spent', {}).get('value') or 0 for note in assistant_notes)
-            print(f'tokens used in the chat: {used_tokens} of {token_limit}')
-            if used_tokens >= token_limit:
-                return LIMIT_MESSAGE, None, None, None
-
+    def get_request_body():
+        # the request for the message, or None when the committee member can not read the submission
         context = get_context(super_invitation)
         if context is None:
-            return UNAVAILABLE_MESSAGE, None, None, None
+            return None
 
         # the conversation up to and including the message being answered, oldest first: each earlier message with its
         # answer, which is saved after a later message when two messages are sent at the same time, and without the
@@ -258,17 +213,11 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             if note.signatures[0] == assistant_id:
                 continue
             reply = chat_replies.get(note.id)
+            # the answer without the usage line, the last match since the answer can have its own horizontal rules; the
+            # placeholder, the apology and the fixed replies are not answers
             previous_answer = None
-            if reply:
-                # an answer can read like the placeholder or the apology, e.g. when the committee member asked for that
-                # text, so the state of the request recorded in the reply decides; the replies without a request, like
-                # the limit message, and the answers of the chats created before gateway_request_status only have
-                # their text
-                request_state = reply.content.get('gateway_request_status', {}).get('value')
-                reply_text = reply.content['message']['value']
-                if request_state == 'answered' or (request_state is None and reply_text not in (THINKING_MESSAGE, ERROR_MESSAGE, LIMIT_MESSAGE, UNAVAILABLE_MESSAGE)):
-                    # without the usage line, the last match since the answer can have its own horizontal rules
-                    previous_answer = reply_text.rsplit(USAGE_PREFIX, 1)[0]
+            if reply and reply.content['message']['value'] not in (THINKING_MESSAGE, ERROR_MESSAGE, LIMIT_MESSAGE, UNAVAILABLE_MESSAGE):
+                previous_answer = reply.content['message']['value'].rsplit(USAGE_PREFIX, 1)[0]
             if note.id != edit.note.id and previous_answer in (REFUSAL_MESSAGE, EMPTY_MESSAGE):
                 continue
             messages.append({ 'role': 'user', 'content': note.content.get('message', {}).get('value', '') })
@@ -296,7 +245,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
                 messages[-1]['content'] = [{ 'type': 'text', 'text': messages[-1]['content'] }]
             messages[-1]['content'][-1]['cache_control'] = cache_control
 
-        body = {
+        return {
             'model': model,
             # the OpenAI reasoning models reject max_tokens; LiteLLM maps max_completion_tokens to the max_tokens of
             # Claude and the max_output_tokens of Gemini
@@ -308,7 +257,12 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             'drop_params': True
         }
 
-        result, usage, cost = request_answer(reply_edit, model, body, api_key, base_url)
+    def get_answer(response):
+        # the answer to post from the response of the gateway, with its usage and cost
+        result = response.json()
+        usage = { 'model': result.get('model', model), **(result.get('usage') or {}) }
+        cost = get_cost(response.headers)
+        print('LLM usage:', usage, 'cost:', cost)
 
         choice = result['choices'][0]
         message = choice.get('message') or {}
@@ -332,11 +286,11 @@ Do not include images, HTML or links in your answers, they are shown as plain te
 
         footer = ''
         if show_usage and token_limit:
-            used_tokens += count_tokens(usage)
-            percent = used_tokens * 100 / token_limit
+            total_tokens = used_tokens + count_tokens(usage)
+            percent = total_tokens * 100 / token_limit
             footer = USAGE_FOOTER.format(
                 percent=f'{percent:.0f}%' if percent >= 1 else 'less than 1%',
-                used=used_tokens,
+                used=total_tokens,
                 limit=token_limit
             )
 
@@ -348,36 +302,23 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             cut_off = True
         if cut_off:
             answer += CUT_OFF_NOTE
-        return answer + footer, model, usage, cost
+        return answer + footer, usage, cost
 
     # the messages and the replies of the chat, read once, before this run posts its reply; the replies of the
-    # assistant record the state of their request and their usage
+    # assistant record their usage
     chat_notes = client.get_all_notes(invitation=invitation.id, sort='tcdate:asc')
     assistant_notes = [note for note in chat_notes if note.signatures[0] == assistant_id]
     # the reply of the assistant to each message
     chat_replies = { note.replyto: note for note in assistant_notes }
 
     # the reply of an earlier run of this process to the message, the API runs a process again when it fails or is
-    # interrupted
+    # interrupted: the placeholder means that run stopped before the answer or the apology replaced it, e.g. it failed
+    # before the request, so the message is answered in the same reply; any other text ends the message
     reply = chat_replies.get(edit.note.id)
     if reply:
-        previous_request = reply.content.get('gateway_request_status', {}).get('value')
-        # an answer can read like the placeholder or the apology, e.g. when the committee member asked for that
-        # text, so the state of the request decides; the chats created before gateway_request_status only have the
-        # text
-        if previous_request == 'answered' or (previous_request is None and reply.content['message']['value'] not in (THINKING_MESSAGE, ERROR_MESSAGE)):
+        if reply.content['message']['value'] != THINKING_MESSAGE:
             print('the message is answered already, exiting...')
             return
-        if previous_request in ('sent', 'failed'):
-            # an earlier run called the gateway, which may have charged the request, or rejected it: the request is
-            # not sent again, so failing runs do not repeat it, and the committee member can ask again
-            print(f'the request of an earlier run was {previous_request}, it is not sent again, exiting...')
-            if reply.content['message']['value'] != ERROR_MESSAGE:
-                # the placeholder of a run that stopped after sending the request: the usage is only saved with the
-                # answer or the apology
-                save_reply(client.get_note_edits(note_id=reply.id)[0], ERROR_MESSAGE, gateway_request_status=previous_request)
-            return
-        # the answer goes in the same reply, so the message keeps one reply
         reply_edit = client.get_note_edits(note_id=reply.id)[0]
     else:
         # the response is the saved edit, the one the answer re-posts
@@ -392,24 +333,55 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             )
         ))
 
-    # the state of the request to the gateway in this run: not sent, sent or failed
-    gateway_request = None
-    try:
-        answer, model, usage, cost = get_answer(reply_edit)
-    except Exception:
-        save_reply(reply_edit, ERROR_MESSAGE, gateway_request_status=gateway_request)
-        raise
+    # the settings of the chats: the wrapper of the chat passes in the super invitation it reads the script from
+    api_key = super_invitation.get_content_value('llm_api_key')
+    base_url = super_invitation.get_content_value('llm_base_url')
+    prompt = super_invitation.get_content_value('llm_prompt')
+    show_usage = super_invitation.get_content_value('llm_show_usage', False)
+    if not api_key or not base_url or not prompt:
+        raise openreview.OpenReviewException('The LLM key, URL or prompt is missing, set them with the LLM_Interaction/Settings invitation')
 
-    if not usage:
-        # the limit and unavailable messages, without a request
-        save_reply(reply_edit, answer)
+    # the chat's own model and token limit, copied from the super invitation when the chat was created
+    model = invitation.get_content_value('llm_model') or super_invitation.get_content_value('llm_model', 'claude-sonnet-4-6')
+    token_limit = invitation.get_content_value('llm_token_limit')
+    if token_limit is None:
+        token_limit = super_invitation.get_content_value('llm_token_limit')
+    print(f'model of the chat: {model}')
+
+    # the tokens of the answers in this chat, the committee member's chat about the submission; the replies without
+    # usage, like the placeholder, have no value
+    used_tokens = sum(note.content.get('tokens_spent', {}).get('value') or 0 for note in assistant_notes)
+    if token_limit is not None:
+        print(f'tokens used in the chat: {used_tokens} of {token_limit}')
+        if used_tokens >= token_limit:
+            save_reply(reply_edit, LIMIT_MESSAGE)
+            return
+
+    body = get_request_body()
+    if body is None:
+        save_reply(reply_edit, UNAVAILABLE_MESSAGE)
         return
+
+    # an error before this point leaves the placeholder as it is: the API runs the process again, which answers in the
+    # same reply. From here the gateway may charge the request, so an error replaces the placeholder with the apology
+    # and a run after this one does not send the request again
+    try:
+        answer, usage, cost = get_answer(request_answer(body, api_key, base_url))
+    except Exception as e:
+        print('The LLM gateway request failed:', repr(e)[:MAX_LOGGED_ERROR_LENGTH])
+        save_reply(reply_edit, ERROR_MESSAGE)
+        status_code = e.response.status_code if isinstance(e, requests.exceptions.HTTPError) else None
+        # running the process again would do nothing, and the API does not retry an error with its own name
+        raise openreview.OpenReviewException({
+            'name': 'LLMGatewayError',
+            'message': f'LLM gateway error {status_code}' if status_code else f'The LLM gateway request failed: {type(e).__name__}'
+        }) from e
 
     tokens_spent = count_tokens(usage)
     try:
-        save_reply(reply_edit, answer, gateway_request_status='answered', llm_model=model, tokens_spent=tokens_spent, cost_in_dollars=cost)
+        save_reply(reply_edit, answer, llm_model=model, tokens_spent=tokens_spent, cost_in_dollars=cost)
     except Exception:
         # the gateway charged the answer but it can not be saved: the apology records its usage, so it counts towards
-        # the limit, and the request stays sent, so a run after this one does not send it again
-        save_reply(reply_edit, ERROR_MESSAGE, gateway_request_status='sent', llm_model=model, tokens_spent=tokens_spent, cost_in_dollars=cost)
+        # the limit, and replaces the placeholder, so a run after this one does not send the request again
+        save_reply(reply_edit, ERROR_MESSAGE, llm_model=model, tokens_spent=tokens_spent, cost_in_dollars=cost)
         raise
