@@ -3,8 +3,6 @@ def process(client, edit, invitation):
     MAX_TOKENS = 16000
     # the request is abandoned after this time, and the gateway may still charge it
     REQUEST_TIMEOUT = 180
-    # the PDF is sent base64 encoded and the request must stay under the 32MB request limit
-    MAX_PDF_BYTES = 20 * 1024 * 1024
     # the length of the error body of the gateway printed in the process logs; the error raised does not include it
     MAX_LOGGED_ERROR_LENGTH = 1000
 
@@ -95,7 +93,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
 
     def get_context(super_invitation):
         # the context of the chat: the PDF, the metadata and the forum replies that the committee member can read, or
-        # None when they can not read the submission or its PDF, or the PDF is too large to send
+        # None when they can not read the submission or its PDF
         member_client = openreview.api.OpenReviewClient(baseurl=client.baseurl, token=client.token)
         member_client.impersonate(edit.signatures[0])
         try:
@@ -108,10 +106,6 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         except openreview.OpenReviewException as e:
             # e.g. the chats were activated before the submissions were released to the committee
             print('The committee member can not read the submission or its PDF:', e)
-            return None
-
-        if len(pdf) > MAX_PDF_BYTES:
-            print(f'The submission PDF is too large to send: {len(pdf)} bytes')
             return None
 
         context = [

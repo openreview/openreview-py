@@ -1556,21 +1556,6 @@ class TestCVPRConferenceWithTemplates():
         run_process_again(new_anon_group_id, message_edit)
         assert get_reply(new_anon_group_id, message_edit).content['message']['value'] == 'Answer from the LLM mock to: What is the main limitation?'
 
-        # a PDF over the maximum size is not sent either, e.g. with a maximum of 1 KB: the assistant says the submission
-        # is not available, without calling the LLM
-        set_chat_scripts(no_script, no_script)
-        _, _, message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Which section is the longest?')
-        helpers.await_queue_edit(openreview_client, edit_id=message_edit['id'])
-        set_chat_scripts(chat_invitation.preprocess, chat_invitation.process)
-        super_invitation_small_pdf = openreview_client.get_invitation(chat_invitation.invitations[0])
-        process_script = super_invitation_small_pdf.content['process_script']['value']
-        assert 'MAX_PDF_BYTES = 20 * 1024 * 1024' in process_script
-        super_invitation_small_pdf.content['process_script']['value'] = process_script.replace('MAX_PDF_BYTES = 20 * 1024 * 1024', 'MAX_PDF_BYTES = 1024')
-        requests_count = len(llm_mock['requests'])
-        run_process_again(new_anon_group_id, message_edit, super_invitation=super_invitation_small_pdf)
-        assert get_reply(new_anon_group_id, message_edit).content['message']['value'] == 'The submission is not available to you yet, so the AI assistant cannot answer questions about it.'
-        assert len(llm_mock['requests']) == requests_count
-
         # the messages have a maximum length, and a longer answer is cut off to fit
         with pytest.raises(openreview.OpenReviewException, match=r'must NOT have more than 20000 characters'):
             ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'a' * 20001)
