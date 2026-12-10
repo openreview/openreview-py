@@ -62,9 +62,6 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             return None
         return float(headers['x-litellm-response-cost-original']) - float(headers.get('x-litellm-response-cost-discount-amount') or 0) + float(headers.get('x-litellm-response-cost-margin-amount') or 0)
 
-    def get_content_values(reply):
-        return { name: field.get('value') for name, field in reply.content.items() if name != 'message' and isinstance(field, dict) }
-
     def save_reply(reply_edit, message, content=None):
         # the invitation makes the fields other than the message readable by the venue only, the usage details are in
         # the process logs; the chats created before a field was added to the invitation do not have it. The edit is
@@ -78,32 +75,6 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         reply_edit.note.id = None
         client.post_edit(reply_edit)
 
-    def get_used_tokens(replies):
-        # the tokens of the answers in this chat, the committee member's chat about the submission; the replies
-        # without usage, like the placeholder, do not have the field
-        return sum(reply.content.get('tokens_spent', {}).get('value') or 0 for reply in replies)
-
-    # the state of a reply of the assistant: an answer can read like the placeholder, the apology or the wait message,
-    # e.g. when the committee member asked for that text, so the state of the request recorded in the reply decides;
-    # the replies without a request, like the limit message, and the answers of the chats created before
-    # gateway_request_status only have their text
-    def get_request_state(reply):
-        return reply.content.get('gateway_request_status', {}).get('value')
-
-    def is_pending(reply):
-        return reply.content['message']['value'] == THINKING_MESSAGE and get_request_state(reply) != 'answered'
-
-    def is_answer(reply):
-        request_state = get_request_state(reply)
-        return request_state == 'answered' or (request_state is None and reply.content['message']['value'] not in (THINKING_MESSAGE, ERROR_MESSAGE, LIMIT_MESSAGE, UNAVAILABLE_MESSAGE, WAIT_MESSAGE))
-
-    def is_wait_reply(reply):
-        return get_request_state(reply) is None and reply.content['message']['value'] == WAIT_MESSAGE
-
-    def without_usage(message):
-        # the last match, since the answer can have its own horizontal rules
-        return message.rsplit(USAGE_PREFIX, 1)[0]
-
     def get_pending_message(chat_notes, chat_replies):
         # an earlier message of the chat still waiting for its answer; both runs of two messages sent at the same time
         # order them the same way, by creation date and then by id, so one of them is answered
@@ -115,7 +86,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             if note.signatures[0] == assistant_id or (note.tcdate, note.id) >= (message.tcdate, message.id) or now - note.tcdate >= PENDING_TIMEOUT:
                 continue
             reply = chat_replies.get(note.id)
-            if not reply or is_pending(reply):
+            if not reply or (reply.content['message']['value'] == THINKING_MESSAGE and reply.content.get('gateway_request_status', {}).get('value') != 'answered'):
                 return note
         return None
 
@@ -141,24 +112,6 @@ Do not include images, HTML or links in your answers, they are shown as plain te
     def format_fields(fields):
         return '\n'.join(f'<field name="{escape(name.replace("_", " ").capitalize(), attribute=True)}">{escape(value)}</field>' for name, value in fields.items())
 
-    def get_pdf(member_client, submission):
-        # streamed, so a PDF over the limit is not downloaded
-        response = requests.get(f'{member_client.baseurl}/attachment', params={ 'id': submission.id, 'name': 'pdf' }, headers=member_client.headers, stream=True, timeout=60)
-        try:
-            response.raise_for_status()
-            if int(response.headers.get('Content-Length') or 0) > MAX_PDF_BYTES:
-                print(f'The submission PDF is too large to attach: {response.headers.get("Content-Length")} bytes')
-                return None
-            pdf = bytearray()
-            for chunk in response.iter_content(chunk_size=1024 * 1024):
-                pdf.extend(chunk)
-                if len(pdf) > MAX_PDF_BYTES:
-                    print(f'The submission PDF is too large to attach: more than {MAX_PDF_BYTES} bytes')
-                    return None
-            return bytes(pdf)
-        finally:
-            response.close()
-
     def get_context(super_invitation):
         # the context of the chat: the PDF, the metadata and the forum replies that the committee member can read, or
         # None when they can not read the submission
@@ -175,8 +128,10 @@ Do not include images, HTML or links in your answers, they are shown as plain te
 
         if submission.content.get('pdf', {}).get('value'):
             try:
-                pdf = get_pdf(member_client, submission)
-                if pdf:
+                pdf = member_client.get_attachment('pdf', id=submission.id)
+                if len(pdf) > MAX_PDF_BYTES:
+                    print(f'The submission PDF is too large to attach: {len(pdf)} bytes')
+                else:
                     context.append({
                         'type': 'file',
                         'file': {
@@ -307,7 +262,9 @@ Do not include images, HTML or links in your answers, they are shown as plain te
 
         used_tokens = 0
         if token_limit is not None:
-            used_tokens = get_used_tokens(assistant_notes)
+            # the tokens of the answers in this chat, the committee member's chat about the submission; the replies
+            # without usage, like the placeholder, have no value
+            used_tokens = sum(note.content.get('tokens_spent', {}).get('value') or 0 for note in assistant_notes)
             print(f'tokens used in the chat: {used_tokens} of {token_limit}')
             if used_tokens >= token_limit:
                 return LIMIT_MESSAGE, None, None, None
@@ -325,16 +282,26 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             if note.signatures[0] == assistant_id:
                 continue
             reply = chat_replies.get(note.id)
-            if reply and is_wait_reply(reply):
-                continue
-            answered = reply is not None and is_answer(reply)
-            if note.id != edit.note.id and answered and without_usage(reply.content['message']['value']) in (REFUSAL_MESSAGE, EMPTY_MESSAGE):
+            previous_answer = None
+            if reply:
+                # an answer can read like the placeholder, the apology or the wait message, e.g. when the committee
+                # member asked for that text, so the state of the request recorded in the reply decides; the replies
+                # without a request, like the limit message, and the answers of the chats created before
+                # gateway_request_status only have their text
+                request_state = reply.content.get('gateway_request_status', {}).get('value')
+                reply_text = reply.content['message']['value']
+                if request_state is None and reply_text == WAIT_MESSAGE:
+                    continue
+                if request_state == 'answered' or (request_state is None and reply_text not in (THINKING_MESSAGE, ERROR_MESSAGE, LIMIT_MESSAGE, UNAVAILABLE_MESSAGE)):
+                    # without the usage line, the last match since the answer can have its own horizontal rules
+                    previous_answer = reply_text.rsplit(USAGE_PREFIX, 1)[0]
+            if note.id != edit.note.id and previous_answer in (REFUSAL_MESSAGE, EMPTY_MESSAGE):
                 continue
             messages.append({ 'role': 'user', 'content': note.content.get('message', {}).get('value', '') })
             if note.id == edit.note.id:
                 break
-            if answered:
-                messages.append({ 'role': 'assistant', 'content': without_usage(reply.content['message']['value']) })
+            if previous_answer is not None:
+                messages.append({ 'role': 'assistant', 'content': previous_answer })
 
         if messages and messages[0]['role'] == 'user':
             messages[0]['content'] = context + [{ 'type': 'text', 'text': messages[0]['content'] }]
@@ -420,7 +387,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
     # interrupted
     reply = chat_replies.get(edit.note.id)
     if reply:
-        previous_request = get_request_state(reply)
+        previous_request = reply.content.get('gateway_request_status', {}).get('value')
         # an answer can read like the placeholder or the apology, e.g. when the committee member asked for that
         # text, so the state of the request decides; the chats created before gateway_request_status only have the
         # text
@@ -433,7 +400,8 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             print(f'the request of an earlier run was {previous_request}, it is not sent again, exiting...')
             if reply.content['message']['value'] != ERROR_MESSAGE:
                 # the usage recorded by the earlier run is kept, the edit is replaced
-                save_reply(client.get_note_edits(note_id=reply.id)[0], ERROR_MESSAGE, get_content_values(reply))
+                reply_content = { name: field.get('value') for name, field in reply.content.items() if name != 'message' and isinstance(field, dict) }
+                save_reply(client.get_note_edits(note_id=reply.id)[0], ERROR_MESSAGE, reply_content)
             return
         # the answer goes in the same reply, so the message keeps one reply
         reply_edit = client.get_note_edits(note_id=reply.id)[0]
