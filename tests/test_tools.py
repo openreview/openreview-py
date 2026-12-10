@@ -1,5 +1,6 @@
 import openreview
 import pytest
+import math
 import datetime
 import random
 import types
@@ -1202,9 +1203,8 @@ class TestTools():
         assert openreview.tools.filter_publications_by_year(publications_without_content, 2015) == {'7'}
         assert openreview.tools.filter_publications_by_year(publications_without_content, 2016) == set()
 
-    def test_percentile_empty_data_raises(self):
-        with pytest.raises(ValueError, match="data must be non-empty"):
-            openreview.tools.percentile([], 50)
+    def test_percentile_empty_data_returns_nan(self):
+        assert math.isnan(openreview.tools.percentile([], 50))
 
     def test_percentile_single_element(self):
         assert openreview.tools.percentile([42], 0) == 42
