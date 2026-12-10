@@ -5,8 +5,6 @@ def process(client, edit, invitation):
     REQUEST_TIMEOUT = 180
     # the PDF is sent base64 encoded and the request must stay under the 32MB request limit
     MAX_PDF_BYTES = 20 * 1024 * 1024
-    # an earlier message still waiting for its answer after this time is considered lost, e.g. the process was interrupted
-    PENDING_TIMEOUT = 15 * 60 * 1000
     # the length of the error body of the gateway printed in the process logs; the error raised does not include it
     MAX_LOGGED_ERROR_LENGTH = 1000
 
@@ -14,7 +12,6 @@ def process(client, edit, invitation):
     ERROR_MESSAGE = 'Sorry, I could not answer this message. Please try again later.'
     LIMIT_MESSAGE = 'You have reached the usage limit of the AI assistant for this submission. Please contact the program chairs if you need to continue.'
     UNAVAILABLE_MESSAGE = 'The submission is not available to you yet, so the AI assistant cannot answer questions about it.'
-    WAIT_MESSAGE = 'Please wait for the answer to your previous message, then send this message again.'
     REFUSAL_MESSAGE = 'Sorry, I cannot help with this request.'
     EMPTY_MESSAGE = 'The AI assistant did not return an answer. Please rephrase your message and try again.'
     CUT_OFF_NOTE = '\n\n_The answer was cut off because it reached the maximum length._'
@@ -73,20 +70,6 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         # re-post the same edit so the reply note keeps its id
         reply_edit.note.id = None
         client.post_edit(reply_edit)
-
-    def get_pending_message():
-        # an earlier message of the chat still waiting for its answer; both runs of two messages sent at the same time
-        # order them the same way, by creation date and then by id, so one of them is answered. The message being
-        # answered is read from the chat for its creation date, edit.note does not have it
-        message = next(note for note in chat_notes if note.id == edit.note.id)
-        now = openreview.tools.datetime_millis(datetime.datetime.now())
-        for note in chat_notes:
-            if note.signatures[0] == assistant_id or (note.tcdate, note.id) >= (message.tcdate, message.id) or now - note.tcdate >= PENDING_TIMEOUT:
-                continue
-            reply = chat_replies.get(note.id)
-            if not reply or (reply.content['message']['value'] == THINKING_MESSAGE and reply.content.get('gateway_request_status', {}).get('value') != 'answered'):
-                return note
-        return None
 
     def escape(value, attribute=False):
         # the text of an element can not open or close another element
@@ -238,11 +221,6 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         return result, usage, cost
 
     def get_answer(reply_edit):
-        pending_message = get_pending_message()
-        if pending_message:
-            print(f'the earlier message {pending_message.id} is waiting for its answer, this message is not answered')
-            return WAIT_MESSAGE, None, None, None
-
         # the settings of the chats: the wrapper of the chat passes in the super invitation it reads the script from
         api_key = super_invitation.get_content_value('llm_api_key')
         base_url = super_invitation.get_content_value('llm_base_url')
@@ -272,9 +250,9 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             return UNAVAILABLE_MESSAGE, None, None, None
 
         # the conversation up to and including the message being answered, oldest first: each earlier message with its
-        # answer, which is saved after a later message when two messages are sent at the same time. The messages sent
-        # while another one was waiting for its answer are left out, they are sent again, and so are the refused and
-        # empty answers with their message, so a refused message does not make the next ones refused too
+        # answer, which is saved after a later message when two messages are sent at the same time, and without the
+        # answer it does not have yet. The refused and empty answers are left out with their message, so a refused
+        # message does not make the next ones refused too
         messages = []
         for note in chat_notes:
             if note.signatures[0] == assistant_id:
@@ -282,14 +260,12 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             reply = chat_replies.get(note.id)
             previous_answer = None
             if reply:
-                # an answer can read like the placeholder, the apology or the wait message, e.g. when the committee
-                # member asked for that text, so the state of the request recorded in the reply decides; the replies
-                # without a request, like the limit message, and the answers of the chats created before
-                # gateway_request_status only have their text
+                # an answer can read like the placeholder or the apology, e.g. when the committee member asked for that
+                # text, so the state of the request recorded in the reply decides; the replies without a request, like
+                # the limit message, and the answers of the chats created before gateway_request_status only have
+                # their text
                 request_state = reply.content.get('gateway_request_status', {}).get('value')
                 reply_text = reply.content['message']['value']
-                if request_state is None and reply_text == WAIT_MESSAGE:
-                    continue
                 if request_state == 'answered' or (request_state is None and reply_text not in (THINKING_MESSAGE, ERROR_MESSAGE, LIMIT_MESSAGE, UNAVAILABLE_MESSAGE)):
                     # without the usage line, the last match since the answer can have its own horizontal rules
                     previous_answer = reply_text.rsplit(USAGE_PREFIX, 1)[0]
@@ -425,7 +401,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         raise
 
     if not usage:
-        # the limit, unavailable and wait messages, without a request
+        # the limit and unavailable messages, without a request
         save_reply(reply_edit, answer)
         return
 

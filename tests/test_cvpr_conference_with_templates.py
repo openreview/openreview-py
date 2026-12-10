@@ -1489,9 +1489,9 @@ class TestCVPRConferenceWithTemplates():
         answer = get_answer(new_anon_group_id, message_edit)
         assert answer.content['message']['value'] == 'Answer from the LLM mock to: What are the main contributions of this paper?'
 
-        # two messages sent at the same time both pass the preprocess, which reads the chat before either is saved:
-        # the earlier one is answered and the later one is not, without calling the gateway. The messages are saved
-        # without the scripts of the chat, then their processes run one after the other, the later message first
+        # two messages sent at the same time both pass the preprocess, which reads the chat before either is saved,
+        # and both are answered. The messages are saved without the scripts of the chat, then their processes run one
+        # after the other, the later message first
         chat_invitation = openreview_client.get_invitation(f'{new_anon_group_id}/-/LLM_Interaction')
         def set_chat_scripts(preprocess, process):
             openreview_client.post_invitation_edit(
@@ -1511,39 +1511,28 @@ class TestCVPRConferenceWithTemplates():
 
         requests_count = len(llm_mock['requests'])
         run_process_again(new_anon_group_id, second_message_edit)
-        assert len(llm_mock['requests']) == requests_count
-        assert get_reply(new_anon_group_id, second_message_edit).content['message']['value'] == 'Please wait for the answer to your previous message, then send this message again.'
+        assert get_reply(new_anon_group_id, second_message_edit).content['message']['value'] == 'Answer from the LLM mock to: Which baselines are compared?'
+        # the earlier message has no answer yet, so it is sent without one
+        messages = llm_mock['requests'][-1]['body']['messages']
+        assert messages[-2] == { 'role': 'user', 'content': 'Which datasets are used?' }
+        assert messages[-1]['content'][-1]['text'] == 'Which baselines are compared?'
         run_process_again(new_anon_group_id, first_message_edit)
-        assert len(llm_mock['requests']) == requests_count + 1
         assert get_reply(new_anon_group_id, first_message_edit).content['message']['value'] == 'Answer from the LLM mock to: Which datasets are used?'
+        assert len(llm_mock['requests']) == requests_count + 2
 
-        # the message that was not answered is left out of the chat history, the reviewer sends it again
-        _, _, message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Which baselines are compared?')
+        # the next message sends each message followed by its own answer, although the answer of the earlier message
+        # was saved after the later one
+        _, _, message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Which metrics are reported?')
         answer = get_answer(new_anon_group_id, message_edit)
-        assert answer.content['message']['value'] == 'Answer from the LLM mock to: Which baselines are compared?'
+        assert answer.content['message']['value'] == 'Answer from the LLM mock to: Which metrics are reported?'
         messages = llm_mock['requests'][-1]['body']['messages']
-        assert [message['role'] for message in messages] == ['system', 'user', 'assistant', 'user', 'assistant', 'user']
-        assert messages[3]['content'] == 'Which datasets are used?'
-        assert messages[4]['content'] == 'Answer from the LLM mock to: Which datasets are used?'
-
-        # when the earlier message is answered first, the later one is answered too, with the earlier answer in its
-        # history although that answer was saved after the later message
-        set_chat_scripts(no_script, no_script)
-        _, _, first_message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Which metrics are reported?')
-        _, _, second_message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Which ablations are run?')
-        helpers.await_queue_edit(openreview_client, edit_id=first_message_edit['id'])
-        helpers.await_queue_edit(openreview_client, edit_id=second_message_edit['id'])
-        set_chat_scripts(chat_invitation.preprocess, chat_invitation.process)
-
-        run_process_again(new_anon_group_id, first_message_edit)
-        run_process_again(new_anon_group_id, second_message_edit)
-        assert get_reply(new_anon_group_id, second_message_edit).content['message']['value'] == 'Answer from the LLM mock to: Which ablations are run?'
-        messages = llm_mock['requests'][-1]['body']['messages']
-        assert messages[-3:-1] == [
-            { 'role': 'user', 'content': 'Which metrics are reported?' },
-            { 'role': 'assistant', 'content': 'Answer from the LLM mock to: Which metrics are reported?' }
+        assert messages[-5:-1] == [
+            { 'role': 'user', 'content': 'Which datasets are used?' },
+            { 'role': 'assistant', 'content': 'Answer from the LLM mock to: Which datasets are used?' },
+            { 'role': 'user', 'content': 'Which baselines are compared?' },
+            { 'role': 'assistant', 'content': 'Answer from the LLM mock to: Which baselines are compared?' }
         ]
-        assert messages[-1]['content'][-1]['text'] == 'Which ablations are run?'
+        assert messages[-1]['content'][-1]['text'] == 'Which metrics are reported?'
 
         # the messages have a maximum length, and a longer answer is cut off to fit
         with pytest.raises(openreview.OpenReviewException, match=r'must NOT have more than 20000 characters'):
