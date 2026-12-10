@@ -3683,9 +3683,8 @@ Please note that responding to this email will direct your reply to test@mail.co
         revision_invitation = openreview_client.get_invitation('V2.cc/2030/Conference/Submission3/-/Revision')
         assert revision_invitation.ddate is not None
 
-        # expire revision stage
-        now = datetime.datetime.now()
-        due_date = now + datetime.timedelta(minutes=1)
+        # expire revision stage; the form takes minute precision, so the current minute is already past
+        due_date = datetime.datetime.now()
         revision_stage_note = test_client.post_note(openreview.Note(
             content={
                 'submission_revision_name': 'Revision',
@@ -3707,9 +3706,6 @@ Please note that responding to this email will direct your reply to test@mail.co
         helpers.await_queue()
 
         helpers.await_queue_edit(openreview_client, 'V2.cc/2030/Conference/-/Revision-0-1', count=3)
-
-        #wait until revision stage expires
-        time.sleep(70)
 
         revision_invitation = openreview_client.get_invitation('V2.cc/2030/Conference/Submission1/-/Revision')
         assert revision_invitation.duedate < round(time.time() * 1000)

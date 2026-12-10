@@ -820,6 +820,8 @@ For more details, please check the following links:
         assert openreview_client.get_invitation('EFGH.cc/2025/Conference/Action_Editors/-/Custom_User_Demands')
         inv =  openreview_client.get_invitation('EFGH.cc/2025/Conference/Action_Editors/-/Assignment_Configuration')
         assert inv and inv.content['committee_name']['value'] == 'Action_Editors'
+        assert 'FairIR' in inv.edit['note']['content']['solver']['value']['param']['enum']
+        assert 'constraints_specification' in inv.edit['note']['content']
         assert openreview_client.get_invitation('EFGH.cc/2025/Conference/-/Action_Editors_Assignment_Deployment')
         assert openreview_client.get_invitation('EFGH.cc/2025/Conference/-/Action_Editors_Assignment_Deployment/Dates')
         assert openreview_client.get_invitation('EFGH.cc/2025/Conference/-/Action_Editors_Assignment_Deployment/Match')
