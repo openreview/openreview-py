@@ -371,9 +371,12 @@ class TestCVPRConferenceWithTemplates():
                     'institutions': [{ 'domain': 'cvpr.cc', 'country': 'US' }]
                 })
 
-            # submission 2 has a real PDF, so the LLM chat can be tried on it
+            # submission 2 has a real PDF, so the LLM chat can be tried on it, and the chats of submissions 3 and 4 need
+            # one too: the assistant does not answer without the PDF
             if i == 2:
                 note.content['pdf']['value'] = test_client.put_attachment(os.path.join(os.path.dirname(__file__), 'data/openreview.pdf'), 'thecvf.com/CVPR/2027/Conference/-/Submission', 'pdf')
+            if i in (3, 4):
+                note.content['pdf']['value'] = test_client.put_attachment(os.path.join(os.path.dirname(__file__), 'data/paper.pdf'), 'thecvf.com/CVPR/2027/Conference/-/Submission', 'pdf')
 
             test_client.post_note_edit(invitation='thecvf.com/CVPR/2027/Conference/-/Submission',
                 signatures=['~SomeFirstName_User1'],
@@ -1382,6 +1385,14 @@ class TestCVPRConferenceWithTemplates():
         assert 'usage' not in answer.content
         assert list(reviewer_client.get_note(answer.id).content.keys()) == ['message']
 
+        # the assistant needs the PDF: when it can not be loaded, e.g. the file of submission 6 does not exist, the
+        # assistant says the submission is not available, without calling the LLM
+        requests_count = len(llm_mock['requests'])
+        _, pdf_error_anon_group_id, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 6, 'Reviewer_', 'What are the main contributions of this paper?')
+        answer = get_answer(pdf_error_anon_group_id, message_edit)
+        assert answer.content['message']['value'] == 'The submission is not available to you yet, so the AI assistant cannot answer questions about it.'
+        assert len(llm_mock['requests']) == requests_count
+
         # one message at a time: a new message has to wait for the answer to the previous one
         _, _, slow_message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 2, 'Reviewer_', 'Explain the method step by step [slow]')
         with pytest.raises(openreview.OpenReviewException, match=r'Please wait for the answer to your previous message'):
@@ -1544,6 +1555,21 @@ class TestCVPRConferenceWithTemplates():
         assert get_reply(new_anon_group_id, message_edit).content['message']['value'] == 'Thinking...'
         run_process_again(new_anon_group_id, message_edit)
         assert get_reply(new_anon_group_id, message_edit).content['message']['value'] == 'Answer from the LLM mock to: What is the main limitation?'
+
+        # a PDF over the maximum size is not sent either, e.g. with a maximum of 1 KB: the assistant says the submission
+        # is not available, without calling the LLM
+        set_chat_scripts(no_script, no_script)
+        _, _, message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Which section is the longest?')
+        helpers.await_queue_edit(openreview_client, edit_id=message_edit['id'])
+        set_chat_scripts(chat_invitation.preprocess, chat_invitation.process)
+        super_invitation_small_pdf = openreview_client.get_invitation(chat_invitation.invitations[0])
+        process_script = super_invitation_small_pdf.content['process_script']['value']
+        assert 'MAX_PDF_BYTES = 20 * 1024 * 1024' in process_script
+        super_invitation_small_pdf.content['process_script']['value'] = process_script.replace('MAX_PDF_BYTES = 20 * 1024 * 1024', 'MAX_PDF_BYTES = 1024')
+        requests_count = len(llm_mock['requests'])
+        run_process_again(new_anon_group_id, message_edit, super_invitation=super_invitation_small_pdf)
+        assert get_reply(new_anon_group_id, message_edit).content['message']['value'] == 'The submission is not available to you yet, so the AI assistant cannot answer questions about it.'
+        assert len(llm_mock['requests']) == requests_count
 
         # the messages have a maximum length, and a longer answer is cut off to fit
         with pytest.raises(openreview.OpenReviewException, match=r'must NOT have more than 20000 characters'):
