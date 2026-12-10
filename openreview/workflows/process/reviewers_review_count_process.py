@@ -6,6 +6,7 @@ def process(client, invitation):
 
     print('Compute stats for the reviewers review count invitation', invitation.id)
     domain = client.get_group(invitation.domain)
+    reviewers_id = invitation.id.split('/-/')[0]
     review_name = domain.content.get('review_name', {}).get('value', 'Official_Review')
     review_invitation_id = f'{domain.id}/-/{review_name}'
     submission_name = domain.content.get('submission_name', {}).get('value', 'Submission')
@@ -22,7 +23,14 @@ def process(client, invitation):
 
     review_counts = {}
     for signature in review_signatures:
-        reviewer_profile = signatures_by_id.get(signature).members[0]
+        signature_group = signatures_by_id.get(signature)
+        if not signature_group:
+            print(f'No group found for signature {signature}')
+            continue
+        if not signature_group.members:
+            print(f'No members found for signature {signature}')
+            continue
+        reviewer_profile = signature_group.members[0]
         if reviewer_profile not in review_counts:
             review_counts[reviewer_profile] = 0
         review_counts[reviewer_profile] += 1
@@ -43,15 +51,19 @@ def process(client, invitation):
         else:
             print(f'Profile not found for {reviewer}')
 
-    print('Post profile tags')
+    review_count_tags = []
     for reviewer, count in final_review_counts.items():
-        client.post_tag(
-            openreview.api.Tag(
-                invitation=invitation.id,
-                signature=domain.id,
-                profile=reviewer,
-                weight=count
-            )
-        )
+        review_count_tags.append(openreview.api.Tag(
+            invitation=invitation.id,
+            signature=domain.id,
+            profile=reviewer,
+            weight=count,
+            readers=[domain.id, f'{reviewers_id}/Review_Count/Readers', reviewer],
+            writers=[domain.id]
+        ))
+
+    print('Post profile tags', len(review_count_tags))
+    client.delete_tags(invitation=invitation.id, wait_to_finish=True, soft_delete=False)
+    openreview.tools.post_bulk_tags(client, review_count_tags)
 
     print('Review count tags posted successfully')
