@@ -40,21 +40,8 @@ def process(client, edit, invitation):
             group=openreview.api.Group()
         )
 
-        # a submission unflagged before had its ethics review invitation deleted with a meta invitation edit, which
-        # the ethics review edit below doesn't undo since the ethics review template doesn't set the ddate; restore it
-        # the same way first, so the edit below updates a live invitation with the current ethics review template
-        ethics_invitation = openreview.tools.get_invitation(client, f'{venue_id}/{submission_name}{submission.number}/-/{ethics_review_name}')
-        if ethics_invitation and ethics_invitation.ddate:
-            client.post_invitation_edit(
-                invitations=meta_invitation_id,
-                signatures=[venue_id],
-                invitation=openreview.api.Invitation(
-                    id=ethics_invitation.id,
-                    ddate={ 'delete': True }
-                )
-            )
-
-        # create the ethics review invitation of the submission, or update it with the current ethics review template
+        # create the ethics review invitation of the submission; the ethics review edits are replacement edits, so
+        # for a submission unflagged before, this edit also drops the meta invitation edit that deleted the invitation
         client.post_invitation_edit(
             invitations=f'{venue_id}/-/{ethics_review_name}',
             readers=[venue_id],
