@@ -2480,6 +2480,10 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
     import base64
     import requests
 
+    # the replies posted by the assistant run this process too
+    if edit.signatures[0] in [edit.domain, f'{edit.domain}/AI_Review_Assistant']:
+        return
+
     meta_invitation = client.get_invitation(invitation.invitations[0])
     script = meta_invitation.content['process_script']['value']
     funcs = {

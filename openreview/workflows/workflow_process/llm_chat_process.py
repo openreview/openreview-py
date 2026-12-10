@@ -40,10 +40,6 @@ Do not include images, HTML or links in your answers, they are shown as plain te
     venue_id = edit.domain
     assistant_id = f'{venue_id}/AI_Review_Assistant'
 
-    # the replies posted by the assistant run this process too
-    if edit.signatures[0] in [venue_id, assistant_id]:
-        return
-
     if edit.note.ddate:
         return
 
@@ -424,8 +420,6 @@ Do not include images, HTML or links in your answers, they are shown as plain te
     # interrupted
     reply = chat_replies.get(edit.note.id)
     if reply:
-        # the answer goes in the same reply, so the message keeps one reply
-        reply_edit = client.get_note_edits(note_id=reply.id)[0]
         previous_request = get_request_state(reply)
         # an answer can read like the placeholder or the apology, e.g. when the committee member asked for that
         # text, so the state of the request decides; the chats created before gateway_request_status only have the
@@ -439,10 +433,13 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             print(f'the request of an earlier run was {previous_request}, it is not sent again, exiting...')
             if reply.content['message']['value'] != ERROR_MESSAGE:
                 # the usage recorded by the earlier run is kept, the edit is replaced
-                save_reply(reply_edit, ERROR_MESSAGE, get_content_values(reply))
+                save_reply(client.get_note_edits(note_id=reply.id)[0], ERROR_MESSAGE, get_content_values(reply))
             return
+        # the answer goes in the same reply, so the message keeps one reply
+        reply_edit = client.get_note_edits(note_id=reply.id)[0]
     else:
-        reply_edit = client.get_note_edit(client.post_note_edit(
+        # the response is the saved edit, the one the answer re-posts
+        reply_edit = openreview.api.Edit.from_json(client.post_note_edit(
             invitation=invitation.id,
             signatures=[assistant_id],
             note=openreview.api.Note(
@@ -451,7 +448,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
                     'message': { 'value': THINKING_MESSAGE }
                 }
             )
-        )['id'])
+        ))
 
     # the state of the request to the gateway in this run: not sent, sent or failed
     gateway_request = None
