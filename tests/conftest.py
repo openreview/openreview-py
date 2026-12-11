@@ -41,9 +41,9 @@ class Helpers:
         return Helpers._default_dob
 
     ## A profile history institution needs both a name and a domain; the domain doubles as the
-    ## name so fixtures stay deterministic. A submission author's institution must equal one of the
-    ## author's history entries field by field, so create_user and the submission fixtures both
-    ## build institutions here.
+    ## name so no institution name is made up. A submission author's institution must equal one
+    ## of the author's history entries field by field, so create_user and the submission
+    ## fixtures both build institutions here.
     @staticmethod
     def institution(domain):
         return { 'country': 'US', 'domain': domain, 'name': domain }
