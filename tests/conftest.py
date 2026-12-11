@@ -40,9 +40,8 @@ class Helpers:
             Helpers._default_dob = Helpers.dob_for_age(30)
         return Helpers._default_dob
 
-    ## The institution create_user stores in every history entry. A profile history entry needs
-    ## a name and a domain, and a submission author's institution must equal one of the author's
-    ## history entries field by field, so author institutions are built here too.
+    ## A submission author's institution must equal one of the author's history entries field by
+    ## field, so create_user and the submission fixtures both build institutions here.
     @staticmethod
     def institution(domain):
         return { 'country': 'US', 'domain': domain, 'name': domain }
