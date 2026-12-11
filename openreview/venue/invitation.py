@@ -2363,7 +2363,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         self.save_invitation(invitation, replacement=False)
         return invitation
 
-    def set_llm_chat_invitation(self, committee_id, additional_llm_models=None):
+    def set_llm_chat_invitation(self, committee_id, llm_models=None):
 
         venue = self.venue
         venue_id = self.venue_id
@@ -2606,9 +2606,10 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             'llm_base_url': {
                 'value': 'https://litellm.openreview.net'
             },
-            # the chats need a model when they are created, before the program chairs save the settings
+            # the chats need a model when they are created, before the program chairs save the settings: the default
+            # one of the Settings invitation
             'llm_model': {
-                'value': 'claude-sonnet-4-6'
+                'value': llm_models[0] if llm_models else 'claude-sonnet-4-6'
             },
             'llm_token_limit': {
                 'value': 1000000
@@ -2649,7 +2650,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
 
         edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, venue_id)
         edit_invitations_builder.set_edit_dates_invitation(super_invitation_id, include_due_date=False)
-        edit_invitations_builder.set_edit_llm_chat_settings_invitation(super_invitation_id, include_reply_invitations=is_area_chairs, additional_llm_models=additional_llm_models)
+        edit_invitations_builder.set_edit_llm_chat_settings_invitation(super_invitation_id, include_reply_invitations=is_area_chairs, llm_models=llm_models)
         edit_invitations_builder.set_edit_process_script_invitation(super_invitation_id)
 
         # the chats of each committee have their own forum tab: a tab shows only the replies readable by the chat it

@@ -867,8 +867,8 @@ class TestCVPRConferenceWithTemplates():
 
         # one call creates the group that signs the answers, the super invitation of the reviewer chats, one per
         # reviewer anonymous group, with its Dates, Settings and Process invitations, and the reviewer forum tab; the
-        # venue can add gateway models to the ones the program chairs can choose, e.g. models on its own provider keys
-        venue.create_llm_chat_stage(venue.get_reviewers_id(), additional_llm_models=['claude-haiku-5-5-cvpr', 'gpt-6-luna-cvpr'])
+        # venue can choose the gateway models the program chairs can choose, e.g. models on its own provider keys
+        venue.create_llm_chat_stage(venue.get_reviewers_id(), llm_models=['claude-sonnet-4-6', 'claude-haiku-5-5-cvpr', 'gpt-6-luna-cvpr'])
 
         assert openreview_client.get_group('thecvf.com/CVPR/2027/Conference/AI_Review_Assistant')
         for suffix in ['/Dates', '/Settings', '/Process']:
@@ -889,9 +889,9 @@ class TestCVPRConferenceWithTemplates():
         # the reviewers do not get the forum replies
         assert 'llm_reply_invitations' not in llm_super_invitation.content
 
-        # the added models follow the default ones, which stay available, e.g. if the venue's own keys fail
+        # the models of the stage replace the default ones, and the first one is the default
         llm_model_param = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings').edit['content']['llm_model']['value']['param']
-        assert llm_model_param['enum'] == ['claude-sonnet-4-6', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'gemini-2.5-flash', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna', 'claude-haiku-5-5-cvpr', 'gpt-6-luna-cvpr']
+        assert llm_model_param['enum'] == ['claude-sonnet-4-6', 'claude-haiku-5-5-cvpr', 'gpt-6-luna-cvpr']
         assert llm_model_param['default'] == 'claude-sonnet-4-6'
 
         # the super invitations of both committees and their edit invitations are not filtered out of the workflow timeline
@@ -2130,7 +2130,7 @@ class TestCVPRConferenceWithTemplates():
         edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(openreview_client, 'thecvf.com/CVPR/2027/Conference')
         llm_chat_process_script = edit_invitations_builder.get_process_content('workflow_process/llm_chat_process.py')
 
-        # the program chairs saved their settings, with one of the added models, and their own process script
+        # the program chairs saved their settings, with another model of the stage, and their own process script
         pc_client.post_invitation_edit(
             invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings',
             content={
@@ -2155,19 +2155,22 @@ class TestCVPRConferenceWithTemplates():
 
         # the stage is meant to be created once: creating it again starts fresh, with the activation date, the
         # settings, the process script and the models of a new stage
-        venue.create_llm_chat_stage(venue.get_reviewers_id())
+        venue.create_llm_chat_stage(venue.get_reviewers_id(), llm_models=['gpt-6-luna-cvpr', 'claude-haiku-5-5-cvpr'])
 
         llm_super_invitation = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')
         assert llm_super_invitation.cdate > openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(days=29))
         assert 'expdate' not in llm_super_invitation.edit['invitation']
         assert 'llm_api_key' not in llm_super_invitation.content
         assert llm_super_invitation.content['llm_base_url']['value'] == 'https://litellm.openreview.net'
-        assert llm_super_invitation.content['llm_model']['value'] == 'claude-sonnet-4-6'
+        # the first model of the stage is the model of the chats until the program chairs save their settings
+        assert llm_super_invitation.content['llm_model']['value'] == 'gpt-6-luna-cvpr'
         assert llm_super_invitation.content['llm_prompt']['value'].startswith('You are an AI assistant that helps a reviewer of CVPR 2027')
         assert llm_super_invitation.content['llm_token_limit']['value'] == 1000000
         assert llm_super_invitation.content['llm_show_usage']['value'] == False
         assert llm_super_invitation.content['process_script']['value'] == llm_chat_process_script
-        assert openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings').edit['content']['llm_model']['value']['param']['enum'] == ['claude-sonnet-4-6', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'gemini-2.5-flash', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna']
+        llm_model_param = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Settings').edit['content']['llm_model']['value']['param']
+        assert llm_model_param['enum'] == ['gpt-6-luna-cvpr', 'claude-haiku-5-5-cvpr']
+        assert llm_model_param['default'] == 'gpt-6-luna-cvpr'
 
         # the chats are kept, and the forum tab is not added again
         assert sorted(chat.id for chat in openreview_client.get_all_invitations(invitation='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')) == chat_ids

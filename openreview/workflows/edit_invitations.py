@@ -2102,14 +2102,14 @@ class EditInvitationsBuilder(object):
         self.save_invitation(invitation, replacement=True)
         return invitation
 
-    def set_edit_llm_chat_settings_invitation(self, super_invitation_id, include_reply_invitations=False, additional_llm_models=None):
+    def set_edit_llm_chat_settings_invitation(self, super_invitation_id, include_reply_invitations=False, llm_models=None):
 
         venue_id = self.venue_id
 
         invitation_id = super_invitation_id + '/Settings'
 
-        llm_models = ['claude-sonnet-4-6', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'gemini-2.5-flash', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna']
-        llm_models = llm_models + [model for model in (additional_llm_models or []) if model not in llm_models]
+        # the models of the venue replace the default ones, and the first one is the default
+        llm_models = llm_models or ['claude-sonnet-4-6', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'gemini-2.5-flash', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna']
         invitation = Invitation(
             id = invitation_id,
             invitees = [venue_id],
@@ -2150,7 +2150,7 @@ class EditInvitationsBuilder(object):
                             'param': {
                                 'type': 'string',
                                 'enum': llm_models,
-                                'default': 'claude-sonnet-4-6',
+                                'default': llm_models[0],
                                 'input': 'radio'
                             }
                         }
