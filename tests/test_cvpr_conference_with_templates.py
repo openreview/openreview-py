@@ -1426,6 +1426,17 @@ class TestCVPRConferenceWithTemplates():
             _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 4, 'Reviewer_', question)
             answer = get_answer(other_anon_group_id, message_edit)
             assert answer.content['tokens_spent']['value'] == tokens, question
+
+        # a Claude model behind a provider prefix is marked for caching too
+        save_chat_setting(other_anon_group_id, 'llm_model', 'vertex_ai/claude-haiku-5-5')
+        _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 4, 'Reviewer_', 'What are the main strengths?')
+        get_answer(other_anon_group_id, message_edit)
+        request = llm_mock['requests'][-1]
+        assert request['body']['model'] == 'vertex_ai/claude-haiku-5-5'
+        assert request['body']['messages'][-1]['content'][-1]['cache_control'] == { 'type': 'ephemeral', 'ttl': '1h' }
+        assert str(request['body']['messages']).count('cache_control') == 2
+        save_chat_setting(other_anon_group_id, 'llm_model', 'gemini-2.5-flash')
+
         # the reviewer can not read the model of their chat
         assert (reviewer_client.get_invitation(f'{other_anon_group_id}/-/LLM_Interaction').content or {}).get('llm_model', {}).get('value') is None
 
@@ -1864,6 +1875,99 @@ class TestCVPRConferenceWithTemplates():
         for chat_id in submission_chat_ids:
             assert openreview_client.get_invitations(id=chat_id, trash=True)[0].ddate
 
+    def test_llm_chat_expiration(self, openreview_client, helpers):
+
+        pc_client = openreview.api.OpenReviewClient(username='pc@cvpr.cc', password=helpers.strong_password)
+        venue_id = 'thecvf.com/CVPR/2027/Conference'
+        super_invitation_id = f'{venue_id}/Reviewers/-/LLM_Interaction'
+        activation_date = openreview_client.get_invitation(super_invitation_id).cdate
+
+        # the chats have no expiration date until the program chairs set one
+        assert 'expdate' not in openreview_client.get_invitation(super_invitation_id).edit['invitation']
+
+        def set_expiration_date(expiration_date):
+            dates_edit = pc_client.post_invitation_edit(
+                invitations=f'{super_invitation_id}/Dates',
+                content={
+                    'activation_date': { 'value': activation_date },
+                    'expiration_date': { 'value': expiration_date }
+                }
+            )
+            helpers.await_queue_edit(openreview_client, edit_id=dates_edit['id'])
+
+        def get_chats():
+            return openreview_client.get_all_invitations(invitation=super_invitation_id, expired=True)
+
+        # an unassigned reviewer's chat is closed
+        submission = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', number=3)[0]
+        unassigned_chat_id = openreview_client.get_groups(prefix=f'{venue_id}/Submission3/Reviewer_', member='~Reviewer_CVPRSeven1')[0].id + '/-/LLM_Interaction'
+        assignment_edge = pc_client.get_edges(invitation=f'{venue_id}/Reviewers/-/Assignment', head=submission.id, tail='~Reviewer_CVPRSeven1')[0]
+        assignment_edge.ddate = openreview.tools.datetime_millis(datetime.datetime.now())
+        assignment_edge.cdate = None
+        assignment_edge = pc_client.post_edge(assignment_edge)
+        helpers.await_queue_edit(openreview_client, edit_id=assignment_edge.id, count=2)
+        closed_expdate = openreview_client.get_invitations(id=unassigned_chat_id, expired=True)[0].expdate
+        assert closed_expdate <= openreview.tools.datetime_millis(datetime.datetime.now())
+
+        # the program chairs close the chats once the reviews are over: the expiration date is copied to the chats of
+        # the reviewers assigned now, the closed chat of the unassigned reviewer keeps its own
+        expiration_date = openreview.tools.datetime_millis(datetime.datetime.now() - datetime.timedelta(minutes=1))
+        set_expiration_date(expiration_date)
+        assert openreview_client.get_invitation(super_invitation_id).edit['invitation']['expdate'] == expiration_date
+        chats = get_chats()
+        assert len(chats) > 1
+        for chat in chats:
+            assert chat.expdate == (closed_expdate if chat.id == unassigned_chat_id else expiration_date), chat.id
+
+        reviewer_client = openreview.api.OpenReviewClient(username='reviewer1@cvpr.cc', password=helpers.strong_password)
+        anon_group_id = openreview_client.get_groups(prefix=f'{venue_id}/Submission4/Reviewer_', member='~Reviewer_CVPROne1')[0].id
+        with pytest.raises(openreview.OpenReviewException, match=r'has expired'):
+            reviewer_client.post_note_edit(
+                invitation=f'{anon_group_id}/-/LLM_Interaction',
+                signatures=[anon_group_id],
+                note=openreview.api.Note(
+                    replyto=openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', number=4)[0].id,
+                    content={
+                        'message': { 'value': 'Can I still ask?' }
+                    }
+                )
+            )
+
+        # a later expiration date reopens the chats of the reviewers assigned now, the unassigned reviewer's chat
+        # stays closed
+        expiration_date = openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(days=30))
+        set_expiration_date(expiration_date)
+        for chat in get_chats():
+            assert chat.expdate == (closed_expdate if chat.id == unassigned_chat_id else expiration_date), chat.id
+
+        # assigned again, the reviewer's chat is reopened until the expiration date
+        assignment_edge = pc_client.post_edge(openreview.api.Edge(
+            invitation=f'{venue_id}/Reviewers/-/Assignment',
+            head=submission.id,
+            tail='~Reviewer_CVPRSeven1',
+            signatures=[f'{venue_id}/Program_Chairs'],
+            weight=1
+        ))
+        helpers.await_queue_edit(openreview_client, edit_id=assignment_edge.id)
+        assert openreview_client.get_invitation(unassigned_chat_id).expdate == expiration_date
+
+        # a reviewer assigned to a new submission gets a chat with the expiration date
+        submissions = openreview_client.get_notes(content={ 'venueid': f'{venue_id}/Submission' }, sort='number:asc')
+        new_submission = [
+            submission for submission in submissions
+            if not openreview_client.get_groups(prefix=f'{venue_id}/Submission{submission.number}/Reviewer_', member='~Reviewer_CVPRSeven1')
+        ][0]
+        assignment_edge = pc_client.post_edge(openreview.api.Edge(
+            invitation=f'{venue_id}/Reviewers/-/Assignment',
+            head=new_submission.id,
+            tail='~Reviewer_CVPRSeven1',
+            signatures=[f'{venue_id}/Program_Chairs'],
+            weight=1
+        ))
+        helpers.await_queue_edit(openreview_client, edit_id=assignment_edge.id)
+        new_anon_group_id = openreview_client.get_groups(prefix=f'{venue_id}/Submission{new_submission.number}/Reviewer_', member='~Reviewer_CVPRSeven1')[0].id
+        assert openreview_client.get_invitation(f'{new_anon_group_id}/-/LLM_Interaction').expdate == expiration_date
+
     def test_create_llm_chat_stage_again(self, openreview_client, helpers):
 
         pc_client = openreview.api.OpenReviewClient(username='pc@cvpr.cc', password=helpers.strong_password)
@@ -1899,6 +2003,7 @@ class TestCVPRConferenceWithTemplates():
 
         llm_super_invitation = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')
         assert llm_super_invitation.cdate > openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(days=29))
+        assert 'expdate' not in llm_super_invitation.edit['invitation']
         assert 'llm_api_key' not in llm_super_invitation.content
         assert llm_super_invitation.content['llm_base_url']['value'] == 'https://litellm.openreview.net'
         assert llm_super_invitation.content['llm_model']['value'] == 'claude-sonnet-4-6'

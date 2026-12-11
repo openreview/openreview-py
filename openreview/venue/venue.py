@@ -892,7 +892,8 @@ class Venue(object):
         :param committee_id: id of the committee, e.g. ``venue.get_reviewers_id()`` or ``venue.get_area_chairs_id()``
         :type committee_id: str
         :param additional_llm_models: gateway models the program chairs can choose besides the default ones, e.g.
-            models on the venue's own provider keys.
+            models on the venue's own provider keys. The names of Claude models must contain ``claude`` to use
+            prompt caching, otherwise every message pays the full price of the PDF.
         :type additional_llm_models: list[str], optional
         """
         return self.invitation_builder.set_llm_chat_invitation(committee_id, additional_llm_models=additional_llm_models)

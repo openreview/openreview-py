@@ -223,7 +223,8 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             messages.insert(0, { 'role': 'user', 'content': context })
         messages.insert(0, { 'role': 'system', 'content': f'{prompt}\n\n{DATA_RULES}' })
 
-        if model.startswith('claude'):
+        # the gateway names of the Claude models contain claude, provider prefixes included, e.g. vertex_ai/claude-...
+        if 'claude' in model:
             # every message of the chat resends the context and the conversation so far, so both are cached: the
             # message being answered caches the whole conversation for the next message, and the context is cached
             # on its own for when the earlier conversation changes, e.g. a failed answer that is answered later.
