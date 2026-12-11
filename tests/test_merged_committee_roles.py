@@ -149,7 +149,7 @@ class TestMergedCommitteeRoles():
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('mail.com')]
                             }
                         ]
                     },

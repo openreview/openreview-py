@@ -61,12 +61,12 @@ class TestVenueSubmissionUnifiedAuthors():
                             {
                                 'fullname': 'Ana UnifiedOne',
                                 'username': '~Ana_UnifiedOne1',
-                                'institutions': [{ 'domain': 'unified.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('unified.com')]
                             },
                             {
                                 'fullname': 'Bea UnifiedTwo',
                                 'username': '~Bea_UnifiedTwo1',
-                                'institutions': [{ 'domain': 'unified.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('unified.com')]
                             }
                         ]
                     },
@@ -207,12 +207,12 @@ To view your submission, click here: https://openreview.net/forum?id={note_id}''
                             {
                                 'fullname': 'Ana UnifiedOne',
                                 'username': '~Ana_UnifiedOne1',
-                                'institutions': [{ 'domain': 'unified.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('unified.com')]
                             },
                             {
                                 'fullname': 'Bea UnifiedTwo',
                                 'username': '~Bea_UnifiedTwo1',
-                                'institutions': [{ 'domain': 'unified.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('unified.com')]
                             }
                         ]
                     },

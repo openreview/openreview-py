@@ -452,12 +452,12 @@ For more details, please check the following links:
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('mail.com')]
                             },
                             {
                                 'fullname': f'Leonardo {domain_name}',
                                 'username': f'~Leonardo_{domain_name}1',
-                                'institutions': [{ 'domain': leonardo_domain, 'country': 'US' }]
+                                'institutions': [helpers.institution(leonardo_domain)]
                             }
                         ]
                     },
@@ -472,14 +472,14 @@ For more details, please check the following links:
                 note.content['authors']['value'].append({
                     'fullname': 'ReviewerOne EFGH',
                     'username': '~ReviewerOne_EFGH1',
-                    'institutions': [{ 'domain': 'efgh.cc', 'country': 'US' }]
+                    'institutions': [helpers.institution('efgh.cc')]
                 })
 
             if i == 7:
                 note.content['authors']['value'].append({
                     'fullname': 'ACOne EFGH',
                     'username': '~ACOne_EFGH1',
-                    'institutions': [{ 'domain': 'efgh.cc', 'country': 'US' }]
+                    'institutions': [helpers.institution('efgh.cc')]
                 })
 
             test_client.post_note_edit(invitation='EFGH.cc/2025/Conference/-/Submission',

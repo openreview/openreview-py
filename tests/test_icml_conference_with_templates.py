@@ -674,17 +674,17 @@ reviewer6@yahoo.com, Reviewer ICMLSix
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('mail.com')]
                             },
                             {
                                 'fullname': 'Peter SomeLastName',
                                 'username': '~Peter_SomeLastName1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('mail.com')]
                             },
                             {
                                 'fullname': f'Andrew Mc{andrew_suffix}',
                                 'username': f'~Andrew_Mc{andrew_suffix}1',
-                                'institutions': [{ 'domain': andrew_domain, 'country': 'US' }]
+                                'institutions': [helpers.institution(andrew_domain)]
                             }
                         ]
                     },
@@ -703,7 +703,7 @@ reviewer6@yahoo.com, Reviewer ICMLSix
                 note.content['authors']['value'].append({
                     'fullname': 'SAC ICMLOne',
                     'username': '~SAC_ICMLOne1',
-                    'institutions': [{ 'domain': 'gmail.com', 'country': 'US' }]
+                    'institutions': [helpers.institution('gmail.com')]
                 })
 
             openreview_client.post_note_edit(invitation='ICML.cc/2025/Conference/-/Submission',
@@ -1099,7 +1099,7 @@ reviewer6@yahoo.com, Reviewer ICMLSix
                 content = {
                     'title': { 'value': submission.content['title']['value'] + ' Version 2' },
                     'abstract': submission.content['abstract'],
-                    'authors': { 'value': list(submission.content['authors']['value']) + [{ 'fullname': 'Melisa ICMLAuthor', 'username': '~Melisa_ICMLAuthor1', 'institutions': [{ 'domain': 'yahoo.com', 'country': 'US' }] }] },
+                    'authors': { 'value': list(submission.content['authors']['value']) + [{ 'fullname': 'Melisa ICMLAuthor', 'username': '~Melisa_ICMLAuthor1', 'institutions': [helpers.institution('yahoo.com')] }] },
                     'keywords': submission.content['keywords'],
                     'pdf': { 'value': submission.content['pdf']['value'] },
                     'supplementary_material': { 'value': { 'delete': True } },

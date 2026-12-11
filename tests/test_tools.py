@@ -665,7 +665,8 @@ class TestTools():
             'position': 'Professor',
             'institution': {
                 'country': 'US',
-                'domain': 'cmu.edu'
+                'domain': 'cmu.edu',
+                'name': 'Carnegie Mellon University'
             },
             'start': 2015,
             'end': None

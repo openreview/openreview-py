@@ -40,6 +40,14 @@ class Helpers:
             Helpers._default_dob = Helpers.dob_for_age(30)
         return Helpers._default_dob
 
+    ## A profile history institution needs both a name and a domain; the domain doubles as the
+    ## name so no institution name is made up. A submission author's institution must equal one
+    ## of the author's history entries field by field, so create_user and the submission
+    ## fixtures both build institutions here.
+    @staticmethod
+    def institution(domain):
+        return { 'country': 'US', 'domain': domain, 'name': domain }
+
     @staticmethod
     def create_user(email, first, last, alternates=[], institution=None, fullname=None, dblp_url=None, dob=None):
 
@@ -83,10 +91,7 @@ class Helpers:
             'position': 'PhD Student',
             'start': 2017,
             'end': None,
-            'institution': {
-                'country': 'US',
-                'domain': domain,
-            }
+            'institution': Helpers.institution(domain)
         } for domain in institutions]
         res = client.activate_user(email, profile_content)
         assert res, "Res i none"
