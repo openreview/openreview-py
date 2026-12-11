@@ -131,6 +131,7 @@ class TestProfileDob():
                     'institution': {
                         'country': 'US',
                         'domain': 'umass.edu',
+                        'name': 'University of Massachusetts Amherst'
                     }
                 }]
             })
