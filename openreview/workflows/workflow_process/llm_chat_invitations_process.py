@@ -48,7 +48,8 @@ def process(client, invitation):
                     'noteId': { 'value': submission.id },
                     'noteNumber': { 'value': submission.number },
                     'anonGroupId': { 'value': anon_group_id },
-                    # an existing chat keeps its own model and token limit
+                    # an existing chat keeps its own model and token limit; a chat created without them, before they were
+                    # copied, gets the current ones of this invitation, which it then keeps
                     'llm_model': { 'value': existing_chat.get_content_value('llm_model', model) if existing_chat else model },
                     'llm_token_limit': { 'value': existing_chat.get_content_value('llm_token_limit', token_limit) if existing_chat else token_limit }
                 }

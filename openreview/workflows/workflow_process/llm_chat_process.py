@@ -44,9 +44,8 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         # to the cache, the rest of the input and the output tokens are counted
         prompt_tokens = usage.get('prompt_tokens') or 0
         cached_tokens = (usage.get('prompt_tokens_details') or {}).get('cached_tokens') or usage.get('cache_read_input_tokens') or 0
-        # the LiteLLM output includes the cached tokens in prompt_tokens; a provider that leaves them out can report
-        # more cached tokens than prompt_tokens, and then all of prompt_tokens is new input
-        input_tokens = prompt_tokens - cached_tokens if cached_tokens <= prompt_tokens else prompt_tokens
+        # LiteLLM includes the tokens read from the cache and the ones written to it in prompt_tokens
+        input_tokens = max(prompt_tokens - cached_tokens, 0)
         return input_tokens + (usage.get('completion_tokens') or 0)
 
     def get_cost(headers):
@@ -285,7 +284,8 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             total_tokens = used_tokens + count_tokens(usage)
             percent = total_tokens * 100 / token_limit
             footer = USAGE_FOOTER.format(
-                percent=f'{percent:.0f}%' if percent >= 1 else 'less than 1%',
+                # rounded down, so 100% means the limit is reached and the next message gets the limit message
+                percent=f'{int(percent)}%' if percent >= 1 else 'less than 1%',
                 used=total_tokens,
                 limit=token_limit
             )
@@ -361,12 +361,39 @@ Do not include images, HTML or links in your answers, they are shown as plain te
     # an error before this point leaves the placeholder as it is: the API runs the process again, which answers in the
     # same reply. From here the gateway may charge the request, so an error replaces the placeholder with the apology
     # and a run after this one does not send the request again
+    response = None
     try:
-        answer, usage, cost = get_answer(request_answer(body, api_key, base_url))
+        response = request_answer(body, api_key, base_url)
+        answer, usage, cost = get_answer(response)
     except Exception as e:
         print('The LLM gateway request failed:', repr(e)[:MAX_LOGGED_ERROR_LENGTH])
-        save_reply(reply_edit, ERROR_MESSAGE)
         status_code = e.response.status_code if isinstance(e, requests.exceptions.HTTPError) else None
+        # the gateway charges a request it answered, even with an answer the process can not read, and can still
+        # charge one that timed out or lost its connection: the apology records what can be read of the usage and the
+        # cost, or the most the answer can use, without the input, so the charged tokens count towards the limit
+        charged_usage = None
+        charged_cost = None
+        if response is not None:
+            try:
+                result = response.json()
+                charged_usage = result.get('usage') if isinstance(result, dict) else None
+            except ValueError:
+                pass
+            try:
+                charged_cost = get_cost(response.headers)
+            except ValueError:
+                pass
+        # requests wraps these errors of urllib3 when the request may have been sent, and another one when it could
+        # not connect
+        urllib3_errors = requests.packages.urllib3.exceptions
+        interrupted = e.args and isinstance(e.args[0], (urllib3_errors.ReadTimeoutError, urllib3_errors.ProtocolError))
+        if charged_usage:
+            charged_tokens = count_tokens(charged_usage)
+        elif response is not None or interrupted or status_code in [408, 504]:
+            charged_tokens = MAX_TOKENS
+        else:
+            charged_tokens = None
+        save_reply(reply_edit, ERROR_MESSAGE, llm_model=model if charged_tokens is not None else None, tokens_spent=charged_tokens, cost_in_dollars=charged_cost)
         # running the process again would do nothing, and the API does not retry an error with its own name
         raise openreview.OpenReviewException({
             'name': 'LLMGatewayError',
