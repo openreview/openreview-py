@@ -3061,8 +3061,6 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
             ]
             for number in (2, 4, 6)
         }
-        assert 'service_contributor' in hide_fields_from_public
-        assert 'country_of_origin' in hide_fields_from_public
         for index in (1, 3, 5):
             submission = submissions[index]
             assert submission.readers == ['everyone']
@@ -3072,13 +3070,19 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
                 if field in submission.content:
                     assert submission.content[field]['readers'] == public_field_readers[submission.number], field
         assert submissions[1].content['TLDR']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission2/Authors']
-        assert submissions[1].content['preprint']['readers'] == public_field_readers[2]
+        assert submissions[1].content['service_contributor']['readers'] == [
+            'aclweb.org/ACL/ARR/2023/August',
+            'aclweb.org/ACL/ARR/2023/August/Submission2/Authors'
+        ]
+        assert submissions[1].content['preprint']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission2/Authors']
         assert submissions[1].content['existing_preprints']['readers'] == public_field_readers[2]
-        assert submissions[1].content['preferred_venue']['readers'] == public_field_readers[2]
-        assert submissions[1].content['consent_to_share_data']['readers'] == public_field_readers[2]
-        assert submissions[1].content['consent_to_share_submission_details']['readers'] == public_field_readers[2]
+        assert submissions[1].content['preferred_venue']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission2/Authors']
+        assert submissions[1].content['visa_needs']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission2/Authors']
+        assert submissions[1].content['country_of_origin']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission2/Authors']
+        assert submissions[1].content['consent_to_share_data']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission2/Authors']
+        assert submissions[1].content['consent_to_share_submission_details']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission2/Authors']
         assert submissions[1].content['Association_for_Computational_Linguistics_-_Blind_Submission_License_Agreement']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission2/Authors']
-        assert submissions[1].content['preprint_status']['readers'] == public_field_readers[2]
+        assert submissions[1].content['preprint_status']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission2/Authors']
 
         # Assert authors and authorids are only readable by authors
         assert set(submissions[1].content['authors']['readers']) == {
@@ -3145,8 +3149,8 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
             f"aclweb.org/ACL/ARR/2023/August/Submission4/Authors"
         ]
         assert submissions[3].content['justification_for_author_changes']['readers'] == public_field_readers[4]
-        assert submissions[3].content['preprint_status']['readers'] == public_field_readers[4]
-        assert submissions[3].content['preferred_venue']['readers'] == public_field_readers[4]
+        assert submissions[3].content['preprint_status']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission4/Authors']
+        assert submissions[3].content['preferred_venue']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission4/Authors']
 
         assert 'everyone' not in submissions[4].readers
 
@@ -3163,8 +3167,8 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
             'aclweb.org/ACL/ARR/2023/August/Submission6/Authors'
         ]
         assert submissions[5].content['justification_for_author_changes']['readers'] == public_field_readers[6]
-        assert submissions[5].content['preprint_status']['readers'] == public_field_readers[6]
-        assert submissions[5].content['preferred_venue']['readers'] == public_field_readers[6]
+        assert submissions[5].content['preprint_status']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission6/Authors']
+        assert submissions[5].content['preferred_venue']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission6/Authors']
 
         # Post comment as PCs for the first submission
         comment_edit = pc_client_v2.post_note_edit(
