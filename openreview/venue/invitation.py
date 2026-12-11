@@ -2410,12 +2410,13 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             return readers
 
         if is_area_chairs:
-            description = 'This step runs automatically at its "activation date", and creates a private chat with an AI assistant for every area chair assigned to a submission. Once it is active, assigning an area chair creates their chat and unassigning them closes it; deploying assignments does not, set the activation date again after a deployment to create the chats of the members it assigns. Besides the submission, the assistant gets the reviews, rebuttals and comments of the forum that the area chair and the other readers of the chat can read. Configure the LLM gateway and the prompt in "Settings" and the code that answers the messages in "Process".'
+            description = 'This step runs automatically at its "activation date", and creates a private chat with an AI assistant for every area chair assigned to a submission. Once it is active, assigning an area chair creates their chat and unassigning them closes it; deploying assignments does not, set the activation date again after a deployment to create the chats of the members it assigns. Its "expiration date" closes the chats, e.g. once the reviews are over. Besides the submission, the assistant gets the reviews, rebuttals and comments of the forum that the area chair and the other readers of the chat can read. Configure the LLM gateway and the prompt in "Settings" and the code that answers the messages in "Process".'
         else:
-            description = 'This step runs automatically at its "activation date", and creates a private chat with an AI assistant for every reviewer assigned to a submission. Once it is active, assigning a reviewer creates their chat and unassigning them closes it; deploying assignments does not, set the activation date again after a deployment to create the chats of the members it assigns. Configure the LLM gateway and the prompt in "Settings" and the code that answers the messages in "Process".'
+            description = 'This step runs automatically at its "activation date", and creates a private chat with an AI assistant for every reviewer assigned to a submission. Once it is active, assigning a reviewer creates their chat and unassigning them closes it; deploying assignments does not, set the activation date again after a deployment to create the chats of the members it assigns. Its "expiration date" closes the chats, e.g. once the reviews are over. Configure the LLM gateway and the prompt in "Settings" and the code that answers the messages in "Process".'
 
         # one chat per anonymous group of the committee, created by the date process and running the process_script
-        # stored in the content of this invitation
+        # stored in the content of this invitation; the date process also runs after each change of this invitation
+        # and posts the existing chats again, so the change reaches them
         invitation = Invitation(id=super_invitation_id,
             invitees=[venue_id],
             readers=[venue_id],
@@ -2423,7 +2424,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             signatures=[venue_id],
             description=description,
             date_processes=[{
-                'dates': ['#{4/cdate}'],
+                'dates': ['#{4/cdate}', self.update_date_string],
                 'script': self.get_process_content('../workflows/workflow_process/llm_chat_invitations_process.py')
             }],
             edit={
@@ -2644,7 +2645,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         self.save_invitation(invitation, replacement=True)
 
         edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, venue_id)
-        edit_invitations_builder.set_edit_dates_one_level_invitation(super_invitation_id)
+        edit_invitations_builder.set_edit_dates_invitation(super_invitation_id, include_due_date=False)
         edit_invitations_builder.set_edit_llm_chat_settings_invitation(super_invitation_id, include_reply_invitations=is_area_chairs, additional_llm_models=additional_llm_models)
         edit_invitations_builder.set_edit_process_script_invitation(super_invitation_id)
 

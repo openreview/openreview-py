@@ -40,11 +40,11 @@ def process_update(client, edge, invitation, existing_edge):
         print(f'Remove member {edge.tail} from {group.id}')
         client.remove_members_from_group(group.id, edge.tail)
 
-        ## The member keeps their anonymous group, so the invitations that take it, e.g. their AI chat, are expired;
-        ## assigning them again reopens them
+        ## The member keeps their anonymous group, so the invitations that take it, e.g. their AI chat, are deleted;
+        ## assigning them again restores them
         anon_group_id = group.anon_ids_by_member.get(edge.tail)
         if anon_group_id:
-            openreview.tools.expire_committee_member_invitations(client, venue_id, reviewers_id, anon_group_id)
+            openreview.tools.delete_committee_member_invitations(client, venue_id, reviewers_id, anon_group_id)
 
         if sync_sac_id and sync_sac_id.format(number=note.number) not in edge.signatures:
             print(f'Remove member from SAC group')
@@ -88,7 +88,7 @@ Thank you,
 
         ## The invitations of the new member that take its anonymous group, e.g. its AI chat, when they are active
         ## already; the members assigned before get them on the activation date, and a member assigned again gets
-        ## theirs reopened
+        ## theirs restored
         anon_group_id = group.anon_ids_by_member.get(edge.tail)
         if anon_group_id:
             openreview.tools.create_committee_member_invitations(client, note, reviewers_id, anon_group_id)
