@@ -35,10 +35,12 @@ def llm_mock():
     failed_questions = set()
 
     class Handler(BaseHTTPRequestHandler):
-        def respond(self, status, body):
+        def respond(self, status, body, headers={}):
             self.send_response(status)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Content-Length', str(len(body)))
+            for name, value in headers.items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(body)
 
@@ -63,7 +65,18 @@ def llm_mock():
                 return
             # answers and charges the request, with its usage, but without an answer the process can read
             if '[no_choices]' in question:
-                self.respond(200, json.dumps({ 'id': 'chatcmpl-mock', 'object': 'chat.completion', 'choices': [], 'usage': { 'prompt_tokens': 100, 'completion_tokens': 20, 'total_tokens': 120 } }).encode('utf-8'))
+                self.respond(200, json.dumps({ 'id': 'chatcmpl-mock', 'object': 'chat.completion', 'choices': [], 'usage': { 'prompt_tokens': 100, 'completion_tokens': 20, 'total_tokens': 120 } }).encode('utf-8'), {
+                    'x-litellm-response-cost-original': '0.003',
+                    'x-litellm-response-cost-discount-amount': '0.001',
+                    'x-litellm-response-cost-margin-amount': '0.0005'
+                })
+                return
+            # times out waiting for the model, which can still answer, so the request may be charged
+            if '[timeout_408]' in question or '[timeout_504]' in question:
+                self.respond(408 if '[timeout_408]' in question else 504, b'')
+                return
+            # closes the connection without a response
+            if '[dropped]' in question:
                 return
             # rejects the request, e.g. a rate limit, so it is not charged
             if '[rejected]' in question:
@@ -78,11 +91,13 @@ def llm_mock():
                 # the Anthropic field
                 usage = { 'prompt_tokens': 100, 'completion_tokens': 20, 'total_tokens': 120, 'cache_read_input_tokens': 80 }
             if '[cache_write]' in question:
-                # LiteLLM's Claude usage: prompt_tokens is the input after the last cache mark plus the tokens read from
-                # the cache, and the tokens written to the cache are apart
-                usage = { 'prompt_tokens': 30, 'completion_tokens': 20, 'total_tokens': 50, 'prompt_tokens_details': { 'cached_tokens': 20 }, 'cache_read_input_tokens': 20, 'cache_creation_input_tokens': 70 }
+                # LiteLLM's Claude usage: prompt_tokens includes the tokens read from the cache and written to it
+                usage = { 'prompt_tokens': 100, 'completion_tokens': 20, 'total_tokens': 120, 'prompt_tokens_details': { 'cached_tokens': 20 }, 'cache_read_input_tokens': 20, 'cache_creation_input_tokens': 70 }
             if '[fully_cached]' in question:
                 usage = { 'prompt_tokens': 100, 'completion_tokens': 20, 'total_tokens': 120, 'prompt_tokens_details': { 'cached_tokens': 100 } }
+            if '[cached_outside]' in question:
+                # more cached tokens than prompt_tokens, which LiteLLM does not send
+                usage = { 'prompt_tokens': 50, 'completion_tokens': 20, 'total_tokens': 70, 'prompt_tokens_details': { 'cached_tokens': 80 } }
             content = f'Answer from the LLM mock to: {question}'
             # answers with more than the maximum length of a message
             if '[long]' in question:
@@ -110,14 +125,7 @@ def llm_mock():
                 }],
                 'usage': usage
             }).encode('utf-8')
-            self.send_response(200)
-            self.send_header('Content-Type', 'application/json')
-            self.send_header('Content-Length', str(len(answer)))
-            self.send_header('x-litellm-response-cost-original', '0.0021')
-            self.send_header('x-litellm-response-cost-discount-amount', '0.0')
-            self.send_header('x-litellm-response-cost-margin-amount', '0.0')
-            self.end_headers()
-            self.wfile.write(answer)
+            self.respond(200, answer, { 'x-litellm-response-cost': '0.0021' })
 
         def log_message(self, format, *args):
             pass
@@ -1405,17 +1413,17 @@ class TestCVPRConferenceWithTemplates():
         assert answer.content['message']['value'] == 'Answer from the LLM mock to: And the limitations?'
 
         # the program chairs show the usage to the reviewers, it is added at the end of the answers
-        save_chat_setting(other_anon_group_id, 'llm_token_limit', 480)
+        save_chat_setting(other_anon_group_id, 'llm_token_limit', 481)
         save_settings('Reviewers', show_usage=True)
         use_llm_mock('Reviewers')
         _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 4, 'Reviewer_', 'And the limitations?')
         answer = get_answer(other_anon_group_id, message_edit)
-        assert answer.content['message']['value'] == 'Answer from the LLM mock to: And the limitations?\n\n---\n\n_You have used 50% of the AI assistant usage limit for this submission (240 of 480 tokens)._'
+        assert answer.content['message']['value'] == 'Answer from the LLM mock to: And the limitations?\n\n---\n\n_You have used 49% of the AI assistant usage limit for this submission (240 of 481 tokens)._'
 
         # the usage is not part of the chat history sent to the LLM
         _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 4, 'Reviewer_', 'And the experiments?')
         answer = get_answer(other_anon_group_id, message_edit)
-        assert answer.content['message']['value'].endswith('_You have used 75% of the AI assistant usage limit for this submission (360 of 480 tokens)._')
+        assert answer.content['message']['value'].endswith('_You have used 74% of the AI assistant usage limit for this submission (360 of 481 tokens)._')
         messages = llm_mock['requests'][-1]['body']['messages']
         assert [message['content'] for message in messages[2:-1]] == [
             'Answer from the LLM mock to: What are the main contributions of this paper?',
@@ -1451,6 +1459,8 @@ class TestCVPRConferenceWithTemplates():
             ('What does the main result depend on? [cache_write]', 100),
             # all the input read from the cache, only the output counts
             ('How is the main result measured? [fully_cached]', 20),
+            # the input does not go below zero
+            ('Is the main result significant? [cached_outside]', 20)
         ]:
             _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 4, 'Reviewer_', question)
             answer = get_answer(other_anon_group_id, message_edit)
@@ -1565,6 +1575,17 @@ class TestCVPRConferenceWithTemplates():
         reply = get_reply(new_anon_group_id, message_edit)
         assert reply.content['message']['value'] == 'Sorry, I could not answer this message. Please try again later.'
         assert reply.content['tokens_spent']['value'] == 16000
+        assert reply.content['llm_model']['value'] == 'claude-sonnet-4-6'
+
+        # the process can not connect to the gateway, so nothing is charged
+        set_chat_scripts(no_script, no_script)
+        _, _, message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Summarize the introduction')
+        helpers.await_queue_edit(openreview_client, edit_id=message_edit['id'])
+        set_chat_scripts(chat_invitation.preprocess, chat_invitation.process)
+        super_invitation_short_timeout.content['llm_base_url']['value'] = 'http://localhost:1'
+        with pytest.raises(openreview.OpenReviewException, match=r'ConnectionError'):
+            run_process_again(new_anon_group_id, message_edit, super_invitation=super_invitation_short_timeout)
+        assert get_reply(new_anon_group_id, message_edit).content['tokens_spent'].get('value') is None
 
         # the messages have a maximum length, and a longer answer is cut off to fit
         with pytest.raises(openreview.OpenReviewException, match=r'must NOT have more than 20000 characters'):
@@ -1675,6 +1696,7 @@ class TestCVPRConferenceWithTemplates():
         helpers.await_queue_edit(openreview_client, edit_id=message_edit['id'], error=True)
         reply = get_reply(anon_group_id, message_edit)
         assert reply.content['message']['value'] == 'Sorry, I could not answer this message. Please try again later.'
+        assert reply.content['tokens_spent'].get('value') is None
         # the error has its own name, so the API does not run the process again
         process_error = openreview_client.get_process_logs(id=message_edit['id'])[0]['error']
         assert process_error['name'] == 'LLMGatewayError'
@@ -1691,6 +1713,8 @@ class TestCVPRConferenceWithTemplates():
         helpers.await_queue_edit(openreview_client, edit_id=message_edit['id'], error=True)
         reply = get_reply(anon_group_id, message_edit)
         assert reply.content['message']['value'] == 'Sorry, I could not answer this message. Please try again later.'
+        assert reply.content['tokens_spent'].get('value') is None
+        assert reply.content['llm_model'].get('value') is None
         # the error of the gateway quotes the key, the process log does not
         process_log = '\n'.join(openreview_client.get_process_logs(id=message_edit['id'])[0]['log'])
         assert 'Rate limit exceeded for the key ***' in process_log
@@ -1715,7 +1739,19 @@ class TestCVPRConferenceWithTemplates():
         assert len(llm_mock['requests']) == requests_count
         reply = get_reply(anon_group_id, message_edit)
         assert reply.content['message']['value'] == 'Sorry, I could not answer this message. Please try again later.'
-        assert reply.content['tokens_spent'].get('value') is None
+        # the usage can not be read, so the most the answer can use is counted
+        assert reply.content['tokens_spent']['value'] == 16000
+
+        # the gateway times out or the connection is lost after the request is sent, so it may be charged too
+        for question, error in [
+            ('Which seeds are used? [timeout_408]', 'LLM gateway error 408'),
+            ('Which seeds are used? [timeout_504]', 'LLM gateway error 504'),
+            ('Which optimizer is used? [dropped]', 'The LLM gateway request failed: ConnectionError')
+        ]:
+            _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 2, 'Reviewer_', question)
+            helpers.await_queue_edit(openreview_client, edit_id=message_edit['id'], error=True)
+            assert openreview_client.get_process_logs(id=message_edit['id'])[0]['error']['message'] == error
+            assert get_reply(anon_group_id, message_edit).content['tokens_spent']['value'] == 16000, question
 
         # the gateway answers with the usage but without an answer the process can read: the apology records the usage,
         # so the charged tokens count towards the limit
@@ -1725,6 +1761,7 @@ class TestCVPRConferenceWithTemplates():
         reply = get_reply(anon_group_id, message_edit)
         assert reply.content['message']['value'] == 'Sorry, I could not answer this message. Please try again later.'
         assert reply.content['tokens_spent']['value'] == 120
+        assert reply.content['cost_in_dollars']['value'] == pytest.approx(0.0025)
 
         # a review can carry instructions meant for the LLM, e.g. text that tries to close its element and pass for
         # another reply

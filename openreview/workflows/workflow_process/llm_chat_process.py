@@ -41,19 +41,15 @@ Do not include images, HTML or links in your answers, they are shown as plain te
     def count_tokens(usage):
         # the input tokens read from the prompt cache are not counted: every message sends the PDF and the metadata
         # again, so counting them would use up the limit a little more with each message; the input tokens written
-        # to the cache, the rest of the input and the output tokens are counted. LiteLLM reports the Claude cache
-        # writes in cache_creation_input_tokens, apart from prompt_tokens, and the OpenAI and Gemini ones in
-        # prompt_tokens, which has no cache writes of its own
+        # to the cache, the rest of the input and the output tokens are counted
         prompt_tokens = usage.get('prompt_tokens') or 0
         cached_tokens = (usage.get('prompt_tokens_details') or {}).get('cached_tokens') or usage.get('cache_read_input_tokens') or 0
-        # LiteLLM includes the tokens read from the cache in prompt_tokens for every provider
+        # LiteLLM includes the tokens read from the cache and the ones written to it in prompt_tokens
         input_tokens = max(prompt_tokens - cached_tokens, 0)
-        return input_tokens + (usage.get('cache_creation_input_tokens') or 0) + (usage.get('completion_tokens') or 0)
+        return input_tokens + (usage.get('completion_tokens') or 0)
 
     def get_cost(headers):
-        # the cost of the call in USD estimated by the gateway from its price table, after its discount and margin.
-        # LiteLLM 1.76.1 prices every Claude cache write at the 5-minute rate, 1.25 times the input price, and the
-        # chats write with the 1-hour TTL, which Anthropic bills at 2 times: the gateway must price them separately
+        # the cost of the call in USD reported by the gateway, after its discount and margin
         if headers.get('x-litellm-response-cost') is not None:
             return float(headers['x-litellm-response-cost'])
         if headers.get('x-litellm-response-cost-original') is None:
@@ -369,9 +365,10 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         answer, usage, cost = get_answer(response)
     except Exception as e:
         print('The LLM gateway request failed:', repr(e)[:MAX_LOGGED_ERROR_LENGTH])
+        status_code = e.response.status_code if isinstance(e, requests.exceptions.HTTPError) else None
         # the gateway charges a request it answered, even with an answer the process can not read, and can still
-        # charge one that timed out: the apology records what can be read of the usage and the cost, or the most the
-        # answer can use after a timeout, so the charged tokens count towards the limit
+        # charge one that timed out or lost its connection: the apology records what can be read of the usage and the
+        # cost, or the most the answer can use, without the input, so the charged tokens count towards the limit
         charged_usage = None
         charged_cost = None
         if response is not None:
@@ -384,15 +381,17 @@ Do not include images, HTML or links in your answers, they are shown as plain te
                 charged_cost = get_cost(response.headers)
             except ValueError:
                 pass
+        # requests wraps these errors of urllib3 when the request may have been sent, and another one when it could
+        # not connect
+        urllib3_errors = requests.packages.urllib3.exceptions
+        interrupted = e.args and isinstance(e.args[0], (urllib3_errors.ReadTimeoutError, urllib3_errors.ProtocolError))
         if charged_usage:
             charged_tokens = count_tokens(charged_usage)
-        elif isinstance(e, requests.exceptions.ReadTimeout):
+        elif response is not None or interrupted or status_code in [408, 504]:
             charged_tokens = MAX_TOKENS
         else:
             charged_tokens = None
-        charged = charged_tokens is not None or charged_cost is not None
-        save_reply(reply_edit, ERROR_MESSAGE, llm_model=model if charged else None, tokens_spent=charged_tokens, cost_in_dollars=charged_cost)
-        status_code = e.response.status_code if isinstance(e, requests.exceptions.HTTPError) else None
+        save_reply(reply_edit, ERROR_MESSAGE, llm_model=model if charged_tokens is not None else None, tokens_spent=charged_tokens, cost_in_dollars=charged_cost)
         # running the process again would do nothing, and the API does not retry an error with its own name
         raise openreview.OpenReviewException({
             'name': 'LLMGatewayError',
