@@ -407,12 +407,12 @@ For more details, please check the following links:
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('mail.com')]
                             },
                             {
                                 'fullname': f'Eddie {domain_name}',
                                 'username': f'~Eddie_{domain_name}1',
-                                'institutions': [{ 'domain': eddie_domain, 'country': 'US' }]
+                                'institutions': [helpers.institution(eddie_domain)]
                             }
                         ]
                     },
@@ -427,7 +427,7 @@ For more details, please check the following links:
                 note.content['authors']['value'].append({
                     'fullname': 'SAE ICLROne',
                     'username': '~SAE_ICLROne1',
-                    'institutions': [{ 'domain': 'iclr.cc', 'country': 'US' }]
+                    'institutions': [helpers.institution('iclr.cc')]
                 })
 
             test_client.post_note_edit(invitation='ICLR.cc/2026/Conference/-/Submission',
@@ -460,7 +460,7 @@ For more details, please check the following links:
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                    'institutions': [helpers.institution('mail.com')]
                                 }
                             ]
                         },
@@ -690,7 +690,7 @@ For more details, please check the following links:
                 signatures=['ICLR.cc/2026/Conference/Submission2/Authors'],
                 note=openreview.api.Note(
                     license='CC BY 4.0',
-                    content={ **full_submission_content, 'authors': { 'value': [authors[1], authors[0], {'fullname': 'SAE ICLRTwo', 'username': '~SAE_ICLRTwo1', 'institutions': [{ 'domain': 'iclr.cc', 'country': 'US' }]}] } }
+                    content={ **full_submission_content, 'authors': { 'value': [authors[1], authors[0], {'fullname': 'SAE ICLRTwo', 'username': '~SAE_ICLRTwo1', 'institutions': [helpers.institution('iclr.cc')]}] } }
                 ))
 
     def test_SAC_bidding(self, client, openreview_client, helpers, test_client, request_page, selenium):
@@ -1383,26 +1383,17 @@ For more details, please check the following links:
             {
                 'fullname': 'SomeFirstName User',
                 'username': '~SomeFirstName_User1',
-                'institutions': [{
-                    'domain': 'mail.com',
-                    'country': 'US'
-                }]
+                'institutions': [helpers.institution('mail.com')]
             },
             {
                 'fullname': 'Eddie Amazon',
                 'username': '~Eddie_Amazon1',
-                'institutions': [{
-                    'domain': 'amazon.com',
-                    'country': 'US'
-                }]
+                'institutions': [helpers.institution('amazon.com')]
             },
             {
                 'fullname': 'SAE ICLROne',
                 'username': '~SAE_ICLROne1',
-                'institutions': [{
-                    'domain': 'iclr.cc',
-                    'country': 'US'
-                }]
+                'institutions': [helpers.institution('iclr.cc')]
             }
         ]
 
@@ -1477,22 +1468,22 @@ For more details, please check the following links:
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                    'institutions': [helpers.institution('mail.com')]
                                 },
                                 {
                                     'fullname': f'Eddie Amazon',
                                     'username': f'~Eddie_Amazon1',
-                                    'institutions': [{ 'domain': 'amazon.com', 'country': 'US' }]
+                                    'institutions': [helpers.institution('amazon.com')]
                                 },
                                 {
                                     'fullname': 'SAE ICLROne',
                                     'username': '~SAE_ICLROne1',
-                                    'institutions': [{ 'domain': 'iclr.cc', 'country': 'US' }]
+                                    'institutions': [helpers.institution('iclr.cc')]
                                 },
                                 {
                                     'fullname': 'Eddie Google',
                                     'username': '~Eddie_Google1',
-                                    'institutions': [{ 'domain': 'google.com', 'country': 'US' }]
+                                    'institutions': [helpers.institution('google.com')]
                                 }
                             ]
                         }
@@ -1512,12 +1503,12 @@ For more details, please check the following links:
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                    'institutions': [helpers.institution('mail.com')]
                                 },
                                 {
                                     'fullname': f'Eddie Amazon',
                                     'username': f'~Eddie_Amazon1',
-                                    'institutions': [{ 'domain': 'amazon.com', 'country': 'US' }]
+                                    'institutions': [helpers.institution('amazon.com')]
                                 }
                             ]
                         }
@@ -1537,17 +1528,17 @@ For more details, please check the following links:
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                    'institutions': [helpers.institution('mail.com')]
                                 },
                                 {
                                     'fullname': 'SAE ICLROne',
                                     'username': '~SAE_ICLROne1',
-                                    'institutions': [{ 'domain': 'iclr.cc', 'country': 'US' }]
+                                    'institutions': [helpers.institution('iclr.cc')]
                                 },
                                 {
                                     'fullname': 'Eddie Google',
                                     'username': '~Eddie_Google1',
-                                    'institutions': [{ 'domain': 'google.com', 'country': 'US' }]
+                                    'institutions': [helpers.institution('google.com')]
                                 }
                             ]
                         }
@@ -1565,17 +1556,17 @@ For more details, please check the following links:
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('mail.com')]
                             },
                             {
                                 'fullname': f'Eddie Amazon',
                                 'username': f'~Eddie_Amazon1',
-                                'institutions': [{ 'domain': 'amazon.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('amazon.com')]
                             },
                             {
                                 'fullname': 'SAE ICLROne',
                                 'username': '~SAE_ICLROne1',
-                                'institutions': [{ 'domain': 'iclr.cc', 'country': 'US' }, { 'domain': 'smith.edu', 'country': 'US' }]
+                                'institutions': [helpers.institution('iclr.cc'), helpers.institution('smith.edu')]
                             }
                         ]
                     }
@@ -1589,7 +1580,7 @@ For more details, please check the following links:
         submission_authors.append({
             'fullname': 'Eddie Umass',
             'username': '~Eddie_Umass1',
-            'institutions': [{'domain': 'umass.edu', 'country': 'US'}]
+            'institutions': [helpers.institution('umass.edu')]
         })
 
         # edit the submission authors as a PC, check authors can update the submission with the new author list
@@ -1623,22 +1614,22 @@ For more details, please check the following links:
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('mail.com')]
                             },
                             {
                                 'fullname': f'Eddie Amazon',
                                 'username': f'~Eddie_Amazon1',
-                                'institutions': [{ 'domain': 'amazon.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('amazon.com')]
                             },
                             {
                                 'fullname': 'SAE ICLROne',
                                 'username': '~SAE_ICLROne1',
-                                'institutions': [{ 'domain': 'smith.edu', 'country': 'US' }]
+                                'institutions': [helpers.institution('smith.edu')]
                             },
                             {
                                 'fullname': 'Eddie Umass',
                                 'username': '~Eddie_Umass1',
-                                'institutions': [{'domain': 'umass.edu', 'country': 'US'}]
+                                'institutions': [helpers.institution('umass.edu')]
                             }
                         ]
                     }
@@ -1708,22 +1699,22 @@ For more details, please check the following links:
                             {
                                 'fullname': 'Eddie Umass',
                                 'username': '~Eddie_Umass1',
-                                'institutions': [{'domain': 'umass.edu', 'country': 'US'}]
+                                'institutions': [helpers.institution('umass.edu')]
                             },
                             {
                                 'fullname': 'SAE ICLROne',
                                 'username': '~SAE_ICLROne1',
-                                'institutions': [{ 'domain': 'smith.edu', 'country': 'US' }, { 'domain': 'iclr.cc', 'country': 'US' }]
+                                'institutions': [helpers.institution('smith.edu'), helpers.institution('iclr.cc')]
                             },
                             {
                                 'fullname': f'Eddie New',
                                 'username': f'~Eddie_New1',
-                                'institutions': [{ 'domain': 'amazon.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('amazon.com')]
                             },
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('mail.com')]
                             }
                         ]
                     }
@@ -1737,25 +1728,25 @@ For more details, please check the following links:
             {
                 'fullname': 'Eddie Umass',
                 'username': '~Eddie_Umass1',
-                'institutions': [{ 'domain': 'umass.edu', 'country': 'US' }]
+                'institutions': [helpers.institution('umass.edu')]
             },
             {
                 'fullname': 'SAE ICLROne',
                 'username': '~SAE_ICLROne1',
                 'institutions': [
-                    { 'domain': 'smith.edu', 'country': 'US' },
-                    { 'domain': 'iclr.cc', 'country': 'US' }
+                    helpers.institution('smith.edu'),
+                    helpers.institution('iclr.cc')
                 ]
             },
             {
                 'fullname': 'Eddie New',
                 'username': '~Eddie_New1',
-                'institutions': [{ 'domain': 'amazon.com', 'country': 'US' }]
+                'institutions': [helpers.institution('amazon.com')]
             },
             {
                 'fullname': 'SomeFirstName User',
                 'username': '~SomeFirstName_User1',
-                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                'institutions': [helpers.institution('mail.com')]
             }
         ]
 

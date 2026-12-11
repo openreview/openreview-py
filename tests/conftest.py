@@ -40,6 +40,13 @@ class Helpers:
             Helpers._default_dob = Helpers.dob_for_age(30)
         return Helpers._default_dob
 
+    ## The institution create_user stores in every history entry. A profile history entry needs
+    ## a name and a domain, and a submission author's institution must equal one of the author's
+    ## history entries field by field, so author institutions are built here too.
+    @staticmethod
+    def institution(domain):
+        return { 'country': 'US', 'domain': domain, 'name': domain }
+
     @staticmethod
     def create_user(email, first, last, alternates=[], institution=None, fullname=None, dblp_url=None, dob=None):
 
@@ -77,19 +84,13 @@ class Helpers:
         ## institution accepts a list when the profile needs more than one affiliation, e.g.
         ## when the email domain is an institution on its own and must be declared in the
         ## history for the profile to be saved. An alternate email on a different
-        ## institutional domain has to be listed here too, otherwise the save is rejected.
-        ## Every history entry needs both an institution name and a domain, so each entry is
-        ## named after its domain
+        ## institutional domain has to be listed here too, otherwise the save is rejected
         institutions = institution if isinstance(institution, list) and institution else [institution if institution else email.split('@')[1]]
         profile_content['history'] = [{
             'position': 'PhD Student',
             'start': 2017,
             'end': None,
-            'institution': {
-                'country': 'US',
-                'domain': domain,
-                'name': domain,
-            }
+            'institution': Helpers.institution(domain)
         } for domain in institutions]
         res = client.activate_user(email, profile_content)
         assert res, "Res i none"

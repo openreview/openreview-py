@@ -322,12 +322,12 @@ class TestAbstractDeadline():
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('mail.com')]
                             },
                             {
                                 'fullname': 'AuthorOne EMAS',
                                 'username': '~AuthorOne_EMAS1',
-                                'institutions': [{ 'domain': 'emas.cc', 'country': 'US' }]
+                                'institutions': [helpers.institution('emas.cc')]
                             }
                         ]
                     },

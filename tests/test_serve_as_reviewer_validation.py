@@ -141,7 +141,7 @@ class TestServeAsReviewerValidation():
         assert 'serve_as_reviewer' in submission_inv.edit['note']['content']
         assert submission_inv.edit['note']['content']['serve_as_reviewer']['value']['param']['enum'] == ['${3/authors/value/*/username}']
 
-    def _submission_content(self, serve_as_reviewer):
+    def _submission_content(self, helpers, serve_as_reviewer):
         '''Full submission content with a given serve_as_reviewer value. The authors
         are always included because the enum reference resolves against the posted
         edit, not the merged note -- omitting authors would leave the reference
@@ -154,12 +154,12 @@ class TestServeAsReviewerValidation():
                     {
                         'fullname': 'SomeFirstName User',
                         'username': '~SomeFirstName_User1',
-                        'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                        'institutions': [helpers.institution('mail.com')]
                     },
                     {
                         'fullname': 'AuthorOne SARC',
                         'username': '~AuthorOne_SARC1',
-                        'institutions': [{ 'domain': 'sarc.cc', 'country': 'US' }]
+                        'institutions': [helpers.institution('sarc.cc')]
                     }
                 ]
             },
@@ -185,7 +185,7 @@ class TestServeAsReviewerValidation():
             signatures=['~SomeFirstName_User1'],
             note=openreview.api.Note(
                 license='CC BY 4.0',
-                content=self._submission_content(['~SomeFirstName_User1', '~AuthorOne_SARC1'])
+                content=self._submission_content(helpers, ['~SomeFirstName_User1', '~AuthorOne_SARC1'])
             )
         )
 
@@ -203,7 +203,7 @@ class TestServeAsReviewerValidation():
             note=openreview.api.Note(
                 id=submission.id,
                 license='CC BY 4.0',
-                content=self._submission_content(['~AuthorOne_SARC1', '~SomeFirstName_User1'])
+                content=self._submission_content(helpers, ['~AuthorOne_SARC1', '~SomeFirstName_User1'])
             )
         )
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
@@ -217,7 +217,7 @@ class TestServeAsReviewerValidation():
             note=openreview.api.Note(
                 id=submission.id,
                 license='CC BY 4.0',
-                content=self._submission_content(['~AuthorOne_SARC1'])
+                content=self._submission_content(helpers, ['~AuthorOne_SARC1'])
             )
         )
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
@@ -250,12 +250,12 @@ class TestServeAsReviewerValidation():
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                    'institutions': [helpers.institution('mail.com')]
                                 },
                                 {
                                     'fullname': 'AuthorOne SARC',
                                     'username': '~AuthorOne_SARC1',
-                                    'institutions': [{ 'domain': 'sarc.cc', 'country': 'US' }]
+                                    'institutions': [helpers.institution('sarc.cc')]
                                 }
                             ]
                         },

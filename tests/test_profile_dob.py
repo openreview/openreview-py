@@ -350,6 +350,7 @@ If you believe this is a mistake, please contact us using the Feedback Form. Oth
                 'institution': {
                     'country': 'US',
                     'domain': 'profile.org',
+                    'name': 'Profile Org'
                 }
             }],
         })

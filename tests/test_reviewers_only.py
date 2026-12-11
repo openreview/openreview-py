@@ -1275,12 +1275,12 @@ For more details, please check the following links:
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('mail.com')]
                             },
                             {
                                 'fullname': f'Andrea {domain_name}',
                                 'username': f'~Andrea_{domain_name}1',
-                                'institutions': [{ 'domain': andrea_domain, 'country': 'US' }]
+                                'institutions': [helpers.institution(andrea_domain)]
                             }
                         ]
                     },
@@ -1297,7 +1297,7 @@ For more details, please check the following links:
                 note.content['authors']['value'].append({
                     'fullname': 'ReviewerOne ABCD',
                     'username': '~ReviewerOne_ABCD1',
-                    'institutions': [{ 'domain': 'abcd.cc', 'country': 'US' }]
+                    'institutions': [helpers.institution('abcd.cc')]
                 })
 
             test_client.post_note_edit(invitation='ABCD.cc/2025/Conference/-/Submission',
@@ -1484,7 +1484,7 @@ For more details, please check the following links:
             {
                 'fullname': 'NewAuthor Example',
                 'username': '~NewAuthor_Example1',
-                'institutions': [{ 'domain': 'example.com', 'country': 'US' }]
+                'institutions': [helpers.institution('example.com')]
             }
         ]
         

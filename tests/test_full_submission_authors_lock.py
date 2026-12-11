@@ -112,17 +112,17 @@ class TestFullSubmissionAuthorsLock():
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('mail.com')]
                             },
                             {
                                 'fullname': 'AuthorOne FLOCK',
                                 'username': '~AuthorOne_FLOCK1',
-                                'institutions': [{ 'domain': 'flock.cc', 'country': 'US' }]
+                                'institutions': [helpers.institution('flock.cc')]
                             },
                             {
                                 'fullname': 'AuthorTwo FLOCK',
                                 'username': '~AuthorTwo_FLOCK1',
-                                'institutions': [{ 'domain': 'flock.cc', 'country': 'US' }]
+                                'institutions': [helpers.institution('flock.cc')]
                             }
                         ]
                     },
@@ -157,12 +157,12 @@ class TestFullSubmissionAuthorsLock():
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                    'institutions': [helpers.institution('mail.com')]
                                 },
                                 {
                                     'fullname': 'Rejected Flock',
                                     'username': '~Rejected_Flock1',
-                                    'institutions': [{ 'domain': 'flock.cc', 'country': 'US' }]
+                                    'institutions': [helpers.institution('flock.cc')]
                                 },
                             ]
                         },

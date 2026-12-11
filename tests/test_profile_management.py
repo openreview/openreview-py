@@ -4081,12 +4081,12 @@ The OpenReview Team.
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('mail.com')]
                             },
                             {
                                 'fullname': 'Marie Alternate Last',
                                 'username': '~Marie_Alternate_Last1',
-                                'institutions': [{ 'domain': 'google.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('google.com')]
                             }
                         ]
                     },
@@ -4135,12 +4135,12 @@ The OpenReview Team.
                                     {
                                         'fullname': 'SomeFirstName User',
                                         'username': '~SomeFirstName_User1',
-                                        'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                        'institutions': [helpers.institution('mail.com')]
                                     },
                                     {
                                         'fullname': 'Marie Alternate Last',
                                         'username': '~Marie_Alternate_Last1',
-                                        'institutions': [{ 'domain': 'google.com', 'country': 'US' }]
+                                        'institutions': [helpers.institution('google.com')]
                                     }
                                 ]
                             }
@@ -4279,12 +4279,12 @@ The OpenReview Team.
                             {
                                 'fullname': 'Marie Last',
                                 'username': '~Marie_Last1',
-                                'institutions': [{ 'domain': 'google.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('google.com')]
                             },
                             {
                                 'fullname': 'Sofia Author',
                                 'username': 'sofia@profile.org',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('mail.com')]
                             }
                         ]
                     },
@@ -5371,6 +5371,7 @@ The OpenReview Team.
             'institution': {
                 'country': 'US',
                 'domain': 'google.com',
+                'name': 'Google'
             }
         }]
         res = guest.activate_user('confirm_alternate@mail.com', profile_content)
@@ -5467,7 +5468,7 @@ The OpenReview Team.
                     'position': 'PhD Student',
                     'start': 2017,
                     'end': None,
-                    'institution': { 'country': 'US', 'domain': email.split('@')[1] }
+                    'institution': helpers.institution(email.split('@')[1])
                 }]
             }
             guest.activate_user(email, profile_content)
