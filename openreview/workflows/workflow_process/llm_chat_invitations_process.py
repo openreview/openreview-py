@@ -39,9 +39,6 @@ def process(client, invitation):
         reposted = 0
         for anon_group_id in anon_group_ids:
             existing_chat = existing_chats.get(f'{anon_group_id}/-/LLM_Interaction')
-            # deleted when its member was unassigned; only assigning them again restores it, a deployment does not
-            if existing_chat and existing_chat.ddate:
-                continue
             client.post_invitation_edit(
                 invitations=invitation.id,
                 readers=[venue_id],

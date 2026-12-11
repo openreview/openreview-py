@@ -2477,10 +2477,11 @@ def create_committee_member_invitations(client, submission, committee_id, anon_g
     The edit of each invitation gets ``noteId``, ``noteNumber`` and ``anonGroupId``, and each one of its other params,
     all of them required, gets the value of the content field of the super invitation with the same name, e.g. the
     model of the chats. A super invitation without the value of one of its params is skipped. A member assigned
-    again to the same submission keeps their anonymous group, so their invitations exist already: they are not
-    posted again, so they keep what was changed in them, e.g. the model of a chat, and the ones deleted by
-    :func:`delete_committee_member_invitations` are restored as they were, their dates included, by deleting the edits
-    that deleted them, as the desk rejection reversion does.
+    again to the same submission keeps their anonymous group, so their invitations exist already. The ones that are
+    not deleted are not posted again, so they keep what was changed in them, e.g. the model of a chat. The ones
+    deleted by :func:`delete_committee_member_invitations` are created again through their super invitation, whose
+    edits must be replacements, so they get what changed in it since they were deleted, e.g. the expiration date. Each of their params gets the value of their own content field with the same
+    name, if they have one, so they keep what was changed in them too.
 
     :param client: Client of the venue, that signs the edits
     :type client: openreview.api.OpenReviewClient
@@ -2524,14 +2525,7 @@ def create_committee_member_invitations(client, submission, committee_id, anon_g
 
     for invitation in invitations:
         existing_invitation = existing_invitations.get(invitation.id)
-        if existing_invitation:
-            if existing_invitation.ddate:
-                meta_invitation_id = client.get_group(venue_id).get_content_value('meta_invitation_id', f'{venue_id}/-/Edit')
-                for invitation_edit in client.get_invitation_edits(invitation_id=existing_invitation.id, invitation=meta_invitation_id):
-                    if invitation_edit.invitation.ddate:
-                        print('restore invitation: ', existing_invitation.id, invitation_edit.id)
-                        invitation_edit.ddate = datetime_millis(datetime.datetime.now())
-                        client.post_edit(invitation_edit)
+        if existing_invitation and not existing_invitation.ddate:
             continue
 
         content = {
@@ -2539,13 +2533,15 @@ def create_committee_member_invitations(client, submission, committee_id, anon_g
             'noteNumber': { 'value': submission.number },
             'anonGroupId': { 'value': anon_group_id }
         }
-        ## The other params, all of them required, take the value of the content field of the super invitation
-        ## with the same name
+        ## The other params, all of them required, take the value of the content field with the same name of the
+        ## deleted invitation, if it has one, or else of the super invitation
         missing_params = []
         for name in invitation.edit.get('content', {}):
             if name in content:
                 continue
-            value = invitation.get_content_value(name)
+            value = existing_invitation.get_content_value(name) if existing_invitation else None
+            if value is None:
+                value = invitation.get_content_value(name)
             if value is None:
                 missing_params.append(name)
             content[name] = { 'value': value }
@@ -2566,8 +2562,8 @@ def delete_committee_member_invitations(client, venue_id, committee_id, anon_gro
     """
     Deletes the invitations of a member removed from a submission committee that were created from the super
     invitations of the committee, e.g. their AI chat, so they can not be used any more. Nothing else changes in them,
-    e.g. their expiration date, so :func:`create_committee_member_invitations` restores them as they were when the
-    member is assigned again. The member keeps their anonymous group, so they still read what they posted.
+    e.g. their expiration date. :func:`create_committee_member_invitations` creates them again when the member is
+    assigned again. The member keeps their anonymous group, so they still read what they posted.
 
     :param client: Client of the venue, that signs the edits
     :type client: openreview.api.OpenReviewClient

@@ -2431,6 +2431,9 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                 'signatures': [venue_id],
                 'readers': [venue_id],
                 'writers': [venue_id],
+                # a chat deleted when its member was unassigned is created again when the member is assigned again: an
+                # edit that is not a replacement would change it but leave it deleted
+                'replacement': True,
                 'content': {
                     'noteId': {
                         'value': {
