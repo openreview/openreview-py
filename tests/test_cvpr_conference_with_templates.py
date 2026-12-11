@@ -1608,8 +1608,8 @@ class TestCVPRConferenceWithTemplates():
                 )
             )
 
-        # assigned again, the reviewer gets the same anonymous group and their chat back as it was, with the model and
-        # the expiration date it had
+        # assigned again, the reviewer gets the same anonymous group and their chat created again, with its own model
+        # and the expiration date of the chats, which didn't change in the meantime
         assignment_edge = pc_client.post_edge(openreview.api.Edge(
             invitation='thecvf.com/CVPR/2027/Conference/Reviewers/-/Assignment',
             head=submission.id,
@@ -1931,9 +1931,23 @@ class TestCVPRConferenceWithTemplates():
         def get_unassigned_chat():
             return openreview_client.get_invitations(id=unassigned_chat_id, expired=True, trash=True)[0]
 
-        # an unassigned reviewer's chat is deleted, with the expiration date it had
+        # an unassigned reviewer's chat is deleted, with the expiration date it had; the chat has its own model, which
+        # it keeps when it is created again
         submission = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', number=3)[0]
         unassigned_chat_id = openreview_client.get_groups(prefix=f'{venue_id}/Submission3/Reviewer_', member='~Reviewer_CVPRSeven1')[0].id + '/-/LLM_Interaction'
+        pc_client.post_invitation_edit(
+            invitations=super_invitation_id,
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            content={
+                'noteId': { 'value': submission.id },
+                'noteNumber': { 'value': submission.number },
+                'anonGroupId': { 'value': unassigned_chat_id.split('/-/')[0] },
+                'llm_model': { 'value': 'claude-haiku-5-5' },
+                'llm_token_limit': { 'value': 1000000 }
+            }
+        )
         unassigned_expdate = openreview_client.get_invitation(unassigned_chat_id).expdate
         assignment_edge = pc_client.get_edges(invitation=f'{venue_id}/Reviewers/-/Assignment', head=submission.id, tail='~Reviewer_CVPRSeven1')[0]
         assignment_edge.ddate = openreview.tools.datetime_millis(datetime.datetime.now())
@@ -1982,9 +1996,8 @@ class TestCVPRConferenceWithTemplates():
         assert get_unassigned_chat().ddate
         assert get_unassigned_chat().expdate == unassigned_expdate
 
-        # assigned again, the reviewer's chat is restored as it was, with the expiration date it had; the next change
-        # of the super invitation gives it the current one (saving the same dates again changes nothing, so no date
-        # process runs)
+        # assigned again, the reviewer's chat is created again, with its own model and with what changed while it was
+        # deleted, e.g. the expiration date
         assignment_edge = pc_client.post_edge(openreview.api.Edge(
             invitation=f'{venue_id}/Reviewers/-/Assignment',
             head=submission.id,
@@ -1993,10 +2006,37 @@ class TestCVPRConferenceWithTemplates():
             weight=1
         ))
         helpers.await_queue_edit(openreview_client, edit_id=assignment_edge.id)
-        assert openreview_client.get_invitation(unassigned_chat_id).expdate == unassigned_expdate
+        created_again_chat = get_unassigned_chat()
+        assert not created_again_chat.ddate
+        assert created_again_chat.expdate == expiration_date
+        assert created_again_chat.content['llm_model']['value'] == 'claude-haiku-5-5'
+
+        # unassigned again and assigned again by a deployment, which posts the edges in bulk and so doesn't run the
+        # assignment process: the chat is created again when the program chairs set the dates again after the
+        # deployment
+        assignment_edge.ddate = openreview.tools.datetime_millis(datetime.datetime.now())
+        assignment_edge.cdate = None
+        assignment_edge = pc_client.post_edge(assignment_edge)
+        helpers.await_queue_edit(openreview_client, edit_id=assignment_edge.id, count=2)
+        assert get_unassigned_chat().ddate
+
+        openreview_client.add_members_to_group(f'{venue_id}/Submission3/Reviewers', '~Reviewer_CVPRSeven1')
+        openreview.tools.post_bulk_edges(client=openreview_client, edges=[openreview.api.Edge(
+            invitation=f'{venue_id}/Reviewers/-/Assignment',
+            head=submission.id,
+            tail='~Reviewer_CVPRSeven1',
+            signatures=[f'{venue_id}/Program_Chairs'],
+            weight=1
+        )])
+        assert openreview_client.get_groups(prefix=f'{venue_id}/Submission3/Reviewer_', member='~Reviewer_CVPRSeven1')[0].id + '/-/LLM_Interaction' == unassigned_chat_id
+        assert get_unassigned_chat().ddate
+
         expiration_date = openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(days=31))
         set_expiration_date(expiration_date)
-        assert openreview_client.get_invitation(unassigned_chat_id).expdate == expiration_date
+        created_again_chat = get_unassigned_chat()
+        assert not created_again_chat.ddate
+        assert created_again_chat.expdate == expiration_date
+        assert created_again_chat.content['llm_model']['value'] == 'claude-haiku-5-5'
 
         # a reviewer assigned to a new submission gets a chat with the expiration date
         submissions = openreview_client.get_notes(content={ 'venueid': f'{venue_id}/Submission' }, sort='number:asc')

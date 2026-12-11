@@ -245,7 +245,9 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             # Claude and the max_output_tokens of Gemini
             'max_completion_tokens': MAX_TOKENS,
             'messages': messages,
-            # LiteLLM maps it to the thinking of each provider
+            # LiteLLM applies it only to the models its model map knows as reasoning models, e.g. claude-sonnet-4-6
+            # and gemini-2.5-flash, and drops it for the others, e.g. Claude 5.5 and GPT-6, which run at their
+            # default effort or the one set on their route in the gateway
             'reasoning_effort': 'medium',
             # the parameters a model does not support are dropped instead of failing the request
             'drop_params': True
