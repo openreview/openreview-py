@@ -61,10 +61,10 @@ def llm_mock():
             if '[lost]' in question:
                 self.respond(200, b'not an answer')
                 return
-                # answers and charges the request, with its usage, but without an answer the process can read
-                if '[no_choices]' in question:
-                    self.respond(200, json.dumps({ 'id': 'chatcmpl-mock', 'object': 'chat.completion', 'choices': [], 'usage': { 'prompt_tokens': 100, 'completion_tokens': 20, 'total_tokens': 120 } }).encode('utf-8'))
-                    return
+            # answers and charges the request, with its usage, but without an answer the process can read
+            if '[no_choices]' in question:
+                self.respond(200, json.dumps({ 'id': 'chatcmpl-mock', 'object': 'chat.completion', 'choices': [], 'usage': { 'prompt_tokens': 100, 'completion_tokens': 20, 'total_tokens': 120 } }).encode('utf-8'))
+                return
             # rejects the request, e.g. a rate limit, so it is not charged
             if '[rejected]' in question:
                 self.respond(429, json.dumps({ 'error': { 'message': 'Rate limit exceeded for the key sk-test-key' } }).encode('utf-8'))

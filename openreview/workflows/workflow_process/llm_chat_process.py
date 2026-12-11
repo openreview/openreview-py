@@ -41,7 +41,9 @@ Do not include images, HTML or links in your answers, they are shown as plain te
     def count_tokens(usage):
         # the input tokens read from the prompt cache are not counted: every message sends the PDF and the metadata
         # again, so counting them would use up the limit a little more with each message; the input tokens written
-        # to the cache, the rest of the input and the output tokens are counted
+        # to the cache, the rest of the input and the output tokens are counted. LiteLLM reports the Claude cache
+        # writes in cache_creation_input_tokens, apart from prompt_tokens, and the OpenAI and Gemini ones in
+        # prompt_tokens, which has no cache writes of its own
         prompt_tokens = usage.get('prompt_tokens') or 0
         cached_tokens = (usage.get('prompt_tokens_details') or {}).get('cached_tokens') or usage.get('cache_read_input_tokens') or 0
         # LiteLLM includes the tokens read from the cache in prompt_tokens for every provider
@@ -49,7 +51,9 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         return input_tokens + (usage.get('cache_creation_input_tokens') or 0) + (usage.get('completion_tokens') or 0)
 
     def get_cost(headers):
-        # the cost of the call in USD reported by the gateway, after its discount and margin
+        # the cost of the call in USD estimated by the gateway from its price table, after its discount and margin.
+        # LiteLLM 1.76.1 prices every Claude cache write at the 5-minute rate, 1.25 times the input price, and the
+        # chats write with the 1-hour TTL, which Anthropic bills at 2 times: the gateway must price them separately
         if headers.get('x-litellm-response-cost') is not None:
             return float(headers['x-litellm-response-cost'])
         if headers.get('x-litellm-response-cost-original') is None:
@@ -284,7 +288,6 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             footer = USAGE_FOOTER.format(
                 # rounded down, so 100% means the limit is reached and the next message gets the limit message
                 percent=f'{int(percent)}%' if percent >= 1 else 'less than 1%',
-
                 used=total_tokens,
                 limit=token_limit
             )
