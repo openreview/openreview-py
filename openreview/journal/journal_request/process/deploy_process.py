@@ -35,8 +35,9 @@ You can use the following links to access the journal:
     - This page is visible to the public. This is where authors will submit papers, and action editors and reviewers will access their consoles.
 - **Journal Editors-in-Chief Console:** {baseurl}/group?id={journal.venue_id}/Editors_In_Chief
     - This page is visible only to Editors-in-Chief, and is where you can see all submissions as well as stats about your journal.
+    - Use the **Journal Configuration** links at the top of the console to edit the submission, revision, review, official recommendation and decision forms, and to open or close submissions.
 - **Journal Request Form:** {baseurl}/forum?id={edit.note.id}
-    - This page is visible only to Editors-in-Chief and Action Editors. Use this page to configure your journal. This page is also used by Editors-in-Chief to recruit Action Editors and Reviewers and for Action Editors to recruit Reviewers.
+    - This page is visible only to Editors-in-Chief and Action Editors. The request can no longer be edited. Editors-in-Chief use this page to recruit Action Editors and Reviewers, and Action Editors use it to recruit Reviewers.
 
 Best,  
 The OpenReview Team'''

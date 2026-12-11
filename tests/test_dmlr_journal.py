@@ -81,141 +81,6 @@ class TestDMLRJournal():
                             "camera_ready_verification_period": 1,
                             "archived_action_editors": True,
                             "expert_reviewers": True,
-                            "submission_additional_fields": {
-                                "keywords": {
-                                "value": {
-                                    "param": {
-                                    "type": "string",
-                                    "regex": "(^$)|[^;,\\n]+(,[^,\\n]+)*",
-                                    "optional": True,
-                                    "deletable": True
-                                    }
-                                },
-                                "description": "Comma separated list of keywords.",
-                                "order": 6
-                                }
-                            },
-                            "review_additional_fields": {
-                                "summary_of_contributions": {
-                                "order": 1,
-                                "description": "Brief description, in the reviewer's words, of the contributions and new knowledge presented by the submission. Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.",
-                                "value": {
-                                    "param": {
-                                    "maxLength": 200000,
-                                    "input": "textarea",
-                                    "type": "string",
-                                    "markdown": True
-                                    }
-                                }
-                                },
-                                "strengths_and_weaknesses": {
-                                "order": 2,
-                                "description": "Describe the strengths of the submission, considering significance of the contribution, relation to prior work, relevance to the broader research community, quality of the research, clarity of paper, and ethical and social implications. Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.",
-                                "value": {
-                                    "param": {
-                                    "maxLength": 200000,
-                                    "input": "textarea",
-                                    "type": "string",
-                                    "markdown": True,
-                                    "fieldName": "Strengths"
-                                    }
-                                }
-                                },
-                                "limitations": {
-                                "order": 3,
-                                "description": "List of weaknesses and limitations (if any) that you think require attention from the authors. Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.",
-                                "value": {
-                                    "param": {
-                                    "maxLength": 200000,
-                                    "input": "textarea",
-                                    "type": "string",
-                                    "markdown": True
-                                    }
-                                }
-                                },
-                                "claims_and_evidence": {
-                                "order": 4,
-                                "description": "Are the claims made in the submission supported by accurate, convincing and clear evidence? (see DMLR's acceptance criteria at https://data.mlr.press/acceptance-criteria)",
-                                "value": {
-                                    "param": {
-                                    "maxLength": 200000,
-                                    "input": "textarea",
-                                    "type": "string",
-                                    "markdown": True
-                                    }
-                                }
-                                },
-                                "extended_submissions": {
-                                "order": 5,
-                                "description": "If the submission is extended version of a previously published work, comment whether it meets the eligibility criteria at https://data.mlr.press/acceptance-criteria.",
-                                "value": {
-                                    "param": {
-                                    "maxLength": 200000,
-                                    "input": "textarea",
-                                    "type": "string",
-                                    "markdown": True
-                                    }
-                                }
-                                },
-                                "datasets_and_benchmarks": {
-                                "order": 7,
-                                "description": "For datasets, is there sufficient detail on data collection and organization, availability and maintenance, and ethical and responsible use? Note that dataset submissions should include documentation and intended uses; a URL for reviewer access to the dataset; and a hosting, licensing and maintenance plan. For benchmarks, is there sufficient detail to support reproducibility?",
-                                "value": {
-                                    "param": {
-                                    "maxLength": 200000,
-                                    "input": "textarea",
-                                    "type": "string",
-                                    "markdown": True
-                                    }
-                                }
-                                },
-                                "recommendation": {
-                                "order": 9,
-                                "value": {
-                                    "param": {
-                                    "type": "string",
-                                    "enum": [
-                                        "4: Accept.",
-                                        "3: Leaning to Accept.",
-                                        "2: Leaning to Reject",
-                                        "1: Reject."
-                                    ],
-                                    "input": "radio"
-                                    }
-                                }
-                                },
-                                "confidence": {
-                                "order": 10,
-                                "value": {
-                                    "param": {
-                                    "type": "string",
-                                    "enum": [
-                                        "3: You are very confident in your assessment.",
-                                        "2: You are fairly confident in your assessment.",
-                                        "1: You are willing to defend your assessment, but it is quite likely that you did not understand central parts of the submission or that you are unfamiliar with some pieces of related work."
-                                    ],
-                                    "input": "radio"
-                                    }
-                                }
-                                }
-                            },
-                            "official_recommendation_additional_fields": {
-                                "claims_and_evidence": None,
-                                "audience": None,
-                                "decision_recommendation": None,
-                                "certification_recommendations": None,
-                                "recommendation_confirmation": {
-                                    "order": 1,
-                                    "description": "Confirm you updated your review after rebuttal",
-                                    "value": {
-                                        "param": {
-                                            "type": "string",
-                                            "enum": ["Yes"],
-                                            "input": "checkbox"
-                                        }
-                                    }
-                                }
-                            }
                         }
                     }
                 }
@@ -233,6 +98,174 @@ class TestDMLRJournal():
             ))
 
         helpers.await_queue_edit(openreview_client, deployment_edit['id'])
+
+        for form_id in ['DMLR/-/Submission', 'DMLR/-/Revision']:
+            openreview_client.post_invitation_edit(
+                invitations=f'{form_id}/Form_Fields',
+                signatures=['DMLR'],
+                content={
+                    'content': {
+                        'value': {
+                            "keywords": {
+                            "value": {
+                                "param": {
+                                "type": "string",
+                                "regex": "(^$)|[^;,\\n]+(,[^,\\n]+)*",
+                                "optional": True,
+                                "deletable": True
+                                }
+                            },
+                            "description": "Comma separated list of keywords.",
+                            "order": 6
+                            }
+                        }
+                    }
+                }
+            )
+
+        assert 'keywords' in openreview_client.get_invitation('DMLR/-/Submission').edit['note']['content']
+        assert 'keywords' in openreview_client.get_invitation('DMLR/-/Revision').edit['invitation']['edit']['note']['content']
+        assert openreview.tools.get_invitation(openreview_client, 'DMLR/-/Camera_Ready_Revision') is None
+        assert openreview.tools.get_invitation(openreview_client, 'DMLR/-/Camera_Ready_Revision/Form_Fields') is None
+
+        openreview_client.post_invitation_edit(
+            invitations='DMLR/-/Review/Form_Fields',
+            signatures=['DMLR'],
+            content={
+                'content': {
+                    'value': {
+                        "summary_of_contributions": {
+                        "order": 1,
+                        "description": "Brief description, in the reviewer's words, of the contributions and new knowledge presented by the submission. Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.",
+                        "value": {
+                            "param": {
+                            "maxLength": 200000,
+                            "input": "textarea",
+                            "type": "string",
+                            "markdown": True
+                            }
+                        }
+                        },
+                        "strengths_and_weaknesses": {
+                        "order": 2,
+                        "description": "Describe the strengths of the submission, considering significance of the contribution, relation to prior work, relevance to the broader research community, quality of the research, clarity of paper, and ethical and social implications. Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.",
+                        "value": {
+                            "param": {
+                            "maxLength": 200000,
+                            "input": "textarea",
+                            "type": "string",
+                            "markdown": True,
+                            "fieldName": "Strengths"
+                            }
+                        }
+                        },
+                        "limitations": {
+                        "order": 3,
+                        "description": "List of weaknesses and limitations (if any) that you think require attention from the authors. Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.",
+                        "value": {
+                            "param": {
+                            "maxLength": 200000,
+                            "input": "textarea",
+                            "type": "string",
+                            "markdown": True
+                            }
+                        }
+                        },
+                        "claims_and_evidence": {
+                        "order": 4,
+                        "description": "Are the claims made in the submission supported by accurate, convincing and clear evidence? (see DMLR's acceptance criteria at https://data.mlr.press/acceptance-criteria)",
+                        "value": {
+                            "param": {
+                            "maxLength": 200000,
+                            "input": "textarea",
+                            "type": "string",
+                            "markdown": True
+                            }
+                        }
+                        },
+                        "extended_submissions": {
+                        "order": 5,
+                        "description": "If the submission is extended version of a previously published work, comment whether it meets the eligibility criteria at https://data.mlr.press/acceptance-criteria.",
+                        "value": {
+                            "param": {
+                            "maxLength": 200000,
+                            "input": "textarea",
+                            "type": "string",
+                            "markdown": True
+                            }
+                        }
+                        },
+                        "datasets_and_benchmarks": {
+                        "order": 7,
+                        "description": "For datasets, is there sufficient detail on data collection and organization, availability and maintenance, and ethical and responsible use? Note that dataset submissions should include documentation and intended uses; a URL for reviewer access to the dataset; and a hosting, licensing and maintenance plan. For benchmarks, is there sufficient detail to support reproducibility?",
+                        "value": {
+                            "param": {
+                            "maxLength": 200000,
+                            "input": "textarea",
+                            "type": "string",
+                            "markdown": True
+                            }
+                        }
+                        },
+                        "recommendation": {
+                        "order": 9,
+                        "value": {
+                            "param": {
+                            "type": "string",
+                            "enum": [
+                                "4: Accept.",
+                                "3: Leaning to Accept.",
+                                "2: Leaning to Reject",
+                                "1: Reject."
+                            ],
+                            "input": "radio"
+                            }
+                        }
+                        },
+                        "confidence": {
+                        "order": 10,
+                        "value": {
+                            "param": {
+                            "type": "string",
+                            "enum": [
+                                "3: You are very confident in your assessment.",
+                                "2: You are fairly confident in your assessment.",
+                                "1: You are willing to defend your assessment, but it is quite likely that you did not understand central parts of the submission or that you are unfamiliar with some pieces of related work."
+                            ],
+                            "input": "radio"
+                            }
+                        }
+                        }
+                    }
+                }
+            }
+        )
+
+        openreview_client.post_invitation_edit(
+            invitations='DMLR/-/Official_Recommendation/Form_Fields',
+            signatures=['DMLR'],
+            content={
+                'content': {
+                    'value': {
+                        "claims_and_evidence": { 'delete': True },
+                        "audience": { 'delete': True },
+                        "decision_recommendation": { 'delete': True },
+                        "certification_recommendations": { 'delete': True },
+                        "recommendation_confirmation": {
+                            "order": 1,
+                            "description": "Confirm you updated your review after rebuttal",
+                            "value": {
+                                "param": {
+                                    "type": "string",
+                                    "enum": ["Yes"],
+                                    "input": "checkbox"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
 
 
         ## Action Editors
