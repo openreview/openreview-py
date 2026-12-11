@@ -170,8 +170,10 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         # - the URLs that would be made clickable;
         text = re.sub(r'(?i)\bhttp(s?)://', r'hxxp\1://', text)
         text = re.sub(r'(?i)(?<![\w.\-/@])www\.', 'www[.]', text)
-        # - the links of the TeX formulas
-        return text.replace('\\href', 'href')
+        # - the links of the TeX formulas, whose URL can be protocol-relative: the backslashes before href are removed,
+        #   and an invisible space breaks the macro name, so a backslash that the browser decodes from an HTML
+        #   entity, e.g. &#92; or &bsol;, does not make one either
+        return re.sub(r'\\*href', 'h​ref', text)
 
     def request_answer(body, api_key, base_url):
         response = requests.post(
