@@ -2462,8 +2462,137 @@ def create_forum_invitations(client, submission):
                         signatures=[submission.domain],
                         invitation=openreview.api.Invitation(id=forum_invitation.id,
                             ddate=openreview.tools.datetime_millis(datetime.datetime.now())
-                        )            
+                        )
                     )
+
+def create_committee_member_invitations(client, submission, committee_id, anon_group_id):
+    """
+    Creates the invitations of a member of a submission committee, given its anonymous group, e.g. the AI chat of a
+    reviewer of the submission, from the super invitations of the committee that take the ``anonGroupId``,
+    ``noteId`` and ``noteNumber`` params.
+    It is to a new committee member what :func:`create_forum_invitations` is to a new submission: the assignment
+    process calls it for the member it assigns once the super invitations are active. The members assigned before
+    get their invitations from the date process of each super invitation.
+
+    The edit of each invitation gets ``noteId``, ``noteNumber`` and ``anonGroupId``, and each one of its other params,
+    all of them required, gets the value of the content field of the super invitation with the same name, e.g. the
+    model of the chats. A super invitation without the value of one of its params is skipped. A member assigned
+    again to the same submission keeps their anonymous group, so their invitations exist already. The ones that are
+    not deleted are not posted again, so they keep what was changed in them, e.g. the model of a chat. The ones
+    deleted by :func:`delete_committee_member_invitations` are created again through their super invitation, whose
+    edits must be replacements, so they get what changed in it since they were deleted, e.g. the expiration date. Each of their params gets the value of their own content field with the same
+    name, if they have one, so they keep what was changed in them too.
+
+    :param client: Client of the venue, that signs the edits
+    :type client: openreview.api.OpenReviewClient
+    :param submission: Submission of the committee
+    :type submission: openreview.api.Note
+    :param committee_id: Committee whose super invitations are used, the ones with the prefix ``<committee_id>/-/``,
+        e.g. ``<venue_id>/Reviewers`` for the members of ``<venue_id>/Submission1/Reviewers``
+    :type committee_id: str
+    :param anon_group_id: Anonymous group of the member, e.g. ``<venue_id>/Submission1/Reviewer_abcd``
+    :type anon_group_id: str
+    """
+
+    venue_id = submission.domain
+
+    def get_param(field):
+        value = field.get('value') if isinstance(field, dict) else None
+        return value.get('param') if isinstance(value, dict) else None
+
+    def has_member_params(invitation):
+        params = (invitation.edit or {}).get('content', {})
+        return all(get_param(params.get(name)) for name in ['anonGroupId', 'noteId', 'noteNumber'])
+
+    ## The process functions run as the venue, so only the invitations it can sign for are created
+    def venue_can_sign(invitation):
+        invitation_signatures = (invitation.edit or {}).get('invitation', {}).get('signatures')
+        return not isinstance(invitation_signatures, list) or invitation_signatures == [venue_id]
+
+    invitations = [
+        invitation for invitation in client.get_all_invitations(prefix=f'{committee_id}/-/', type='invitation', domain=venue_id)
+        if invitation.is_active() and invitation.date_processes and has_member_params(invitation) and venue_can_sign(invitation)
+    ]
+    if not invitations:
+        return
+
+    ## The invitations of the member, the expired and the deleted ones included, by super invitation
+    existing_invitations = {
+        invitation.invitations[0]: invitation
+        for invitation in client.get_all_invitations(prefix=f'{anon_group_id}/-/', expired=True, trash=True, domain=venue_id)
+        if invitation.invitations
+    }
+
+    for invitation in invitations:
+        existing_invitation = existing_invitations.get(invitation.id)
+        if existing_invitation and not existing_invitation.ddate:
+            continue
+
+        content = {
+            'noteId': { 'value': submission.id },
+            'noteNumber': { 'value': submission.number },
+            'anonGroupId': { 'value': anon_group_id }
+        }
+        ## The other params, all of them required, take the value of the content field with the same name of the
+        ## deleted invitation, if it has one, or else of the super invitation
+        missing_params = []
+        for name in invitation.edit.get('content', {}):
+            if name in content:
+                continue
+            value = existing_invitation.get_content_value(name) if existing_invitation else None
+            if value is None:
+                value = invitation.get_content_value(name)
+            if value is None:
+                missing_params.append(name)
+            content[name] = { 'value': value }
+        if missing_params:
+            print('skipping invitation: ', invitation.id, ' - no value for the params ', missing_params)
+            continue
+
+        print('create invitation: ', invitation.id, anon_group_id)
+        client.post_invitation_edit(
+            invitations=invitation.id,
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            content=content
+        )
+
+def delete_committee_member_invitations(client, venue_id, committee_id, anon_group_id):
+    """
+    Deletes the invitations of a member removed from a submission committee that were created from the super
+    invitations of the committee, e.g. their AI chat, so they can not be used any more. Nothing else changes in them,
+    e.g. their expiration date. :func:`create_committee_member_invitations` creates them again when the member is
+    assigned again. The member keeps their anonymous group, so they still read what they posted.
+
+    :param client: Client of the venue, that signs the edits
+    :type client: openreview.api.OpenReviewClient
+    :param venue_id: Id of the venue
+    :type venue_id: str
+    :param committee_id: Id of the committee, e.g. ``<venue_id>/Reviewers``
+    :type committee_id: str
+    :param anon_group_id: Anonymous group of the member, e.g. ``<venue_id>/Submission1/Reviewer_abcd``
+    :type anon_group_id: str
+    """
+
+    ## The invitations that are not deleted yet, the expired ones included
+    invitations = [
+        invitation for invitation in client.get_all_invitations(prefix=f'{anon_group_id}/-/', expired=True, domain=venue_id)
+        if invitation.invitations and invitation.invitations[0].startswith(f'{committee_id}/-/')
+    ]
+    if not invitations:
+        return
+
+    meta_invitation_id = client.get_group(venue_id).get_content_value('meta_invitation_id', f'{venue_id}/-/Edit')
+    for invitation in invitations:
+        print('delete invitation: ', invitation.id)
+        client.post_invitation_edit(
+            invitations=meta_invitation_id,
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            invitation=openreview.api.Invitation(id=invitation.id, ddate=datetime_millis(datetime.datetime.now()))
+        )
 
 def singularize(word):
     if word.endswith('ies'):
