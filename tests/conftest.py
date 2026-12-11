@@ -77,7 +77,9 @@ class Helpers:
         ## institution accepts a list when the profile needs more than one affiliation, e.g.
         ## when the email domain is an institution on its own and must be declared in the
         ## history for the profile to be saved. An alternate email on a different
-        ## institutional domain has to be listed here too, otherwise the save is rejected
+        ## institutional domain has to be listed here too, otherwise the save is rejected.
+        ## Every history entry needs both an institution name and a domain, so each entry is
+        ## named after its domain
         institutions = institution if isinstance(institution, list) and institution else [institution if institution else email.split('@')[1]]
         profile_content['history'] = [{
             'position': 'PhD Student',
@@ -86,6 +88,7 @@ class Helpers:
             'institution': {
                 'country': 'US',
                 'domain': domain,
+                'name': domain,
             }
         } for domain in institutions]
         res = client.activate_user(email, profile_content)
