@@ -902,4 +902,37 @@ note={Featured Certification, Reproducibility Certification}
 
         journal.invitation_builder.expire_paper_invitations(note)
         journal.invitation_builder.expire_reviewer_responsibility_invitations()
+
+    def test_journal_settings_issn(self, journal, openreview_client, helpers):
+
+        ## the deployment copies the ISSN from the request settings to the venue group, where the EICs edit it with Journal_Settings
+        assert openreview_client.get_group('DMLR').content['issn']['value'] == 'XXXX-XXXX'
+        assert openreview_client.get_invitation('DMLR/-/Journal_Settings')
+        assert '<li><a href="/group/edit?id=\' + VENUE_ID + \'">Journal Settings</a></li>' in openreview_client.get_group('DMLR/Editors_In_Chief').web
+
+        merve_client = OpenReviewClient(username='merve@mail.com', password=helpers.strong_password)
+        merve_client.post_group_edit(
+            invitation='DMLR/-/Journal_Settings',
+            content={
+                'issn': { 'value': '2789-1234' }
+            }
+        )
+
+        ## the ISSN is read from the venue group, the request settings still have the value used at deployment
+        assert openreview_client.get_group('DMLR').content['issn']['value'] == '2789-1234'
+        assert journal.settings['issn'] == 'XXXX-XXXX'
+        assert journal.get_issn() == '2789-1234'
+
+        ## the BibTeX of the accepted submission uses the edited ISSN
+        note = openreview_client.get_notes(invitation='DMLR/-/Submission', number=1)[0]
+        assert journal.get_bibtex(note, journal.accepted_venue_id, certifications=note.content['certifications']['value']) == '''@article{
+user''' + str(datetime.datetime.fromtimestamp(note.cdate/1000).year) + '''paper,
+title={Paper title},
+author={SomeFirstName User and Melisa Ane},
+journal={Journal of Data-centric Machine Learning Research},
+issn={2789-1234},
+year={''' + str(datetime.datetime.today().year) + '''},
+url={https://openreview.net/forum?id=''' + note.id + '''},
+note={Featured Certification, Reproducibility Certification}
+}'''
         journal.invitation_builder.expire_assignment_availability_invitations()            

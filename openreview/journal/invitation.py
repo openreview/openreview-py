@@ -129,6 +129,7 @@ class InvitationBuilder(object):
             self.set_ai_review_invitation()
             self.set_survey_invitation()
         self.set_form_edit_invitations()
+        self.set_journal_settings_invitation()
     
     def get_super_process_content(self, field_name):
         return '''def process(client, edit, invitation):
@@ -4933,6 +4934,45 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                     'content': {
                         'preprocess_script': {
                             'value': '${4/content/preprocess_script/value}'
+                        }
+                    }
+                }
+            }
+        )
+
+        self.save_invitation(invitation)
+
+    def set_journal_settings_invitation(self):
+
+        venue_id = self.journal.venue_id
+
+        invitation = Invitation(
+            id=f'{venue_id}/-/Journal_Settings',
+            invitees=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'content': {
+                    'issn': {
+                        'value': {
+                            'param': {
+                                'type': 'string',
+                                'optional': True,
+                                'deletable': True
+                            }
+                        },
+                        'description': 'ISSN of the journal, included in the BibTeX of accepted submissions. Leave it empty if the journal has no ISSN.'
+                    }
+                },
+                'group': {
+                    'id': venue_id,
+                    'content': {
+                        'issn': {
+                            'value': '${4/content/issn/value?}'
                         }
                     }
                 }

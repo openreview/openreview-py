@@ -97,6 +97,8 @@ class GroupBuilder(object):
                 'value': self.journal.secret_key,
                 'readers': [venue_id]
             }
+        if self.journal.settings.get('issn'):
+            content['issn'] = { 'value': self.journal.settings['issn'] }
 
         update_content = self.get_update_content(venue_group.content, content)
         if update_content:

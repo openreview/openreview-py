@@ -811,8 +811,16 @@ class Journal(object):
             return self.get_action_editors_id(number=number)
         return self.get_action_editors_id()
 
+    def get_venue_setting(self, key, default=None):
+        ## settings the Editors-in-Chief edit after deployment live in the venue group content; journals
+        ## deployed before a setting moved to the group still have it only in the request settings
+        venue_group = openreview.tools.get_group(self.client, self.venue_id)
+        if venue_group and key in (venue_group.content or {}):
+            return venue_group.content[key]['value']
+        return self.settings.get(key, default)
+
     def get_issn(self):
-        return self.settings.get('issn', None)
+        return self.get_venue_setting('issn')
 
     def get_submission_license(self):
         return self.settings.get('submission_license', 'CC BY-SA 4.0')

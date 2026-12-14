@@ -97,6 +97,8 @@ HEADER.instructions = '<ul class="list-inline mb-0"><li><strong>Assignments Brow
   '<li><a href="' + reviewers_url + '">Modify Reviewer Assignments</a></li>' +
   '<li><a href="/assignments?group=' + ACTION_EDITOR_ID + '">Action Editor Proposed Assignments</a></li></ul>' +
   '<ul class="list-inline mb-0"><li><strong>Journal Configuration:</strong></li>' +
+  // the group edit page lists the Journal_Settings invitation on the venue group's content, beside the current values
+  '<li><a href="/group/edit?id=' + VENUE_ID + '">Journal Settings</a></li>' +
   '<li><a href="/invitation/edit?id=' + SUBMISSION_ID + '">Submission Form</a></li>' +
   '<li><a href="/invitation/edit?id=' + VENUE_ID + '/-/' + REVIEW_NAME + '">Review Form</a></li>' +
   (SKIP_OFFICIAL_RECOMMENDATION ? '' : '<li><a href="/invitation/edit?id=' + VENUE_ID + '/-/' + OFFICIAL_RECOMMENDATION_NAME + '">Official Recommendation Form</a></li>') +
