@@ -935,4 +935,84 @@ year={''' + str(datetime.datetime.today().year) + '''},
 url={https://openreview.net/forum?id=''' + note.id + '''},
 note={Featured Certification, Reproducibility Certification}
 }'''
-        journal.invitation_builder.expire_assignment_availability_invitations()            
+        journal.invitation_builder.expire_assignment_availability_invitations()
+
+    def test_submission_license(self, journal, openreview_client, helpers):
+
+        ## the journal doesn't set submission_license, so every submission gets the default license
+        assert openreview_client.get_invitation('DMLR/-/Submission').edit['note']['license'] == 'CC BY-SA 4.0'
+
+        merve_client = OpenReviewClient(username='merve@mail.com', password=helpers.strong_password)
+
+        ## the selected licenses are the options the authors choose from when they submit
+        merve_client.post_invitation_edit(
+            invitations='DMLR/-/Submission/License',
+            signatures=['DMLR'],
+            content={
+                'license': {
+                    'value': [
+                        {'value': 'CC BY 4.0', 'description': 'CC BY 4.0'},
+                        {'value': 'CC BY-NC 4.0', 'description': 'CC BY-NC 4.0'}
+                    ]
+                }
+            }
+        )
+
+        assert openreview_client.get_invitation('DMLR/-/Submission').edit['note']['license'] == {
+            'param': {
+                'enum': [
+                    {'value': 'CC BY 4.0', 'description': 'CC BY 4.0'},
+                    {'value': 'CC BY-NC 4.0', 'description': 'CC BY-NC 4.0'}
+                ]
+            }
+        }
+
+        ## editing the form fields keeps the license
+        merve_client.post_invitation_edit(
+            invitations='DMLR/-/Submission/Form_Fields',
+            signatures=['DMLR'],
+            content={
+                'content': {
+                    'value': {
+                        'keywords': {
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'regex': '(^$)|[^;,\\n]+(,[^,\\n]+)*',
+                                    'optional': True,
+                                    'deletable': True
+                                }
+                            },
+                            'description': 'Comma separated list of keywords.',
+                            'order': 6
+                        }
+                    }
+                }
+            }
+        )
+
+        assert openreview_client.get_invitation('DMLR/-/Submission').edit['note']['license']['param']['enum'] == [
+            {'value': 'CC BY 4.0', 'description': 'CC BY 4.0'},
+            {'value': 'CC BY-NC 4.0', 'description': 'CC BY-NC 4.0'}
+        ]
+
+        ## a single license is still a choice, with one option
+        merve_client.post_invitation_edit(
+            invitations='DMLR/-/Submission/License',
+            signatures=['DMLR'],
+            content={
+                'license': {
+                    'value': [
+                        {'value': 'CC BY 4.0', 'description': 'CC BY 4.0'}
+                    ]
+                }
+            }
+        )
+
+        assert openreview_client.get_invitation('DMLR/-/Submission').edit['note']['license'] == {
+            'param': {
+                'enum': [
+                    {'value': 'CC BY 4.0', 'description': 'CC BY 4.0'}
+                ]
+            }
+        }

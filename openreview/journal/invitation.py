@@ -4763,6 +4763,7 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
     def set_form_edit_invitations(self):
         self.set_form_fields_invitation(self.journal.get_author_submission_id())
         self.set_submission_dates_invitation()
+        self.set_submission_license_invitation()
         self.set_form_fields_invitation(self.journal.get_review_id())
         self.set_form_fields_invitation(self.journal.get_ae_decision_id())
         self.set_form_fields_invitation(self.journal.get_revision_id())
@@ -4861,6 +4862,57 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                     'signatures': [venue_id],
                     'cdate': '${2/content/activation_date/value}',
                     'expdate': '${2/content/expiration_date/value}'
+                }
+            }
+        )
+
+        self.save_invitation(invitation)
+
+    def set_submission_license_invitation(self):
+        venue_id = self.journal.venue_id
+        submission_invitation_id = self.journal.get_author_submission_id()
+
+        invitation = Invitation(id=f'{submission_invitation_id}/License',
+            invitees=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'content': {
+                    'license': {
+                        'value': {
+                            'param': {
+                                'type': 'object[]',
+                                'input': 'select',
+                                'items':  [
+                                    {'value': {'value': 'CC BY 4.0', 'description': 'CC BY 4.0'}, 'optional': True, 'description': 'CC BY 4.0'},
+                                    {'value': {'value': 'CC BY-SA 4.0', 'description': 'CC BY-SA 4.0'}, 'optional': True, 'description': 'CC BY-SA 4.0'},
+                                    {'value': {'value': 'CC BY-NC 4.0', 'description': 'CC BY-NC 4.0'}, 'optional': True, 'description': 'CC BY-NC 4.0'},
+                                    {'value': {'value': 'CC BY-ND 4.0', 'description': 'CC BY-ND 4.0'}, 'optional': True, 'description': 'CC BY-ND 4.0'},
+                                    {'value': {'value': 'CC BY-NC-SA 4.0', 'description': 'CC BY-NC-SA 4.0'}, 'optional': True, 'description': 'CC BY-NC-SA 4.0'},
+                                    {'value': {'value': 'CC BY-NC-ND 4.0', 'description': 'CC BY-NC-ND 4.0'}, 'optional': True, 'description': 'CC BY-NC-ND 4.0'},
+                                    {'value': {'value': 'CC0 1.0', 'description': 'CC0 1.0'}, 'optional': True, 'description': 'CC0 1.0'}
+                                ]
+                            }
+                        },
+                        'description': 'Which license should be applied to each submission? If you select multiple licenses, you allow authors to choose their license upon submission.'
+                    }
+                },
+                'invitation': {
+                    'id': submission_invitation_id,
+                    'signatures': [venue_id],
+                    'edit': {
+                        'note': {
+                            'license': {
+                                'param': {
+                                    'enum': ['${7/content/license/value}']
+                                }
+                            }
+                        }
+                    }
                 }
             }
         )
