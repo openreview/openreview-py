@@ -970,8 +970,9 @@ class TestMatching():
 
     def test_conflict_transfer_from_program_chairs(self, venue, openreview_client, helpers):
 
-        helpers.create_user('sac1_venue@sacs.org', 'SeniorAreaChair', 'Venue')
-        helpers.create_user('pc4_venue@mit.edu', 'ProgramChair', 'Venue')
+        # the ids of the new profiles: an earlier test file on the same database can have taken ~ProgramChair_Venue1
+        sac_id = helpers.create_user('sac1_venue@sacs.org', 'SeniorAreaChair', 'Venue').profile.id
+        pc_id = helpers.create_user('pc4_venue@mit.edu', 'ProgramChair', 'Venue').profile.id
 
         openreview_client.post_group_edit(
             invitation=f'{venue.id}/-/Edit',
@@ -984,10 +985,10 @@ class TestMatching():
                 writers=[venue.id],
                 signatures=[venue.id],
                 signatories=[venue.id],
-                members=['~SeniorAreaChair_Venue1']
+                members=[sac_id]
             )
         )
-        openreview_client.add_members_to_group(venue.get_program_chairs_id(), ['~ProgramChair_Venue1'])
+        openreview_client.add_members_to_group(venue.get_program_chairs_id(), [pc_id])
 
         for committee_id in [venue.get_senior_area_chairs_id(), venue.get_program_chairs_id()]:
             openreview_client.post_invitation_edit(
@@ -1015,7 +1016,7 @@ class TestMatching():
         openreview_client.post_edge(Edge(
             invitation=venue.get_assignment_id(venue.get_senior_area_chairs_id(), deployed=True),
             head='~AreaChair_Venue1',
-            tail='~SeniorAreaChair_Venue1',
+            tail=sac_id,
             weight=1,
             readers=[venue.id],
             writers=[venue.id],
@@ -1034,8 +1035,8 @@ class TestMatching():
 
         openreview_client.post_edge(Edge(
             invitation=venue.get_assignment_id(venue.get_program_chairs_id(), deployed=True),
-            head='~SeniorAreaChair_Venue1',
-            tail='~ProgramChair_Venue1',
+            head=sac_id,
+            tail=pc_id,
             weight=1,
             readers=[venue.id],
             writers=[venue.id],

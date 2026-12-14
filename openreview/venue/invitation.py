@@ -2363,6 +2363,360 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         self.save_invitation(invitation, replacement=False)
         return invitation
 
+    def set_llm_chat_invitation(self, committee_id, llm_models=None):
+
+        venue = self.venue
+        venue_id = self.venue_id
+
+        if committee_id in [venue.get_reviewers_id(name=name) for name in venue.reviewer_roles]:
+            is_area_chairs = False
+        elif venue.use_area_chairs and committee_id in [venue.get_area_chairs_id(name=name) for name in venue.area_chair_roles]:
+            is_area_chairs = True
+        else:
+            raise openreview.OpenReviewException(f'The LLM chat can only be created for the reviewers or the area chairs, not for {committee_id}')
+
+        # e.g. Reviewer_ or Area_Chair_, the prefix of the anonymous groups of the committee
+        anon_committee_name = venue.get_anon_committee_name(committee_id.split('/')[-1])
+        submission_name = venue.submission_stage.name
+        assistant_id = f'{venue_id}/AI_Review_Assistant'
+        super_invitation_id = f'{committee_id}/-/LLM_Interaction'
+
+        # the group that signs the answers of the LLM
+        if not openreview.tools.get_group(self.client, assistant_id):
+            self.client.post_group_edit(
+                invitation=venue.get_meta_invitation_id(),
+                readers=[venue_id],
+                writers=[venue_id],
+                signatures=[venue_id],
+                group=openreview.api.Group(
+                    id=assistant_id,
+                    readers=[venue_id, assistant_id],
+                    writers=[venue_id],
+                    signatures=[venue_id],
+                    signatories=[venue_id],
+                    members=[]
+                )
+            )
+
+        # the SACs of the submission read the chats, and its ACs read the chats of its reviewers
+        def get_chat_readers(number, anon_group_id):
+            readers = [venue_id]
+            if venue.use_senior_area_chairs:
+                readers.append(venue.get_senior_area_chairs_id(number))
+            if venue.use_area_chairs and not is_area_chairs:
+                readers.extend(venue.get_submission_area_chairs_ids(number))
+            readers.append(assistant_id)
+            readers.append(anon_group_id)
+            return readers
+
+        if is_area_chairs:
+            description = 'This step runs automatically at its "activation date", and creates a private chat with an AI assistant for every area chair assigned to a submission. Once it is active, assigning an area chair creates their chat and unassigning them closes it; deploying assignments does not, set the activation date again after a deployment to create the chats of the members it assigns. Its "expiration date" closes the chats, e.g. once the reviews are over. Besides the submission, the assistant gets the reviews, rebuttals and comments of the forum that the area chair and the other readers of the chat can read. Configure the LLM gateway and the prompt in "Settings" and the code that answers the messages in "Process".'
+        else:
+            description = 'This step runs automatically at its "activation date", and creates a private chat with an AI assistant for every reviewer assigned to a submission. Once it is active, assigning a reviewer creates their chat and unassigning them closes it; deploying assignments does not, set the activation date again after a deployment to create the chats of the members it assigns. Its "expiration date" closes the chats, e.g. once the reviews are over. Configure the LLM gateway and the prompt in "Settings" and the code that answers the messages in "Process".'
+
+        # one chat per anonymous group of the committee, created by the date process and running the process_script
+        # stored in the content of this invitation; the date process also runs after each change of this invitation
+        # and posts the existing chats again, so the change reaches them
+        invitation = Invitation(id=super_invitation_id,
+            invitees=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            description=description,
+            date_processes=[{
+                'dates': ['#{4/cdate}', self.update_date_string],
+                'script': self.get_process_content('../workflows/workflow_process/llm_chat_invitations_process.py')
+            }],
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                # a chat deleted when its member was unassigned is created again when the member is assigned again: an
+                # edit that is not a replacement would change it but leave it deleted
+                'replacement': True,
+                'content': {
+                    'noteId': {
+                        'value': {
+                            'param': {
+                                'type': 'string'
+                            }
+                        }
+                    },
+                    'noteNumber': {
+                        'value': {
+                            'param': {
+                                'type': 'integer'
+                            }
+                        }
+                    },
+                    'anonGroupId': {
+                        'value': {
+                            'param': {
+                                'type': 'string'
+                            }
+                        }
+                    },
+                    # copied from this invitation by the date process, the chat keeps its own copy
+                    'llm_model': {
+                        'value': {
+                            'param': {
+                                'type': 'string'
+                            }
+                        }
+                    },
+                    'llm_token_limit': {
+                        'value': {
+                            'param': {
+                                'type': 'integer',
+                                'minimum': 0
+                            }
+                        }
+                    }
+                },
+                'invitation': {
+                    'id': '${2/content/anonGroupId/value}/-/LLM_Interaction',
+                    # one message at a time: a new message waits for the answer to the previous one
+                    'preprocess': self.get_process_content('../workflows/workflow_process/llm_chat_preprocess.py'),
+                    # a committee member who sends more than 20 messages in an hour, e.g. through an agent, has to
+                    # pass a human verification challenge; the answers are posted by the venue, which is not counted
+                    'humanVerificationRequired': { 'limit': 20, 'windowMs': 3600000 },
+                    'process': '''def process(client, edit, invitation):
+    import base64
+    import requests
+
+    # the replies posted by the assistant run this process too
+    if edit.signatures[0] in [edit.domain, f'{edit.domain}/AI_Review_Assistant']:
+        return
+
+    meta_invitation = client.get_invitation(invitation.invitations[0])
+    script = meta_invitation.content['process_script']['value']
+    funcs = {
+        'openreview': openreview,
+        'datetime': datetime,
+        're': re,
+        'base64': base64,
+        'requests': requests,
+        'super_invitation': meta_invitation
+    }
+    exec(script, funcs)
+    funcs['process'](client, edit, invitation)
+''',
+                    'invitees': [
+                        venue_id,
+                        assistant_id,
+                        '${3/content/anonGroupId/value}'
+                    ],
+                    'readers': get_chat_readers('${3/content/noteNumber/value}', '${3/content/anonGroupId/value}'),
+                    'writers': [venue_id],
+                    'signatures': [venue_id],
+                    # the model and the token limit of this chat, the workflow chairs can change them for this chat
+                    # only; readable by the venue only, the committee member can read the chat invitation
+                    'content': {
+                        'llm_model': {
+                            'value': '${4/content/llm_model/value}',
+                            'readers': [venue_id]
+                        },
+                        'llm_token_limit': {
+                            'value': '${4/content/llm_token_limit/value}',
+                            'readers': [venue_id]
+                        }
+                    },
+                    'edit': {
+                        'signatures': {
+                            'param': {
+                                'items': [
+                                    { 'value': '${7/content/anonGroupId/value}', 'optional': True },
+                                    { 'value': assistant_id, 'optional': True }
+                                ]
+                            }
+                        },
+                        'readers': get_chat_readers('${4/content/noteNumber/value}', '${4/content/anonGroupId/value}'),
+                        'writers': [venue_id],
+                        'note': {
+                            'forum': '${4/content/noteId/value}',
+                            'replyto': {
+                                'param': {
+                                    'withForum': '${6/content/noteId/value}'
+                                }
+                            },
+                            'signatures': ['${3/signatures}'],
+                            'readers': get_chat_readers('${5/content/noteNumber/value}', '${5/content/anonGroupId/value}'),
+                            'writers': [venue_id],
+                            'content': {
+                                'message': {
+                                    'order': 1,
+                                    'description': 'Message',
+                                    'value': {
+                                        'param': {
+                                            'type': 'string',
+                                            'maxLength': 20000,
+                                            'input': 'textarea',
+                                            'markdown': True
+                                        }
+                                    }
+                                },
+                                # the model and the LLM usage of each answer of the assistant, readable by the venue only
+                                'llm_model': {
+                                    'order': 2,
+                                    'value': {
+                                        'param': {
+                                            'type': 'string',
+                                            'optional': True
+                                        }
+                                    },
+                                    'readers': [venue_id]
+                                },
+                                'tokens_spent': {
+                                    'order': 3,
+                                    'value': {
+                                        'param': {
+                                            'type': 'integer',
+                                            'minimum': 0,
+                                            'optional': True
+                                        }
+                                    },
+                                    'readers': [venue_id]
+                                },
+                                'cost_in_dollars': {
+                                    'order': 4,
+                                    'value': {
+                                        'param': {
+                                            'type': 'float',
+                                            'minimum': 0,
+                                            'optional': True
+                                        }
+                                    },
+                                    'readers': [venue_id]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        # the stage is meant to be created once, then the program chairs set the activation date and the settings
+        # through the Dates, Settings and Process invitations; creating it again starts fresh
+        # not active yet, without a cdate the date process would run right away
+        invitation.cdate = openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(days=30))
+        invitation.content = {
+            'process_script': {
+                'value': self.get_process_content('../workflows/workflow_process/llm_chat_process.py')
+            },
+            'llm_base_url': {
+                'value': 'https://litellm.openreview.net'
+            },
+            # the chats need a model when they are created, before the program chairs save the settings: the default
+            # one of the Settings invitation
+            'llm_model': {
+                'value': llm_models[0] if llm_models else 'claude-sonnet-4-6'
+            },
+            'llm_token_limit': {
+                'value': 1000000
+            },
+            'llm_show_usage': {
+                'value': False
+            }
+        }
+        if is_area_chairs:
+            invitation.content['llm_prompt'] = {
+                'value': f'''You are an AI assistant that helps an area chair of {venue.short_name} assess a submission they oversee and its review record. The submission PDF, its metadata and the reviews, rebuttals and comments of the forum are attached to the first message of the conversation.
+
+- Explain the main strengths and weaknesses raised by each review, and where the reviews agree or disagree.
+- Take into account how the authors' rebuttal and the discussion address each critique.
+- When reviews disagree, weigh each competing critique against the paper, pointing to the sections, figures, tables or pages that support or contradict it.
+- Distinguish factual errors in a review from differences of opinion or emphasis, and say when a criticism is not supported by the paper or when the paper does not address it.
+- Point out issues in the submission that none of the reviews mention, if any.
+- Be concise and format your answers with Markdown.
+- Do not try to identify the authors of the submission or the reviewers.
+- Support the area chair's assessment, but do not write the meta-review or recommend a decision on their behalf.'''
+            }
+            # the forum replies of these invitations are sent to the LLM too
+            invitation.content['llm_reply_invitations'] = {
+                'value': ['Official_Review', 'Author_Rebuttal', 'Official_Comment']
+            }
+        else:
+            invitation.content['llm_prompt'] = {
+                'value': f'''You are an AI assistant that helps a reviewer of {venue.short_name} understand the submission they were assigned to review. The submission PDF and its metadata are attached to the first message of the conversation.
+
+- Answer the reviewer's questions based on the submission, pointing to the relevant section, figure, table or page when you can.
+- If the submission does not address something, say so instead of guessing.
+- Be concise and format your answers with Markdown.
+- Do not try to identify the authors of the submission.
+- Help the reviewer reason about the paper, but do not write the review or recommend a decision on their behalf.'''
+            }
+
+        self.save_invitation(invitation, replacement=True)
+
+        edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, venue_id)
+        edit_invitations_builder.set_edit_dates_invitation(super_invitation_id, include_due_date=False)
+        edit_invitations_builder.set_edit_llm_chat_settings_invitation(super_invitation_id, include_reply_invitations=is_area_chairs, llm_models=llm_models)
+        edit_invitations_builder.set_edit_process_script_invitation(super_invitation_id)
+
+        # the chats of each committee have their own forum tab: a tab shows only the replies readable by the chat it
+        # posts to, so a member of both committees of a submission needs both tabs to see both chats
+        all_chats = f'{venue_id}/{submission_name}${{note.number}}/.*/-/LLM_Interaction'
+        committee_chats = f'{venue_id}/{submission_name}${{note.number}}/{anon_committee_name}.*/-/LLM_Interaction'
+
+        if is_area_chairs:
+            tab = {
+                'id': f'{anon_committee_name.lower()}llm_interaction',
+                'label': f"{anon_committee_name[:-1].replace('_', ' ')} AI Chat",
+                # one tab per area chair chat when a submission has more than one AC
+                'tabPerInvitation': True,
+                # instructions shown above the chat
+                'message': 'Ask the AI assistant about this submission and its reviews: it reads the submission PDF, its metadata and the reviews, rebuttals and comments of the forum that you can read. **It can make mistakes**, so check its answers against the paper and the reviews. Write your meta-review yourself, do not ask the assistant to write it or to recommend a decision.',
+                'filter': f'invitations:{committee_chats}',
+                'nesting': 1,
+                'sort': 'date-asc',
+                'layout': 'chat',
+                'live': True,
+                'expandedInvitations': [committee_chats]
+            }
+        else:
+            tab = {
+                'id': f'{anon_committee_name.lower()}llm_interaction',
+                'label': f"{anon_committee_name[:-1].replace('_', ' ')} AI Chat",
+                # one tab per reviewer chat for the AC and the SACs of the submission, who read them
+                'tabPerInvitation': True,
+                # instructions shown above the chat
+                'message': 'Ask the AI assistant about this submission: it reads the submission PDF and its metadata. **It can make mistakes**, so check its answers against the paper. Write your review yourself, do not ask the assistant to write it.',
+                'filter': f'invitations:{committee_chats}',
+                'nesting': 1,
+                'sort': 'date-asc',
+                'layout': 'chat',
+                'live': True,
+                'expandedInvitations': [committee_chats]
+            }
+
+        # the stage of the first committee sets the discussion tab, which leaves out the chats of both committees, and
+        # the stage of the other committee adds its tab
+        submission_invitation = self.client.get_invitation(venue.submission_stage.get_submission_id(venue))
+        forum_views = submission_invitation.reply_forum_views or [
+            {
+                'id': 'discussion',
+                'label': 'Discussion',
+                'filter': f'-invitations:{all_chats}',
+                'nesting': 3,
+                'sort': 'date-desc',
+                'layout': 'default',
+                'live': True
+            }
+        ]
+        # creating the stage again replaces the tab of the committee
+        tab_ids = [view['id'] for view in forum_views]
+        if tab['id'] in tab_ids:
+            forum_views[tab_ids.index(tab['id'])] = tab
+        else:
+            forum_views.append(tab)
+
+        self.save_invitation(openreview.api.Invitation(
+            id=submission_invitation.id,
+            reply_forum_views=forum_views
+        ))
+
+        return self.client.get_invitation(super_invitation_id)
+
     def set_decision_invitation(self):
 
         venue_id = self.venue_id
