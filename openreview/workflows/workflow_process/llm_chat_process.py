@@ -42,11 +42,16 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         # the input tokens read from the prompt cache are not counted: every message sends the PDF and the metadata
         # again, so counting them would use up the limit a little more with each message; the input tokens written
         # to the cache, the rest of the input and the output tokens are counted
-        prompt_tokens = usage.get('prompt_tokens') or 0
-        cached_tokens = (usage.get('prompt_tokens_details') or {}).get('cached_tokens') or usage.get('cache_read_input_tokens') or 0
-        # LiteLLM includes the tokens read from the cache and the ones written to it in prompt_tokens
+        # the names of chat completions, or of the Responses API, which the OpenAI models use
+        prompt_tokens = usage.get('prompt_tokens', usage.get('input_tokens')) or 0
+        prompt_tokens_details = usage.get('prompt_tokens_details') or usage.get('input_tokens_details') or {}
+        cached_tokens = prompt_tokens_details.get('cached_tokens') or usage.get('cache_read_input_tokens') or 0
+        # LiteLLM includes the tokens read from the cache and the ones written to it in prompt_tokens, and OpenAI
+        # includes them in input_tokens
         input_tokens = max(prompt_tokens - cached_tokens, 0)
-        return input_tokens + (usage.get('completion_tokens') or 0)
+        completion_tokens = usage.get('completion_tokens', usage.get('output_tokens')) or 0
+        print(f'Tokens counted: {input_tokens} input ({prompt_tokens} - {cached_tokens} cached) + {completion_tokens} output = {input_tokens + completion_tokens}')
+        return input_tokens + completion_tokens
 
     def get_cost(headers):
         # the cost of the call in USD reported by the gateway, after its discount and margin
@@ -176,7 +181,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
 
     def request_answer(body, api_key, base_url):
         response = requests.post(
-            f'{base_url.rstrip("/")}/chat/completions',
+            f'{base_url.rstrip("/")}/{"responses" if responses_api else "chat/completions"}',
             headers={
                 'Authorization': f'Bearer {api_key}',
                 'content-type': 'application/json'
@@ -230,13 +235,34 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             # message being answered caches the whole conversation for the next message, and the context is cached
             # on its own for when the earlier conversation changes, e.g. a failed answer that is answered later.
             # For one hour, because the committee member reads the answer and the paper before asking again.
-            # LiteLLM passes the marks to Claude; the other providers cache the whole prompt on their own, OpenAI
-            # for 30 minutes
+            # LiteLLM passes the marks to Claude; Gemini caches the prompt on its own
             cache_control = { 'type': 'ephemeral', 'ttl': '1h' }
             context[-1]['cache_control'] = cache_control
             if isinstance(messages[-1]['content'], str):
                 messages[-1]['content'] = [{ 'type': 'text', 'text': messages[-1]['content'] }]
             messages[-1]['content'][-1]['cache_control'] = cache_control
+
+        if responses_api:
+            # OpenAI caches a prompt with a PDF only through its Responses API, on its own and for 30 minutes, so the
+            # OpenAI models get the same request in its format: the system message is the instructions, and the parts
+            # of the messages have the names of the Responses API
+            def to_input_part(part):
+                if part['type'] == 'file':
+                    return { 'type': 'input_file', 'filename': part['file']['filename'], 'file_data': part['file']['file_data'] }
+                return { 'type': 'input_text', 'text': part['text'] }
+
+            return {
+                'model': model,
+                'instructions': messages[0]['content'],
+                'input': [
+                    { 'role': message['role'], 'content': message['content'] if isinstance(message['content'], str) else [to_input_part(part) for part in message['content']] }
+                    for message in messages[1:]
+                ],
+                'max_output_tokens': MAX_TOKENS,
+                'reasoning': { 'effort': 'medium' },
+                # each message sends the whole chat, and the gateway does not let the stored responses be read
+                'store': False
+            }
 
         return {
             'model': model,
@@ -245,8 +271,8 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             'max_completion_tokens': MAX_TOKENS,
             'messages': messages,
             # LiteLLM applies it only to the models its model map knows as reasoning models, e.g. claude-sonnet-4-6
-            # and gemini-2.5-flash, and drops it for the others, e.g. Claude 5.5 and GPT-6, which run at their
-            # default effort or the one set on their route in the gateway
+            # and gemini-2.5-flash, and drops it for the others, e.g. Claude 5.5, which run at their default effort or
+            # the one set on their route in the gateway
             'reasoning_effort': 'medium',
             # the parameters a model does not support are dropped instead of failing the request
             'drop_params': True
@@ -259,20 +285,33 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         cost = get_cost(response.headers)
         print('LLM usage:', usage, 'cost:', cost)
 
-        choice = result['choices'][0]
-        message = choice.get('message') or {}
-        cut_off = False
-        if choice.get('finish_reason') == 'content_filter' or message.get('refusal'):
-            # the model declined the request, e.g. its safety classifiers; the response says why when the provider
-            # reports it, like the category of a Claude refusal, and OpenAI sends the refusal instead of the content
-            print('The LLM declined the request:', result)
-            answer = REFUSAL_MESSAGE
+        if responses_api:
+            # the answer is in the message items of the output, after the reasoning items; a refusal is a part of its
+            # own, and an answer stopped by the maximum output tokens or the content filter is incomplete
+            parts = [part for item in result['output'] if item.get('type') == 'message' for part in item.get('content') or []]
+            incomplete_reason = (result.get('incomplete_details') or {}).get('reason') if result.get('status') == 'incomplete' else None
+            refused = incomplete_reason == 'content_filter' or any(part.get('type') == 'refusal' for part in parts)
+            content = '\n\n'.join(part.get('text') or '' for part in parts if part.get('type') == 'output_text')
+            length_reached = incomplete_reason == 'max_output_tokens'
         else:
+            choice = result['choices'][0]
+            message = choice.get('message') or {}
+            # OpenAI sends the refusal instead of the content
+            refused = choice.get('finish_reason') == 'content_filter' or bool(message.get('refusal'))
             content = message.get('content') or ''
             if isinstance(content, list):
                 content = '\n\n'.join(part.get('text', '') for part in content if part.get('type') == 'text')
+            length_reached = choice.get('finish_reason') == 'length'
+
+        cut_off = False
+        if refused:
+            # the model declined the request, e.g. its safety classifiers; the response says why when the provider
+            # reports it, like the category of a Claude refusal
+            print('The LLM declined the request:', result)
+            answer = REFUSAL_MESSAGE
+        else:
             answer = neutralize_links(content.strip())
-            cut_off = choice.get('finish_reason') == 'length'
+            cut_off = length_reached
             if not answer:
                 # the message field can not be empty, e.g. when the reasoning used all the output tokens
                 print('The LLM returned an empty answer:', result)
@@ -343,6 +382,9 @@ Do not include images, HTML or links in your answers, they are shown as plain te
     if token_limit is None:
         token_limit = super_invitation.get_content_value('llm_token_limit')
     print(f'model of the chat: {model}')
+    # the gateway names of the OpenAI models contain gpt, provider prefixes included, e.g. openai/gpt-...; they use
+    # the Responses API and the other models chat completions
+    responses_api = 'gpt' in model
 
     # the tokens of the answers in this chat, the committee member's chat about the submission; the replies without
     # usage, like the placeholder, have no value

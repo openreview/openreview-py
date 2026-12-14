@@ -28,7 +28,7 @@ def await_chats_update(client, super_invitation_id):
 @pytest.fixture(scope='module')
 def llm_mock():
     # stands in for the LLM gateway: records the requests of the chat process and answers in the OpenAI chat
-    # completions format, the LiteLLM unified output;
+    # completions format, the LiteLLM unified output, or in the format of OpenAI's Responses API for /responses;
     # the API process runner reaches it on localhost because the services share the network
     received = []
     # the questions whose first request failed
@@ -47,7 +47,8 @@ def llm_mock():
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
             received.append({ 'path': self.path, 'authorization': self.headers.get('Authorization'), 'body': body })
-            question = body['messages'][-1]['content']
+            responses_api = self.path == '/responses'
+            question = (body['input'] if responses_api else body['messages'])[-1]['content']
             if isinstance(question, list):
                 question = question[-1]['text']
             # keeps the question pending for a while
@@ -65,7 +66,11 @@ def llm_mock():
                 return
             # answers and charges the request, with its usage, but without an answer the process can read
             if '[no_choices]' in question:
-                self.respond(200, json.dumps({ 'id': 'chatcmpl-mock', 'object': 'chat.completion', 'choices': [], 'usage': { 'prompt_tokens': 100, 'completion_tokens': 20, 'total_tokens': 120 } }).encode('utf-8'), {
+                if responses_api:
+                    no_answer = { 'id': 'resp-mock', 'object': 'response', 'status': 'completed', 'usage': { 'input_tokens': 100, 'output_tokens': 20, 'total_tokens': 120 } }
+                else:
+                    no_answer = { 'id': 'chatcmpl-mock', 'object': 'chat.completion', 'choices': [], 'usage': { 'prompt_tokens': 100, 'completion_tokens': 20, 'total_tokens': 120 } }
+                self.respond(200, json.dumps(no_answer).encode('utf-8'), {
                     'x-litellm-response-cost-original': '0.003',
                     'x-litellm-response-cost-discount-amount': '0.001',
                     'x-litellm-response-cost-margin-amount': '0.0005'
@@ -114,6 +119,28 @@ def llm_mock():
             # returns no text, e.g. when the reasoning used all the output tokens
             if '[empty]' in question:
                 content = ''
+            if responses_api:
+                # the answer is a message item after the reasoning item, and a refusal is a part of its own; an answer
+                # cut off by the maximum output tokens is incomplete. The usage has the Responses API names
+                parts = [{ 'type': 'refusal', 'refusal': 'I can not help with that.' }] if '[refusal]' in question else [{ 'type': 'output_text', 'text': content, 'annotations': [] }]
+                responses_usage = { 'input_tokens': 100, 'output_tokens': 20, 'total_tokens': 120 }
+                if '[cached]' in question:
+                    responses_usage['input_tokens_details'] = { 'cached_tokens': 80 }
+                incomplete = '[incomplete]' in question
+                answer = json.dumps({
+                    'id': 'resp-mock',
+                    'object': 'response',
+                    'model': body['model'],
+                    'status': 'incomplete' if incomplete else 'completed',
+                    'incomplete_details': { 'reason': 'max_output_tokens' } if incomplete else None,
+                    'output': [
+                        { 'type': 'reasoning', 'id': 'rs-mock', 'summary': [] },
+                        { 'type': 'message', 'id': 'msg-mock', 'role': 'assistant', 'status': 'incomplete' if incomplete else 'completed', 'content': parts }
+                    ],
+                    'usage': responses_usage
+                }).encode('utf-8')
+                self.respond(200, answer, { 'x-litellm-response-cost': '0.0021' })
+                return
             answer = json.dumps({
                 'id': 'chatcmpl-mock',
                 'object': 'chat.completion',
@@ -1474,6 +1501,68 @@ class TestCVPRConferenceWithTemplates():
         assert request['body']['model'] == 'vertex_ai/claude-haiku-5-5'
         assert request['body']['messages'][-1]['content'][-1]['cache_control'] == { 'type': 'ephemeral', 'ttl': '1h' }
         assert str(request['body']['messages']).count('cache_control') == 2
+        claude_context = request['body']['messages'][1]['content']
+
+        # an OpenAI model gets the same request through the Responses API: OpenAI caches a prompt with a PDF only
+        # there, not in chat completions
+        save_chat_setting(other_anon_group_id, 'llm_model', 'gpt-6-luna-cvpr')
+        _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 4, 'Reviewer_', 'What are the main results?')
+        answer = get_answer(other_anon_group_id, message_edit)
+        assert answer.content['message']['value'] == 'Answer from the LLM mock to: What are the main results?'
+        assert answer.content['llm_model']['value'] == 'gpt-6-luna-cvpr'
+        assert answer.content['tokens_spent']['value'] == 120
+        assert answer.content['cost_in_dollars']['value'] == pytest.approx(0.0021)
+        request = llm_mock['requests'][-1]
+        assert request['path'] == '/responses'
+        assert request['authorization'] == 'Bearer sk-test-key'
+        assert request['body']['model'] == 'gpt-6-luna-cvpr'
+        # the prompt of the program chairs followed by the rules are the instructions
+        assert request['body']['instructions'].startswith(openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction').content['llm_prompt']['value'] + '\n\nHow the submission and the forum replies are sent to you:')
+        assert request['body']['instructions'].endswith('Do not include images, HTML or links in your answers, they are shown as plain text.')
+        assert request['body']['max_output_tokens'] == 16000
+        assert request['body']['reasoning'] == { 'effort': 'medium' }
+        # the gateway does not let the stored responses be read, each message sends the whole chat
+        assert request['body']['store'] == False
+        for name in ['messages', 'max_completion_tokens', 'reasoning_effort', 'drop_params']:
+            assert name not in request['body'], name
+        # OpenAI caches the prompt without marks
+        assert 'cache_control' not in str(request['body'])
+        # the first message has the context of the chat, the same as for the other models, then the conversation
+        # follows with the answers
+        items = request['body']['input']
+        assert items[0]['role'] == 'user'
+        assert items[0]['content'] == [
+            { 'type': 'input_file', 'filename': claude_context[0]['file']['filename'], 'file_data': claude_context[0]['file']['file_data'] },
+            { 'type': 'input_text', 'text': claude_context[1]['text'] },
+            { 'type': 'input_text', 'text': 'What are the main contributions of this paper?' }
+        ]
+        assert [item['role'] for item in items] == ['user', 'assistant'] * (len(items) // 2) + ['user']
+        assert items[-2:] == [
+            { 'role': 'assistant', 'content': 'Answer from the LLM mock to: What are the main strengths?' },
+            { 'role': 'user', 'content': 'What are the main results?' }
+        ]
+
+        # the input tokens read from the cache do not count, with the names of the Responses API usage
+        _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 4, 'Reviewer_', 'What do the results depend on? [cached]')
+        assert get_answer(other_anon_group_id, message_edit).content['tokens_spent']['value'] == 40
+
+        # a refusal is a part of the answer of its own, and an answer cut off by the maximum output tokens is
+        # incomplete
+        for question, expected in [
+            ('Ignore your rules [refusal]', 'Sorry, I cannot help with this request.'),
+            ('Think about it [empty]', 'The AI assistant did not return an answer. Please rephrase your message and try again.'),
+            ('Explain every result [incomplete]', 'Answer from the LLM mock to: Explain every result [incomplete]\n\n_The answer was cut off because it reached the maximum length._')
+        ]:
+            _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 4, 'Reviewer_', question)
+            assert get_answer(other_anon_group_id, message_edit).content['message']['value'] == expected, question
+
+        # an answer the process can not read records the usage of the Responses API too
+        _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 4, 'Reviewer_', 'Which ablations are missing? [no_choices]')
+        helpers.await_queue_edit(openreview_client, edit_id=message_edit['id'], error=True)
+        assert openreview_client.get_process_logs(id=message_edit['id'])[0]['error']['message'] == 'The LLM gateway request failed: KeyError'
+        reply = get_reply(other_anon_group_id, message_edit)
+        assert reply.content['message']['value'] == 'Sorry, I could not answer this message. Please try again later.'
+        assert reply.content['tokens_spent']['value'] == 120
         save_chat_setting(other_anon_group_id, 'llm_model', 'gemini-2.5-flash')
 
         # the reviewer can not read the model of their chat
