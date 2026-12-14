@@ -971,7 +971,7 @@ class TestMatching():
     def test_conflict_transfer_from_program_chairs(self, venue, openreview_client, helpers):
 
         helpers.create_user('sac1_venue@sacs.org', 'SeniorAreaChair', 'Venue')
-        helpers.create_user('pc4_venue@mit.edu', 'ProgramChair', 'Venue')
+        helpers.create_user('pc4_venue@mit.edu', 'ProgramChair', 'Matching')
 
         openreview_client.post_group_edit(
             invitation=f'{venue.id}/-/Edit',
@@ -987,7 +987,7 @@ class TestMatching():
                 members=['~SeniorAreaChair_Venue1']
             )
         )
-        openreview_client.add_members_to_group(venue.get_program_chairs_id(), ['~ProgramChair_Venue1'])
+        openreview_client.add_members_to_group(venue.get_program_chairs_id(), ['~ProgramChair_Matching1'])
 
         for committee_id in [venue.get_senior_area_chairs_id(), venue.get_program_chairs_id()]:
             openreview_client.post_invitation_edit(
@@ -1035,7 +1035,7 @@ class TestMatching():
         openreview_client.post_edge(Edge(
             invitation=venue.get_assignment_id(venue.get_program_chairs_id(), deployed=True),
             head='~SeniorAreaChair_Venue1',
-            tail='~ProgramChair_Venue1',
+            tail='~ProgramChair_Matching1',
             weight=1,
             readers=[venue.id],
             writers=[venue.id],
