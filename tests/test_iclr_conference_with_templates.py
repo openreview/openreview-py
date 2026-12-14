@@ -3184,6 +3184,15 @@ note={under review}
             'ICLR.cc/2026/Conference/Submission2/Reviewers',
             'ICLR.cc/2026/Conference/Submission2/Authors'
         ]
+        # the participants are the readers of the paper invitation
+        assert invitation.readers == [
+            'ICLR.cc/2026/Conference',
+            'ICLR.cc/2026/Conference/Program_Chairs',
+            'ICLR.cc/2026/Conference/Submission2/Senior_Area_Chairs',
+            'ICLR.cc/2026/Conference/Submission2/Area_Chairs',
+            'ICLR.cc/2026/Conference/Submission2/Reviewers',
+            'ICLR.cc/2026/Conference/Submission2/Authors'
+        ]
 
         submission = openreview_client.get_notes(invitation='ICLR.cc/2026/Conference/-/Submission', sort='number:asc')[1]
 
@@ -4191,8 +4200,9 @@ url={https://openreview.net/forum?id='''
         )
         helpers.await_queue_edit(openreview_client, edit_id='ICLR.cc/2026/Conference/-/Reviewer-0-1', count=2)
 
+        # Reviewer Three reviewed the submission flagged for ethics review in test_ethics_flagged_submission_review
         tags = openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/-/Reviewer')
-        assert [tag.profile for tag in tags] == ['~Reviewer_ICLROne1']
+        assert sorted([tag.profile for tag in tags]) == ['~Reviewer_ICLROne1', '~Reviewer_ICLRThree1']
 
         assert pc_client.get_invitation('ICLR.cc/2026/Conference/Reviewers/-/Review_Count')
         assert pc_client.get_invitation('ICLR.cc/2026/Conference/Reviewers/-/Review_Count/Dates')
@@ -4213,13 +4223,14 @@ url={https://openreview.net/forum?id='''
         )
         helpers.await_queue_edit(openreview_client, edit_id='ICLR.cc/2026/Conference/Reviewers/-/Review_Count-0-1', count=2)
 
-        tags = openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/Reviewers/-/Review_Count')
-        assert len(tags) == 1
-        assert tags[0].profile == '~Reviewer_ICLROne1'
-        assert tags[0].weight == 1
-        assert tags[0].signature == 'ICLR.cc/2026/Conference'
-        assert tags[0].readers == ['ICLR.cc/2026/Conference', 'ICLR.cc/2026/Conference/Reviewers/Review_Count/Readers', '~Reviewer_ICLROne1']
-        assert tags[0].writers == ['ICLR.cc/2026/Conference']
+        tags_by_profile = { tag.profile: tag for tag in openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/Reviewers/-/Review_Count') }
+        assert set(tags_by_profile.keys()) == {'~Reviewer_ICLROne1', '~Reviewer_ICLRThree1'}
+        tag = tags_by_profile['~Reviewer_ICLROne1']
+        assert tag.weight == 1
+        assert tag.signature == 'ICLR.cc/2026/Conference'
+        assert tag.readers == ['ICLR.cc/2026/Conference', 'ICLR.cc/2026/Conference/Reviewers/Review_Count/Readers', '~Reviewer_ICLROne1']
+        assert tag.writers == ['ICLR.cc/2026/Conference']
+        assert tags_by_profile['~Reviewer_ICLRThree1'].weight == 1
 
         reviews =openreview_client.get_notes(invitation='ICLR.cc/2026/Conference/Submission2/-/Official_Review')
         assert len(reviews) == 1
@@ -4237,7 +4248,8 @@ url={https://openreview.net/forum?id='''
         )
         helpers.await_queue_edit(openreview_client, edit_id='ICLR.cc/2026/Conference/-/Reviewer-0-1', count=3)
 
-        assert openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/-/Reviewer') == []
+        # only Reviewer Three's review still has a member in its signature group
+        assert [tag.profile for tag in openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/-/Reviewer')] == ['~Reviewer_ICLRThree1']
 
         pc_client.post_invitation_edit(
             invitations='ICLR.cc/2026/Conference/Reviewers/-/Review_Count/Dates',
@@ -4247,4 +4259,4 @@ url={https://openreview.net/forum?id='''
         )
         helpers.await_queue_edit(openreview_client, edit_id='ICLR.cc/2026/Conference/Reviewers/-/Review_Count-0-1', count=3)
 
-        assert openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/Reviewers/-/Review_Count') == []
+        assert [tag.profile for tag in openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/Reviewers/-/Review_Count')] == ['~Reviewer_ICLRThree1']

@@ -938,6 +938,9 @@ class EditInvitationsBuilder(object):
                     'signatures': [venue_id],
                     'edit': {
                         'invitation': {
+                            # the participants also read the paper invitation, since only its readers can post with it; a
+                            # participant added later, who wasn't one of the readers set at deployment, could otherwise not post
+                            'readers': [venue_id, '${5/content/writers/value}'],
                             'invitees': ['${5/content/writers/value}'],
                             'edit': {
                                 'note': {
