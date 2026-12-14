@@ -303,6 +303,8 @@ class GroupBuilder(object):
             content['request_form_invitation'] = { 'value': self.venue.request_form_invitation }
 
         if self.venue.comment_stage:
+            # name of the official comment invitations, the ethics review flag process uses it to find their ethics release
+            content['comment_name'] = { 'value': self.venue.comment_stage.official_comment_name }
             content['comment_mandatory_readers'] = { 'value': self.venue.comment_stage.get_mandatory_readers(self.venue, '{number}') }
             content['comment_email_pcs'] = { 'value': self.venue.comment_stage.email_pcs }
             content['direct_comment_email_pcs'] = { 'value': self.venue.comment_stage.email_pcs_for_direct_comments }

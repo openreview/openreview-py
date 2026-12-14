@@ -536,6 +536,174 @@ class TestEthicsReviewWorkflow():
         assert openreview_client.get_notes(invitation='ETH.cc/2026/Conference/Submission2/-/Official_Review')[0].readers == review_readers
         assert openreview_client.get_notes(invitation='ETH.cc/2026/Conference/Submission2/-/Meta_Review')[0].readers == meta_review_readers
 
+    def test_post_comment_before_ethics_participation(self, openreview_client, helpers):
+
+        pc_client = openreview.api.OpenReviewClient(username='programchair@eth.cc', password=helpers.strong_password)
+        now = datetime.datetime.now()
+
+        # the ethics committee can participate in the comments at the same time as the submissions are released by default
+        comment_participation_inv = openreview_client.get_invitation('ETH.cc/2026/Conference/-/Official_Comment_Ethics_Participation')
+        assert comment_participation_inv.cdate > openreview.tools.datetime_millis(now)
+        assert comment_participation_inv.edit['invitation']['id'] == 'ETH.cc/2026/Conference/Submission${2/content/noteNumber/value}/-/Official_Comment'
+        assert comment_participation_inv.edit['invitation']['invitees'] == { 'param': { 'const': { 'add': [
+            'ETH.cc/2026/Conference/Ethics_Chairs',
+            'ETH.cc/2026/Conference/Submission${4/content/noteNumber/value}/Ethics_Reviewers'
+        ] } } }
+        # the program chairs can only change when the ethics committee can participate
+        assert openreview_client.get_invitation('ETH.cc/2026/Conference/-/Official_Comment_Ethics_Participation/Dates')
+        assert not openreview.tools.get_invitation(openreview_client, 'ETH.cc/2026/Conference/-/Official_Comment_Ethics_Participation/Readers')
+
+        # create the comment invitations of the submissions
+        pc_client.post_invitation_edit(
+            invitations='ETH.cc/2026/Conference/-/Official_Comment/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(now) },
+                'expiration_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(days=4)) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ETH.cc/2026/Conference/-/Official_Comment-0-1', count=2)
+
+        # the ethics participation step is not active yet, so the ethics committee is not a participant of the flagged submission
+        invitation = openreview_client.get_invitation('ETH.cc/2026/Conference/Submission1/-/Official_Comment')
+        assert 'ETH.cc/2026/Conference/Ethics_Chairs' not in invitation.invitees
+        assert 'ETH.cc/2026/Conference/Ethics_Chairs' not in invitation.readers
+        assert { 'value': 'ETH.cc/2026/Conference/Ethics_Chairs', 'optional': True } not in invitation.edit['note']['readers']['param']['items']
+
+        with pytest.raises(openreview.OpenReviewException):
+            post_ethics_chair_comment(openreview_client, helpers, 1)
+
+    def test_ethics_participation_in_comments(self, openreview_client, helpers):
+
+        pc_client = openreview.api.OpenReviewClient(username='programchair@eth.cc', password=helpers.strong_password)
+
+        invitations = { number: openreview_client.get_invitation(f'ETH.cc/2026/Conference/Submission{number}/-/Official_Comment') for number in [1, 2, 3] }
+
+        # the program chairs let the ethics committee participate in the comments of the flagged submissions now
+        pc_client.post_invitation_edit(
+            invitations='ETH.cc/2026/Conference/-/Official_Comment_Ethics_Participation/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(datetime.datetime.now()) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ETH.cc/2026/Conference/-/Official_Comment_Ethics_Participation-0-1', count=2)
+
+        # the comment invitations of the flagged submissions keep what they had, with the ethics committee added
+        for number in [1, 3]:
+            assert_ethics_committee_participates(openreview_client, invitations[number], number)
+
+        # the comment invitation of the submission that is not flagged is not changed
+        assert_ethics_committee_does_not_participate(openreview_client, invitations[2])
+
+        # the ethics chairs post a comment to the ethics committee of the flagged submission
+        comment = post_ethics_chair_comment(openreview_client, helpers, 1)
+        assert comment.signatures == ['ETH.cc/2026/Conference/Ethics_Chairs']
+
+        ethics_reviewer_client = openreview.api.OpenReviewClient(username='ethicsreviewer@eth.cc', password=helpers.strong_password)
+        assert ethics_reviewer_client.get_note(comment.id)
+        reviewer_client = openreview.api.OpenReviewClient(username='reviewer@eth.cc', password=helpers.strong_password)
+        with pytest.raises(openreview.OpenReviewException):
+            reviewer_client.get_note(comment.id)
+
+        # the ethics chairs can't participate in the comments of the submission that is not flagged
+        with pytest.raises(openreview.OpenReviewException):
+            post_ethics_chair_comment(openreview_client, helpers, 2)
+
+    def test_update_comment_invitations_after_ethics_participation(self, openreview_client, helpers):
+
+        pc_client = openreview.api.OpenReviewClient(username='programchair@eth.cc', password=helpers.strong_password)
+        now = datetime.datetime.now()
+
+        # changing the official comment invitations replaces the comment invitations of the submissions, the ethics
+        # committee is added again to the ones of the flagged submissions
+        pc_client.post_invitation_edit(
+            invitations='ETH.cc/2026/Conference/-/Official_Comment/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(now) },
+                'expiration_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(days=5)) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ETH.cc/2026/Conference/-/Official_Comment-0-1', count=3)
+
+        for number in [1, 3]:
+            invitation = openreview_client.get_invitation(f'ETH.cc/2026/Conference/Submission{number}/-/Official_Comment')
+            assert invitation.expdate == openreview.tools.datetime_millis(now + datetime.timedelta(days=5))
+            assert 'ETH.cc/2026/Conference/Ethics_Chairs' in invitation.invitees
+            assert f'ETH.cc/2026/Conference/Submission{number}/Ethics_Reviewers' in invitation.invitees
+            assert 'ETH.cc/2026/Conference/Ethics_Chairs' in invitation.readers
+            assert { 'value': 'ETH.cc/2026/Conference/Ethics_Chairs', 'optional': True } in invitation.edit['note']['readers']['param']['items']
+
+        assert_ethics_committee_does_not_participate(openreview_client, openreview_client.get_invitation('ETH.cc/2026/Conference/Submission2/-/Official_Comment'))
+
+        # the ethics chairs can still comment on the flagged submission
+        post_ethics_chair_comment(openreview_client, helpers, 3)
+
+    def test_flag_and_unflag_comments(self, openreview_client, helpers):
+
+        submission = openreview_client.get_notes(invitation='ETH.cc/2026/Conference/-/Submission', number=[2])[0]
+        invitation = openreview_client.get_invitation('ETH.cc/2026/Conference/Submission2/-/Official_Comment')
+
+        # flagging the submission lets the ethics committee participate in its comments
+        flag_submission(openreview_client, helpers, submission, True)
+        assert_ethics_committee_participates(openreview_client, invitation, 2)
+        post_ethics_chair_comment(openreview_client, helpers, 2)
+
+        # unflagging the submission restores its comment invitation, the comments already posted keep their readers
+        flag_submission(openreview_client, helpers, submission, False)
+        assert_ethics_committee_does_not_participate(openreview_client, invitation)
+        comments = openreview_client.get_notes(invitation='ETH.cc/2026/Conference/Submission2/-/Official_Comment')
+        assert len(comments) == 1
+        assert 'ETH.cc/2026/Conference/Ethics_Chairs' in comments[0].readers
+
+        with pytest.raises(openreview.OpenReviewException):
+            post_ethics_chair_comment(openreview_client, helpers, 2)
+
+def assert_ethics_committee_participates(openreview_client, invitation, number):
+
+    ethics_reviewers_id = f'ETH.cc/2026/Conference/Submission{number}/Ethics_Reviewers'
+    current_invitation = openreview_client.get_invitation(invitation.id)
+    assert current_invitation.invitees == invitation.invitees + ['ETH.cc/2026/Conference/Ethics_Chairs', ethics_reviewers_id]
+    assert current_invitation.readers == invitation.readers + ['ETH.cc/2026/Conference/Ethics_Chairs', ethics_reviewers_id]
+    assert current_invitation.edit['signatures']['param']['items'] == invitation.edit['signatures']['param']['items'] + [
+        { 'prefix': f'ETH.cc/2026/Conference/Submission{number}/Ethics_Reviewer_.*', 'optional': True },
+        { 'value': 'ETH.cc/2026/Conference/Ethics_Chairs', 'optional': True }
+    ]
+    assert current_invitation.edit['note']['readers']['param']['items'] == invitation.edit['note']['readers']['param']['items'] + [
+        { 'value': 'ETH.cc/2026/Conference/Ethics_Chairs', 'optional': True },
+        { 'value': ethics_reviewers_id, 'optional': True }
+    ]
+
+def assert_ethics_committee_does_not_participate(openreview_client, invitation):
+
+    current_invitation = openreview_client.get_invitation(invitation.id)
+    assert current_invitation.invitees == invitation.invitees
+    assert current_invitation.readers == invitation.readers
+    assert current_invitation.edit['signatures'] == invitation.edit['signatures']
+    assert current_invitation.edit['note']['readers'] == invitation.edit['note']['readers']
+
+def post_ethics_chair_comment(openreview_client, helpers, number):
+
+    ethics_chair_client = openreview.api.OpenReviewClient(username='ethicschair@eth.cc', password=helpers.strong_password)
+    submission = openreview_client.get_notes(invitation='ETH.cc/2026/Conference/-/Submission', number=[number])[0]
+
+    comment_edit = ethics_chair_client.post_note_edit(
+        invitation=f'ETH.cc/2026/Conference/Submission{number}/-/Official_Comment',
+        signatures=['ETH.cc/2026/Conference/Ethics_Chairs'],
+        note=openreview.api.Note(
+            replyto=submission.id,
+            readers=[
+                'ETH.cc/2026/Conference/Program_Chairs',
+                'ETH.cc/2026/Conference/Ethics_Chairs',
+                f'ETH.cc/2026/Conference/Submission{number}/Ethics_Reviewers'
+            ],
+            content={
+                'comment': { 'value': f'The ethics reviewers of paper {number} should check the consent for the collected data.' }
+            }
+        )
+    )
+    helpers.await_queue_edit(openreview_client, edit_id=comment_edit['id'])
+
+    return openreview_client.get_note(comment_edit['note']['id'])
+
 def post_meta_review(openreview_client, helpers, number, meta_review_id=None):
 
     ac_client = openreview.api.OpenReviewClient(username='areachair@eth.cc', password=helpers.strong_password)

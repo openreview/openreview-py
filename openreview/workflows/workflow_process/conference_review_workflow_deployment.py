@@ -254,6 +254,10 @@ def process(client, edit, invitation):
             venue.invitation_builder.set_ethics_meta_review_release_invitation(
                 activation_date=openreview.tools.datetime_millis(venue.ethics_review_stage.start_date)
             )
+        # and the ethics committee can participate in the comments of the flagged submissions from then on
+        venue.invitation_builder.set_ethics_comment_participation_invitation(
+            activation_date=openreview.tools.datetime_millis(venue.ethics_review_stage.start_date)
+        )
 
     venue.create_decision_stage()
 

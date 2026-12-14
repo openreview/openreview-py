@@ -207,7 +207,17 @@ def process(client, invitation):
         if paper_invitation.edit and paper_invitation.edit.get('note'):
             update_note_readers(note, paper_invitation)
 
+        ## the edit above replaces the paper invitation, dropping the edit that added the ethics committee to it; add
+        ## the ethics committee again when the submission is flagged for ethics review
+        if add_ethics_committee and openreview.tools.should_match_invitation_source(client, ethics_participation_invitation, forumNote, domain=domain, check_edit=False):
+            openreview.tools.add_ethics_committee_to_paper_invitation(client, ethics_participation_invitation, paper_invitation, forumNote.number, domain)
+
         return paper_invitation.id
+
+    ## the ethics participation step of the paper invitations, e.g. Official_Comment_Ethics_Participation, lets the
+    ## ethics committee of the flagged submissions participate in them once it is active
+    ethics_participation_invitation = openreview.tools.get_invitation(client, f'{invitation.id}_Ethics_Participation')
+    add_ethics_committee = bool(ethics_participation_invitation and ethics_participation_invitation.is_active())
 
     notes = get_children_notes()
 

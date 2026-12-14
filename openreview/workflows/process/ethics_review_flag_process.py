@@ -27,6 +27,11 @@ def process(client, edit, invitation):
         reply_name = reply_release_invitation.get_content_value('reply_name')
         return client.get_all_notes(forum=submission.id, invitation=f'{venue_id}/{submission_name}{submission.number}/-/{reply_name}', domain=venue_id)
 
+    ## the step that lets the ethics committee participate in the official comments of the flagged submissions
+    comment_name = domain.get_content_value('comment_name')
+    comment_participation_invitation = openreview.tools.get_invitation(client, f'{venue_id}/-/{comment_name}_Ethics_Participation') if comment_name else None
+    paper_comment_invitation = openreview.tools.get_invitation(client, f'{venue_id}/{submission_name}{submission.number}/-/{comment_name}') if comment_participation_invitation else None
+
     if submission.content['flagged_for_ethics_review']['value']:
         print('Flag paper #', submission.number)
 
@@ -82,6 +87,11 @@ def process(client, edit, invitation):
                                 id=reply.id
                             )
                         )
+
+        # the ethics committee participates in the comments of the submission once that step is active; a comment
+        # invitation created or updated afterwards gets the ethics committee from the process of the official comment invitations
+        if comment_participation_invitation and comment_participation_invitation.is_active() and paper_comment_invitation:
+            openreview.tools.add_ethics_committee_to_paper_invitation(client, comment_participation_invitation, paper_comment_invitation, submission.number, domain)
     else:
         print('Unflag paper #', submission.number)
 
@@ -102,6 +112,22 @@ def process(client, edit, invitation):
         for reply_release_invitation in reply_release_invitations:
             for reply in get_replies(reply_release_invitation):
                 remove_released_readers(reply)
+
+        # repost the comment invitation of the submission with the official comment invitation; its edits are replacement
+        # edits, so this drops the edits that added the ethics committee and the ethics committee can't participate anymore. The
+        # comments already posted keep their readers
+        if paper_comment_invitation and ethics_chairs_id in paper_comment_invitation.invitees:
+            client.post_invitation_edit(
+                invitations=f'{venue_id}/-/{comment_name}',
+                readers=[venue_id],
+                writers=[venue_id],
+                signatures=[venue_id],
+                content={
+                    'noteId': { 'value': submission.id },
+                    'noteNumber': { 'value': submission.number }
+                },
+                invitation=openreview.api.Invitation()
+            )
 
         # delete the ethics review invitation of the submission, the ethics reviewers group is kept with its members
         ethics_invitation = openreview.tools.get_invitation(client, f'{venue_id}/{submission_name}{submission.number}/-/{ethics_review_name}')

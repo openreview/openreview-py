@@ -265,6 +265,7 @@ class TestSimpleDualAnonymous():
             'EFGH.cc/2025/Conference/-/Submission_Ethics_Release',
             'EFGH.cc/2025/Conference/-/Official_Review_Ethics_Release',
             'EFGH.cc/2025/Conference/-/Meta_Review_Ethics_Release',
+            'EFGH.cc/2025/Conference/-/Official_Comment_Ethics_Participation',
             'EFGH.cc/2025/Conference/-/Ethics_Reviewers_Assignment_Deployment',
             'EFGH.cc/2025/Conference/Ethics_Reviewers/-/Submission_Group',
             'EFGH.cc/2025/Conference/Ethics_Reviewers/-/Affinity_Score',

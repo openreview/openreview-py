@@ -213,6 +213,20 @@ class TestSimpleDualAnonymous():
         assert openreview.tools.get_invitation(openreview_client, 'ICLR.cc/2026/Conference/-/Meta_Review_Ethics_Release/Dates')
         assert openreview.tools.get_invitation(openreview_client, 'ICLR.cc/2026/Conference/-/Meta_Review_Ethics_Release/Readers')
 
+        # and the ethics committee participates in the comments of the flagged submissions from then on; the program
+        # chairs can only change its dates
+        invitation = openreview_client.get_invitation('ICLR.cc/2026/Conference/-/Official_Comment_Ethics_Participation')
+        assert invitation.cdate == openreview_client.get_invitation('ICLR.cc/2026/Conference/-/Ethics_Review').cdate
+        assert invitation.content['reply_name']['value'] == 'Official_Comment'
+        assert invitation.edit['invitation']['id'] == 'ICLR.cc/2026/Conference/Submission${2/content/noteNumber/value}/-/Official_Comment'
+        assert invitation.edit['invitation']['readers'] == { 'param': { 'const': { 'add': [
+            'ICLR.cc/2026/Conference/Ethics_Chairs',
+            'ICLR.cc/2026/Conference/Submission${4/content/noteNumber/value}/Ethics_Reviewers'
+        ] } } }
+        assert openreview.tools.get_invitation(openreview_client, 'ICLR.cc/2026/Conference/-/Official_Comment_Ethics_Participation/Dates')
+        assert not openreview.tools.get_invitation(openreview_client, 'ICLR.cc/2026/Conference/-/Official_Comment_Ethics_Participation/Readers')
+        assert group.content['comment_name']['value'] == 'Official_Comment'
+
         # the ethics reviewers are matched to the flagged submissions, after the reviewers
         assert 'ethics_reviewers_custom_max_papers_id' not in group.content
         reviewers_affinity_score_inv = openreview_client.get_invitation('ICLR.cc/2026/Conference/Reviewers/-/Affinity_Score')
