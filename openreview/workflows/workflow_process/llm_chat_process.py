@@ -279,7 +279,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         }
 
     def get_answer(response):
-        # the answer to post from the response of the gateway, with its usage and cost
+        # the answer to post from the response of the gateway, with the tokens it counts and its cost
         result = response.json()
         usage = { 'model': result.get('model', model), **(result.get('usage') or {}) }
         cost = get_cost(response.headers)
@@ -318,9 +318,10 @@ Do not include images, HTML or links in your answers, they are shown as plain te
                 answer = EMPTY_MESSAGE
                 cut_off = False
 
+        tokens_spent = count_tokens(usage)
         footer = ''
         if show_usage and token_limit:
-            total_tokens = used_tokens + count_tokens(usage)
+            total_tokens = used_tokens + tokens_spent
             percent = total_tokens * 100 / token_limit
             footer = USAGE_FOOTER.format(
                 # rounded down, so 100% means the limit is reached and the next message gets the limit message
@@ -337,7 +338,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             cut_off = True
         if cut_off:
             answer += CUT_OFF_NOTE
-        return answer + footer, usage, cost
+        return answer + footer, tokens_spent, cost
 
     # the messages and the replies of the chat, read once, before this run posts its reply; the replies of the
     # assistant record their usage
@@ -406,7 +407,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
     response = None
     try:
         response = request_answer(body, api_key, base_url)
-        answer, usage, cost = get_answer(response)
+        answer, tokens_spent, cost = get_answer(response)
     except Exception as e:
         print('The LLM gateway request failed:', repr(e)[:MAX_LOGGED_ERROR_LENGTH])
         status_code = e.response.status_code if isinstance(e, requests.exceptions.HTTPError) else None
@@ -442,7 +443,6 @@ Do not include images, HTML or links in your answers, they are shown as plain te
             'message': f'LLM gateway error {status_code}' if status_code else f'The LLM gateway request failed: {type(e).__name__}'
         }) from e
 
-    tokens_spent = count_tokens(usage)
     try:
         save_reply(reply_edit, answer, llm_model=model, tokens_spent=tokens_spent, cost_in_dollars=cost)
     except Exception:
