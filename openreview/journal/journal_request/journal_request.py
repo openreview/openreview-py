@@ -36,6 +36,9 @@ class JournalRequest():
 
         journal = openreview.journal.Journal(client, venue_id, secret_key, contact_info, full_name, short_name, website, submission_name, settings)
         journal.request_form_id = journal_request_id
+        ## keep the venue group read above for the secret key, so reading a venue setting doesn't fetch it again
+        if venue_group:
+            journal.venue_group_content = venue_group.content or {}
 
         if setup:
             journal.setup(support_role, editors=editors, assignment_delay=assignment_delay)

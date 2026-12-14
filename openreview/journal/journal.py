@@ -26,6 +26,8 @@ class Journal(object):
         self.website = website
         self.submission_name = submission_name
         self.settings = settings
+        ## loaded on first use by get_venue_group_content, then kept for the life of this object
+        self.venue_group_content = None
         self.request_form_id = None
         self.editors_in_chief_name = 'Editors_In_Chief'
         self.action_editors_name = 'Action_Editors'
@@ -811,12 +813,23 @@ class Journal(object):
             return self.get_action_editors_id(number=number)
         return self.get_action_editors_id()
 
+    def get_venue_group_content(self):
+        ## read the venue group once per Journal object: process functions build a new one every time they run, so
+        ## they see the latest settings, while a Journal kept for longer (a script, a test fixture) doesn't see later edits
+        if self.venue_group_content is None:
+            venue_group = openreview.tools.get_group(self.client, self.venue_id)
+            ## before the first setup posts the venue group there is nothing to keep, look again on the next call
+            if not venue_group:
+                return {}
+            self.venue_group_content = venue_group.content or {}
+        return self.venue_group_content
+
     def get_venue_setting(self, key, default=None):
         ## settings the Editors-in-Chief edit after deployment live in the venue group content; journals
         ## deployed before a setting moved to the group still have it only in the request settings
-        venue_group = openreview.tools.get_group(self.client, self.venue_id)
-        if venue_group and key in (venue_group.content or {}):
-            return venue_group.content[key]['value']
+        venue_group_content = self.get_venue_group_content()
+        if key in venue_group_content:
+            return venue_group_content[key]['value']
         return self.settings.get(key, default)
 
     def get_issn(self):

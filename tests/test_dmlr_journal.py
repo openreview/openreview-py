@@ -918,6 +918,11 @@ note={Featured Certification, Reproducibility Certification}
             }
         )
 
+        ## the fixture's Journal read the venue group before the edit and keeps it; a process function builds
+        ## a new Journal each time it runs, so build one the same way to see the edit
+        assert journal.get_issn() == 'XXXX-XXXX'
+        journal = JournalRequest.get_journal(journal.client, journal.request_form_id)
+
         ## the ISSN is read from the venue group, the request settings still have the value used at deployment
         assert openreview_client.get_group('DMLR').content['issn']['value'] == '2789-1234'
         assert journal.settings['issn'] == 'XXXX-XXXX'
