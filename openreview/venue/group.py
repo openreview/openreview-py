@@ -381,7 +381,7 @@ class GroupBuilder(object):
             reviewer_roles = self.venue.reviewer_roles + ([self.venue.ethics_reviewers_name] if self.venue.use_ethics_reviewers else [])
             for role in reviewer_roles:
                 exclusion_workflow_invitations.append(f'{venue_id}/{role}/-/Message') # TODO: parametrize invitation names
-                exclusion_workflow_invitations.append(f'/{venue_id}/{role}/-/(?!Submission_Group$|Bid|Conflict|Affinity_Score|Review_Count|Review_Assignment_Count|Review_Days_Late|Recruitment|Assignment|Registration).*/') # matching invitations
+                exclusion_workflow_invitations.append(f'/{venue_id}/{role}/-/(?!Submission_Group$|Bid|Conflict|Affinity_Score|Review_Count|Review_Assignment_Count|Review_Days_Late|Recruitment|Assignment|Registration|LLM_Interaction).*/') # matching invitations
 
             if self.venue.use_ethics_chairs:
                 exclusion_workflow_invitations.append(f'{self.venue.get_ethics_chairs_id()}/-/Message')
