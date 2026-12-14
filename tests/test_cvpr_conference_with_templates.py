@@ -137,7 +137,9 @@ def llm_mock():
                         { 'type': 'reasoning', 'id': 'rs-mock', 'summary': [] },
                         { 'type': 'message', 'id': 'msg-mock', 'role': 'assistant', 'status': 'incomplete' if incomplete else 'completed', 'content': parts }
                     ],
-                    'usage': responses_usage
+                    'usage': responses_usage,
+                    # the tier that answered, e.g. flex on the gateway routes that use OpenAI's Flex processing
+                    'service_tier': 'flex'
                 }).encode('utf-8')
                 self.respond(200, answer, { 'x-litellm-response-cost': '0.0021' })
                 return
@@ -1512,6 +1514,10 @@ class TestCVPRConferenceWithTemplates():
         assert answer.content['llm_model']['value'] == 'gpt-6-luna-cvpr'
         assert answer.content['tokens_spent']['value'] == 120
         assert answer.content['cost_in_dollars']['value'] == pytest.approx(0.0021)
+        # the process log shows the tier that answered, e.g. flex, or default when the gateway sent the request again
+        # at the standard price
+        process_log = '\n'.join(openreview_client.get_process_logs(id=message_edit['id'])[0]['log'])
+        assert 'service tier: flex' in process_log
         request = llm_mock['requests'][-1]
         assert request['path'] == '/responses'
         assert request['authorization'] == 'Bearer sk-test-key'

@@ -283,7 +283,9 @@ Do not include images, HTML or links in your answers, they are shown as plain te
         result = response.json()
         usage = { 'model': result.get('model', model), **(result.get('usage') or {}) }
         cost = get_cost(response.headers)
-        print('LLM usage:', usage, 'cost:', cost)
+        # with the tier that answered, e.g. flex or default on OpenAI: a gateway route can use Flex processing and send
+        # the request again at the standard price when Flex has no capacity
+        print('LLM usage:', usage, 'cost:', cost, 'service tier:', result.get('service_tier'))
 
         if responses_api:
             # the answer is in the message items of the output, after the reasoning items; a refusal is a part of its
