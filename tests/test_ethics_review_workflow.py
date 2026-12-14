@@ -423,6 +423,38 @@ class TestEthicsReviewWorkflow():
         review, anon_group_id = post_review(openreview_client, helpers, 1, review_id=review.id)
         assert review.readers == readers
 
+    def test_update_review_invitations_after_review_release(self, openreview_client, helpers):
+
+        pc_client = openreview.api.OpenReviewClient(username='programchair@eth.cc', password=helpers.strong_password)
+        now = datetime.datetime.now()
+
+        reviews = { number: openreview_client.get_notes(invitation=f'ETH.cc/2026/Conference/Submission{number}/-/Official_Review')[0] for number in [1, 2, 3] }
+        assert 'ETH.cc/2026/Conference/Ethics_Chairs' in reviews[1].readers
+        assert 'ETH.cc/2026/Conference/Ethics_Chairs' in reviews[3].readers
+        assert 'ETH.cc/2026/Conference/Ethics_Chairs' not in reviews[2].readers
+
+        # changing the official review invitations reposts the review invitations of the submissions, and sets the
+        # readers of the reviews to the readers of their invitation; the reviews of the flagged submissions keep the
+        # ethics committee
+        due_date = openreview.tools.datetime_millis(now + datetime.timedelta(days=4))
+        pc_client.post_invitation_edit(
+            invitations='ETH.cc/2026/Conference/-/Official_Review/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(now) },
+                'due_date': { 'value': due_date },
+                'expiration_date': { 'value': due_date }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ETH.cc/2026/Conference/-/Official_Review-0-1', count=3)
+
+        assert openreview_client.get_invitation('ETH.cc/2026/Conference/Submission1/-/Official_Review').duedate == due_date
+        for number in [1, 2, 3]:
+            review = openreview_client.get_notes(invitation=f'ETH.cc/2026/Conference/Submission{number}/-/Official_Review')[0]
+            assert review.readers == reviews[number].readers
+
+        ethics_chair_client = openreview.api.OpenReviewClient(username='ethicschair@eth.cc', password=helpers.strong_password)
+        assert ethics_chair_client.get_note(reviews[1].id)
+
     def test_post_meta_review_before_meta_review_release(self, openreview_client, helpers):
 
         pc_client = openreview.api.OpenReviewClient(username='programchair@eth.cc', password=helpers.strong_password)
@@ -535,6 +567,37 @@ class TestEthicsReviewWorkflow():
 
         assert openreview_client.get_notes(invitation='ETH.cc/2026/Conference/Submission2/-/Official_Review')[0].readers == review_readers
         assert openreview_client.get_notes(invitation='ETH.cc/2026/Conference/Submission2/-/Meta_Review')[0].readers == meta_review_readers
+
+    def test_update_meta_review_invitations_after_meta_review_release(self, openreview_client, helpers):
+
+        pc_client = openreview.api.OpenReviewClient(username='programchair@eth.cc', password=helpers.strong_password)
+        now = datetime.datetime.now()
+
+        meta_reviews = { number: openreview_client.get_notes(invitation=f'ETH.cc/2026/Conference/Submission{number}/-/Meta_Review')[0] for number in [1, 2, 3] }
+        assert 'ETH.cc/2026/Conference/Ethics_Chairs' in meta_reviews[1].readers
+        assert 'ETH.cc/2026/Conference/Ethics_Chairs' in meta_reviews[3].readers
+        assert 'ETH.cc/2026/Conference/Ethics_Chairs' not in meta_reviews[2].readers
+
+        # same for the meta reviews: changing the meta review invitations sets the readers of the meta reviews to the
+        # readers of their invitation, the meta reviews of the flagged submissions keep the ethics committee
+        due_date = openreview.tools.datetime_millis(now + datetime.timedelta(days=4))
+        pc_client.post_invitation_edit(
+            invitations='ETH.cc/2026/Conference/-/Meta_Review/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(now) },
+                'due_date': { 'value': due_date },
+                'expiration_date': { 'value': due_date }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ETH.cc/2026/Conference/-/Meta_Review-0-1', count=3)
+
+        assert openreview_client.get_invitation('ETH.cc/2026/Conference/Submission1/-/Meta_Review').duedate == due_date
+        for number in [1, 2, 3]:
+            meta_review = openreview_client.get_notes(invitation=f'ETH.cc/2026/Conference/Submission{number}/-/Meta_Review')[0]
+            assert meta_review.readers == meta_reviews[number].readers
+
+        ethics_chair_client = openreview.api.OpenReviewClient(username='ethicschair@eth.cc', password=helpers.strong_password)
+        assert ethics_chair_client.get_note(meta_reviews[1].id)
 
     def test_post_comment_before_ethics_participation(self, openreview_client, helpers):
 

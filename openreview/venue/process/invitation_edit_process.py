@@ -117,8 +117,22 @@ def process(client, invitation):
                     }
             return updated_content
 
+        ## the ethics release of the replies, e.g. Official_Review_Ethics_Release, adds the ethics committee to the readers
+        ## of the replies of the submissions flagged for ethics review, and unflagging a submission removes it. Setting the
+        ## readers of the replies to the readers of the paper invitation keeps the ethics committee in the replies the
+        ## release edited, which have its id in their invitations; the replies of an invitation without ethics release,
+        ## such as the ethics reviews, get the readers of their invitation
+        ethics_release_id = f'{invitation.id}_Ethics_Release'
+        ethics_readers = []
+        if ethics_chairs_id and ethics_reviewers_name and forum_note.content.get('flagged_for_ethics_review', {}).get('value'):
+            ethics_readers = [ethics_chairs_id, f'{venue_id}/{submission_name}{forum_note.number}/{ethics_reviewers_name}']
+
         for note in notes:
             final_invitation_readers = list(dict.fromkeys([note.signatures[0] if 'signatures' in r else r for r in invitation_readers]))
+            ## in the order the reply has them, so a reply whose readers don't change isn't edited; an invitation without
+            ## readers doesn't set the readers of its replies
+            if final_invitation_readers and ethics_release_id in note.invitations:
+                final_invitation_readers += [r for r in note.readers if r in ethics_readers and r not in final_invitation_readers]
             edit_readers = list(dict.fromkeys([note.signatures[0] if 'signatures' in r else r for r in paper_invitation.edit.get('readers',[])]))
             if len(edit_readers) == 1 and '{2/note/readers}' in edit_readers[0]:
                 edit_readers = final_invitation_readers
