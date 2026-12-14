@@ -113,7 +113,7 @@ class TestSimpleDualAnonymous():
         # the ethics reviewers' message and matching invitations are hidden from the workflow timeline, like the reviewers' ones
         assert 'ICLR.cc/2026/Conference/Ethics_Reviewers/-/Message' in group.content['exclusion_workflow_invitations']['value']
         assert 'ICLR.cc/2026/Conference/Ethics_Chairs/-/Message' in group.content['exclusion_workflow_invitations']['value']
-        assert '/ICLR.cc/2026/Conference/Ethics_Reviewers/-/(?!Submission_Group$|Bid|Conflict|Affinity_Score|Review_Count|Review_Assignment_Count|Review_Days_Late|Recruitment|Assignment|Registration).*/' in group.content['exclusion_workflow_invitations']['value']
+        assert '/ICLR.cc/2026/Conference/Ethics_Reviewers/-/(?!Submission_Group$|Bid|Conflict|Affinity_Score|Review_Count|Review_Assignment_Count|Review_Days_Late|Recruitment|Assignment|Registration|LLM_Interaction).*/' in group.content['exclusion_workflow_invitations']['value']
         # the ethics review stage is configured before the venue setup
         assert group.content['ethics_review_name']['value'] == 'Ethics_Review'
         assert group.content['release_submissions_to_ethics_chairs']['value'] == True
