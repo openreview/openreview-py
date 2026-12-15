@@ -4998,6 +4998,41 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
 
         venue_id = self.journal.venue_id
 
+        edit_content = {
+            'issn': {
+                'value': {
+                    'param': {
+                        'type': 'string',
+                        'optional': True,
+                        'deletable': True
+                    }
+                },
+                'description': 'ISSN of the journal, included in the BibTeX of accepted submissions. Leave it empty if the journal has no ISSN.'
+            }
+        }
+
+        ## periods are in weeks and set the due date of a paper's task when the paper reaches that stage, so a new
+        ## value only applies to papers that reach the stage afterwards: due dates already set stay as they are
+        periods = {
+            'ae_recommendation_period': 'Number of weeks the authors have to recommend Action Editors for their submission.',
+            'under_review_approval_period': 'Number of weeks the assigned Action Editor has to approve a submission for review or desk reject it.',
+            'reviewer_assignment_period': 'Number of weeks the Action Editor has to assign reviewers once a submission is under review.',
+            'decision_period': 'Number of weeks the Action Editor has to rate the reviews and submit a decision once all the official recommendations are posted.',
+            'camera_ready_period': 'Number of weeks the authors have to submit the camera ready revision of an accepted submission.',
+            'camera_ready_verification_period': 'Number of weeks the Action Editor has to verify the camera ready revision.'
+        }
+        for name, description in periods.items():
+            edit_content[name] = {
+                'value': {
+                    'param': {
+                        'type': 'integer',
+                        'minimum': 1,
+                        'optional': True
+                    }
+                },
+                'description': f'{description} Changes only apply to submissions that reach this stage afterwards.'
+            }
+
         invitation = Invitation(
             id=f'{venue_id}/-/Journal_Settings',
             invitees=[venue_id],
@@ -5008,25 +5043,10 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                 'signatures': [venue_id],
                 'readers': [venue_id],
                 'writers': [venue_id],
-                'content': {
-                    'issn': {
-                        'value': {
-                            'param': {
-                                'type': 'string',
-                                'optional': True,
-                                'deletable': True
-                            }
-                        },
-                        'description': 'ISSN of the journal, included in the BibTeX of accepted submissions. Leave it empty if the journal has no ISSN.'
-                    }
-                },
+                'content': edit_content,
                 'group': {
                     'id': venue_id,
-                    'content': {
-                        'issn': {
-                            'value': '${4/content/issn/value?}'
-                        }
-                    }
+                    'content': { name: { 'value': '${4/content/' + name + '/value?}' } for name in edit_content }
                 }
             }
         )

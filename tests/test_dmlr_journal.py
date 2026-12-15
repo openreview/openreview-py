@@ -942,6 +942,51 @@ note={Featured Certification, Reproducibility Certification}
 }'''
         journal.invitation_builder.expire_assignment_availability_invitations()
 
+    def test_journal_settings_periods(self, journal, openreview_client, helpers):
+
+        ## the deployment copies the periods from the request settings to the venue group
+        venue_group_content = openreview_client.get_group('DMLR').content
+        assert venue_group_content['ae_recommendation_period']['value'] == 1
+        assert venue_group_content['under_review_approval_period']['value'] == 2
+        assert venue_group_content['reviewer_assignment_period']['value'] == 2
+        assert venue_group_content['decision_period']['value'] == 2
+        assert venue_group_content['camera_ready_period']['value'] == 2
+        assert venue_group_content['camera_ready_verification_period']['value'] == 1
+
+        ## an edit that only gives one setting changes that setting and keeps the others, the ISSN included
+        merve_client = OpenReviewClient(username='merve@mail.com', password=helpers.strong_password)
+        merve_client.post_group_edit(
+            invitation='DMLR/-/Journal_Settings',
+            content={
+                'decision_period': { 'value': 3 }
+            }
+        )
+
+        venue_group_content = openreview_client.get_group('DMLR').content
+        assert venue_group_content['decision_period']['value'] == 3
+        assert venue_group_content['ae_recommendation_period']['value'] == 1
+        assert venue_group_content['under_review_approval_period']['value'] == 2
+        assert venue_group_content['reviewer_assignment_period']['value'] == 2
+        assert venue_group_content['camera_ready_period']['value'] == 2
+        assert venue_group_content['camera_ready_verification_period']['value'] == 1
+        assert venue_group_content['issn']['value'] == '2789-1234'
+
+        ## a period has to be at least one week
+        with pytest.raises(openreview.OpenReviewException):
+            merve_client.post_group_edit(
+                invitation='DMLR/-/Journal_Settings',
+                content={
+                    'camera_ready_period': { 'value': 0 }
+                }
+            )
+
+        ## a Journal built the way process functions build it reads the edited period from the venue group,
+        ## the request settings still have the value used at deployment
+        journal = JournalRequest.get_journal(journal.client, journal.request_form_id)
+        assert journal.settings['decision_period'] == 2
+        assert journal.get_decision_period_length() == 3
+        assert journal.get_camera_ready_period_length() == 2
+
     def test_submission_license(self, journal, openreview_client, helpers):
 
         ## the journal doesn't set submission_license, so every submission gets the default license

@@ -401,25 +401,25 @@ class Journal(object):
         return self.settings.get('expertise_model', 'specter2+scincl')
 
     def get_ae_recommendation_period_length(self):
-        return self.settings.get('ae_recommendation_period', 1)
+        return self.get_venue_setting('ae_recommendation_period', 1)
 
     def get_under_review_approval_period_length(self):
-        return self.settings.get('under_review_approval_period', 1)
+        return self.get_venue_setting('under_review_approval_period', 1)
 
     def get_reviewer_assignment_period_length(self):
-        return self.settings.get('reviewer_assignment_period', 1)
+        return self.get_venue_setting('reviewer_assignment_period', 1)
 
     def get_camera_ready_period_length(self):
-        return self.settings.get('camera_ready_period', 4)
+        return self.get_venue_setting('camera_ready_period', 4)
 
     def get_camera_ready_verification_period_length(self):
-        return self.settings.get('camera_ready_verification_period', 1)
+        return self.get_venue_setting('camera_ready_verification_period', 1)
 
     def get_recommendation_period_length(self):
         return self.settings.get('recommendation_period', 2)
 
     def get_decision_period_length(self):
-        return self.settings.get('decision_period', 1)
+        return self.get_venue_setting('decision_period', 1)
 
     def get_discussion_period_length(self):
         return self.settings.get('discussion_period', 2)

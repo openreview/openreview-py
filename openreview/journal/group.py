@@ -99,6 +99,14 @@ class GroupBuilder(object):
             }
         if self.journal.settings.get('issn'):
             content['issn'] = { 'value': self.journal.settings['issn'] }
+        ## the Editors-in-Chief edit these periods through the Journal_Settings invitation, write them all (defaults
+        ## included) so the venue group shows the values in use from deployment on
+        content['ae_recommendation_period'] = { 'value': self.journal.get_ae_recommendation_period_length() }
+        content['under_review_approval_period'] = { 'value': self.journal.get_under_review_approval_period_length() }
+        content['reviewer_assignment_period'] = { 'value': self.journal.get_reviewer_assignment_period_length() }
+        content['decision_period'] = { 'value': self.journal.get_decision_period_length() }
+        content['camera_ready_period'] = { 'value': self.journal.get_camera_ready_period_length() }
+        content['camera_ready_verification_period'] = { 'value': self.journal.get_camera_ready_verification_period_length() }
 
         update_content = self.get_update_content(venue_group.content, content)
         if update_content:
