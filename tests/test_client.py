@@ -740,9 +740,9 @@ class TestClient():
             history = client.get_profile(owner_id).content['history']
             assert len(history) == 1
             assert history[0]['institution']['domain'] == 'umass.edu'
-            # assert history[0]['verified'] == True
+            assert history[0]['verified'] == True
 
-        # assert viewer_client.search_profiles(ids=[owner_id])[0].content['history'][0]['verified'] == True
+        assert viewer_client.search_profiles(ids=[owner_id])[0].content['history'][0]['verified'] == True
 
         ## mail.com is not an institutional domain, so that history is not verified
         for client in [owner_client, viewer_client, openreview_client]:
