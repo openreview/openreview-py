@@ -60,3 +60,8 @@ jobs:
             echo Deploying to ${instance_names[$i]}
             gcloud compute ssh --zone ${zones[$i]} --tunnel-through-iap openreview@${instance_names[$i]} --command "bash bin/deploy-openreview-py.sh ${TAG}"
           done
+      - name: Build process function image
+        run: |
+          if [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            gcloud builds triggers run openreview-procfunc-exec-build --branch=main --substitutions=_PY_REF=$TAG
+          fi
