@@ -287,7 +287,7 @@ class TestARRCommitmentWorkflow():
                             {
                                 'fullname': 'ARRAuthor One',
                                 'username': '~ARRAuthor_One1',
-                                'institutions': [helpers.institution('arrtest.cc')]
+                                'institutions': [{ 'domain': 'arrtest.cc', 'country': 'US', 'name': 'arrtest.cc' }]
                             }
                         ]
                     },

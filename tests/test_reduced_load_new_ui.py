@@ -169,7 +169,7 @@ class TestReducedLoadNewUI():
                         {
                             'fullname': 'Author RL',
                             'username': '~Author_RL1',
-                            'institutions': [helpers.institution('mail.cc')]
+                            'institutions': [{ 'domain': 'mail.cc', 'country': 'US', 'name': 'mail.cc' }]
                         }
                     ]
                 },

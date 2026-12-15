@@ -231,7 +231,7 @@ class TestPublicationChairs():
                             {
                                 'fullname': 'Author PUBC',
                                 'username': '~Author_PUBC1',
-                                'institutions': [helpers.institution('pubc.cc')]
+                                'institutions': [{ 'domain': 'pubc.cc', 'country': 'US', 'name': 'pubc.cc' }]
                             }
                         ]
                     },

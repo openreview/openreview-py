@@ -130,7 +130,7 @@ class TestAssignCommitteeOpenDeadline():
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [helpers.institution('mail.com')]
+                                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                             }
                         ]
                     },

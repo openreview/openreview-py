@@ -104,12 +104,12 @@ class TestSubmissionAuthorsEmail():
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [helpers.institution('mail.com')]
+                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                                 },
                                 {
                                     'fullname': 'AuthorOne EAUTH',
                                     'username': 'author_one@eauth.cc',
-                                    'institutions': [helpers.institution('eauth.cc')]
+                                    'institutions': [{ 'domain': 'eauth.cc', 'country': 'US', 'name': 'eauth.cc' }]
                                 }
                             ]
                         },
@@ -174,12 +174,12 @@ class TestSubmissionAuthorsEmail():
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [helpers.institution('mail.com')]
+                                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                             },
                             {
                                 'fullname': 'AuthorOne EAUTH',
                                 'username': 'author_one@eauth.cc',
-                                'institutions': [helpers.institution('eauth.cc')]
+                                'institutions': [{ 'domain': 'eauth.cc', 'country': 'US', 'name': 'eauth.cc' }]
                             }
                         ]
                     },
@@ -206,12 +206,12 @@ class TestSubmissionAuthorsEmail():
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [helpers.institution('mail.com')]
+                                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                             },
                             {
                                 'fullname': 'AuthorTwo EAUTH',
                                 'username': '~AuthorTwo_EAUTH1',
-                                'institutions': [helpers.institution('eauth.cc')]
+                                'institutions': [{ 'domain': 'eauth.cc', 'country': 'US', 'name': 'eauth.cc' }]
                             },
                             {
                                 'fullname': 'Unregistered Author',

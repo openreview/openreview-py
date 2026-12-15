@@ -105,7 +105,7 @@ class TestVenueRestriction():
                             {
                                 'fullname': 'Author Restrict',
                                 'username': '~Author_Restrict1',
-                                'institutions': [helpers.institution('restrict.cc')]
+                                'institutions': [{ 'domain': 'restrict.cc', 'country': 'US', 'name': 'restrict.cc' }]
                             }
                         ]
                     },
@@ -204,7 +204,7 @@ class TestVenueRestriction():
                             {
                                 'fullname': 'Program ChairRestrict',
                                 'username': '~Program_ChairRestrict1',
-                                'institutions': [helpers.institution('restrict.cc')]
+                                'institutions': [{ 'domain': 'restrict.cc', 'country': 'US', 'name': 'restrict.cc' }]
                             }
                         ]
                     },
