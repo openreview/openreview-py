@@ -403,12 +403,12 @@ class TestCVPRConferenceWithTemplates():
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [helpers.institution('mail.com')]
                             },
                             {
                                 'fullname': f'Kai {domain_name}',
                                 'username': f'~Kai_{domain_name}1',
-                                'institutions': [{ 'domain': kai_domain, 'country': 'US' }]
+                                'institutions': [helpers.institution(kai_domain)]
                             }
                         ]
                     },
@@ -422,7 +422,7 @@ class TestCVPRConferenceWithTemplates():
                 note.content['authors']['value'].append({
                     'fullname': 'SAC CVPROne',
                     'username': '~SAC_CVPROne1',
-                    'institutions': [{ 'domain': 'cvpr.cc', 'country': 'US' }]
+                    'institutions': [helpers.institution('cvpr.cc')]
                 })
 
             # submission 2 has a real PDF, so the LLM chat can be tried on it, and the chats of submissions 3 and 4 need
