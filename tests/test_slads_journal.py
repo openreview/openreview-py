@@ -164,6 +164,21 @@ class TestSLADSJournal():
 
         openreview_client.add_members_to_group('SLADS/Reviewers', ['~David_Box1', '~Carlos_Gex1', '~Javier_Bax1'])
 
+        helpers.await_queue_edit(openreview_client, edit_id='SLADS/-/Preferred_Emails-0-0', count=1)
+
+        openreview_client.post_invitation_edit(
+            invitations='SLADS/-/Edit',
+            signatures=['~Super_User1'],
+            invitation=openreview.api.Invitation(
+                id='SLADS/-/Preferred_Emails',
+                cdate=openreview.tools.datetime_millis(datetime.datetime.now()) + 2000,
+            )
+        )
+
+        helpers.await_queue_edit(openreview_client, edit_id='SLADS/-/Preferred_Emails-0-0', count=2)
+
+        assert openreview_client.get_edges(invitation='SLADS/-/Preferred_Emails', head='~Jiashun_Jin1')[0].tail == 'andrew@sladszero.com'
+
         # edit invite email template in reviewers group
         openreview_client.post_group_edit(
             invitation='SLADS/-/Edit',
@@ -423,7 +438,7 @@ note={Under review}
 
         messages = openreview_client.get_messages(to = 'andrew@sladszero.com', subject = '[SLADS] Invitation to review paper titled "Paper title"')
         assert len(messages) == 1
-        assert messages[0]['content']['text'] == f'''Hi Jiashun Jin,\n\nThe following invitation email was sent to Ollie Fox:\n\nHi Ollie Fox,\n\nWe request your help with reviewing a SLADS submission:\n\nNumber: {note_one.number}\nTitle: \"Paper title\"\nAbstract: Paper abstract\n\nPlease respond the invitation clicking the following link:\n\nhttps://openreview.net/invitation?id=SLADS/Reviewers/-/Assignment_Recruitment&user=~Ollie_Fox1&key={key_value}&submission_id={note_one.id}&inviter=~Jiashun_Jin1\n\nThanks,\n\nSLADS Paper{note_one.number} Action Editor {andrew_paper1_anon_group.id.split('_')[-1]}\nJiashun Jin\n\nPlease note that responding to this email will direct your reply to ollie@sladsfive.com.\n'''
+        assert messages[0]['content']['text'] == f'''Hi Jiashun Jin,\n\nThe following invitation email was sent to Ollie Fox:\n\nHi Ollie Fox,\n\nWe request your help with reviewing a SLADS submission:\n\nNumber: {note_one.number}\nTitle: \"Paper title\"\nAbstract: Paper abstract\n\nPlease respond the invitation clicking the following link:\n\nhttps://openreview.net/invitation?id=SLADS/Reviewers/-/Assignment_Recruitment&user=~Ollie_Fox1&key={key_value}&submission_id={note_one.id}&inviter=~Jiashun_Jin1\n\nThanks,\n\nSLADS Paper{note_one.number} Action Editor {andrew_paper1_anon_group.id.split('_')[-1]}\nJiashun Jin\n\nPlease note that responding to this email will direct your reply to slads@scichina.com.\n'''
 
         ## Invite external reviewer without profile, who signs up before the reminder
         paper_assignment_edge = andrew_client.post_edge(openreview.api.Edge(invitation='SLADS/Reviewers/-/Invite_Assignment',
@@ -583,7 +598,7 @@ note={Under review}
             )
         )
 
-        helpers.await_queue_edit(openreview_client, edit_id='SLADS/-/Preferred_Emails-0-0', count=2)
+        helpers.await_queue_edit(openreview_client, edit_id='SLADS/-/Preferred_Emails-0-0', count=3)
 
         # 1 AE, 3 Reviewers and 2 authors
         assert openreview_client.get_edges_count(invitation='SLADS/-/Preferred_Emails') == 6

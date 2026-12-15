@@ -190,12 +190,19 @@ var loadData = function() {
           domain: VENUE_ID
         }).then(function(edges) {
           return edges && edges[0];
+        }),
+        Webfield2.api.getAll('/edges', {
+          invitation: PREFERRED_EMAILS_ID,
+          head: user.profile.id,
+          domain: VENUE_ID
+        }).then(function(edges) {
+          return edges && edges[0] && edges[0].tail;
         })
       );
     });
 };
 
-var formatData = function(reviewersByNumber, invitations, submissions, invitationsById, availabilityInvitation, customQuotaInvitation, availabilityEdge, customQuotaEdge) {
+var formatData = function(reviewersByNumber, invitations, submissions, invitationsById, availabilityInvitation, customQuotaInvitation, availabilityEdge, customQuotaEdge, preferredEmail) {
   var referrerUrl = encodeURIComponent('[Action Editor Console](/group?id=' + ACTION_EDITOR_ID + '#assigned-papers)');
 
   // build the rows
@@ -469,7 +476,8 @@ var formatData = function(reviewersByNumber, invitations, submissions, invitatio
     invitations: invitations,
     rows: rows,
     availabilityInvitation: availabilityInvitation,
-    customQuotaInvitation: customQuotaInvitation
+    customQuotaInvitation: customQuotaInvitation,
+    preferredEmail: preferredEmail
   };
 };
 
@@ -539,7 +547,7 @@ var renderData = function(venueStatusData) {
       defaultBody: 'Hi {{fullname}},\n\nThis is a reminder to please submit your review for ' + SHORT_PHRASE + '.\n\n' +
         'Click on the link below to go to the review page:\n\n{{forumUrl}}' +
         '\n\nThank you,\n' + SHORT_PHRASE + ' Action Editor',
-      replyTo: user && user.id,
+      replyTo: venueStatusData.preferredEmail,
       messageInvitationId: VENUE_ID + '/Paper{number}/-/Message',
       messageSignature: user && user.profile.id,
       menu: [{

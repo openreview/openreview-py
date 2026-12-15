@@ -161,7 +161,7 @@ def process(client, edit, invitation):
             'submission_name': { 'value': 'Submission' },
             'reviewers_name': { 'value': venue.reviewers_name },
             'authors_name': { 'value': venue.authors_name },
-            'additional_readers': { 'value': submission_release_additional_readers },
+            'additional_readers': { 'value': [venue.get_publication_chairs_id()] if venue.use_publication_chairs else [] },
             'decision_option': { 'value': 'Accept' },
             'decision_option_id': { 'value': openreview.tools.decision_option_to_id('Accept') },
             'decision_venue_id': { 'value': venue_id },
@@ -196,6 +196,7 @@ def process(client, edit, invitation):
         'submission_start_date',
         'submission_deadline',
         'area_chairs_support',
+        'publication_chairs_support',
         'venue_organizer_agreement'
     ]
     # only hide fields present in the note, otherwise the edit creates value-less stub fields

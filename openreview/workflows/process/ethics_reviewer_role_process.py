@@ -40,11 +40,12 @@ def process(client, invitation):
     reviewers = set()
     for signature in review_signatures:
         signature_group = signatures_by_id.get(signature)
-        if signature_group:
-            reviewer_profile = signature_group.members[0]
-            reviewers.add(reviewer_profile)
-        else:
+        if not signature_group:
             print(f'No group found for signature {signature}')
+        elif not signature_group.members:
+            print(f'No members found for signature {signature}')
+        else:
+            reviewers.add(signature_group.members[0])
 
     print('Use profile ids as keys')
     all_profiles = openreview.tools.get_profiles(client, list(reviewers), as_dict=True)

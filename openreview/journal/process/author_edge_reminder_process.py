@@ -13,6 +13,12 @@ def process(client, invitation):
     if edges_count >= 3:
       return
 
+    reply_to = journal.contact_info
+    if assigned_action_editor and not journal.is_action_editor_anonymous():
+        preferred_email_edges = client.get_edges(invitation=journal.get_preferred_emails_invitation_id(), head=assigned_action_editor.split(',')[0], domain=journal.venue_id)
+        if preferred_email_edges:
+            reply_to = preferred_email_edges[0].tail
+
     ## send email to authors
     print('send email to authors')
     client.post_message(
@@ -34,7 +40,7 @@ We thank you for your cooperation.
 
 The {journal.short_name} Editors-in-Chief
 ''',
-        replyTo=assigned_action_editor if (assigned_action_editor and not journal.is_action_editor_anonymous()) else journal.contact_info,
+        replyTo=reply_to,
         signature=journal.venue_id,
         sender=journal.get_message_sender()
     )

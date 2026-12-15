@@ -88,6 +88,9 @@ def process(client, edit, invitation):
         added_edit = client.post_group_edit(
             invitation=meta_invitation_id,
             signatures=[venue_id],
+            content={
+                'recruitment_request_edit_id': { 'value': edit.id }
+            },
             group=openreview.api.Group(
                 id=invited_group.id,
                 members={
