@@ -8,7 +8,7 @@ parameters:
     default: "master"
   openreview-api-v2-branch:
     type: string
-    default: "main"
+    default: "feature/escaped-list-operations"
   openreview-web-branch:
     type: string
     default: "master"
