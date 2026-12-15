@@ -73,6 +73,7 @@ class GroupBuilder(object):
             'contact': { 'value': self.journal.contact_info },
             'message_sender': { 'value': self.journal.get_message_sender() },
             'submission_id': { 'value': self.journal.get_author_submission_id() },
+            'submission_venue_id': { 'value': self.journal.submitted_venue_id },
             'under_review_venue_id': { 'value': self.journal.under_review_venue_id },
             'decision_pending_venue_id': { 'value': self.journal.decision_pending_venue_id },
             'preferred_emails_invitation_id': { 'value': self.journal.get_preferred_emails_invitation_id() }

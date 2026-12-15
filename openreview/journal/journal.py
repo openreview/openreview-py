@@ -193,6 +193,9 @@ class Journal(object):
     def get_survey_invitation_id(self, number=None):
         return self.__get_invitation_id(name='Survey', number=number)
 
+    def get_submission_fee_invitation_id(self, number=None):
+        return self.__get_invitation_id(name='Submission_Fee_Payment', number=number)
+
     def get_release_comment_id(self, number=None):
         return self.__get_invitation_id(name='Comment_Release', number=number)
 
@@ -748,15 +751,13 @@ class Journal(object):
         return self.client.post_edge(edge)
 
     def setup_author_submission(self, note):
-        """Process a new submission by creating per-paper groups, invitations, and expertise requests.
+        """Process a new submission by creating per-paper groups and invitations.
 
         Creates submission-specific groups (authors, AEs, reviewers), and posts
         invitations for revision, withdrawal, desk rejection, official comments,
-        and reviewer messaging. Triggers asynchronous expertise computation for
-        both action editors and reviewers.
+        and reviewer messaging.
 
-        Side effects: creates per-paper groups and invitations, requests expertise
-        jobs from the OpenReview expertise API.
+        Side effects: creates per-paper groups and invitations.
 
         :param note: The newly submitted note.
         :type note: openreview.api.Note
@@ -768,9 +769,17 @@ class Journal(object):
         self.invitation_builder.set_note_desk_rejection_invitation(note)
         self.invitation_builder.set_note_comment_invitation(note, public=False)
         self.invitation_builder.set_note_reviewer_message_invitation(note)
+        print('Finished setup author submission data.')
+
+    def request_submission_expertise(self, note):
+        """Triggers asynchronous expertise computation for both action editors and reviewers.
+
+        :param note: The submission note for which expertise is requested.
+        :type note: openreview.api.Note
+        """
         self.assignment.request_expertise(note, self.get_action_editors_id())
         self.assignment.request_expertise(note, self.get_reviewers_id())
-        print('Finished setup author submission data.')
+        print(f'Requested expertise for submission {note.number}')
 
     def setup_under_review_submission(self, note):
         """Transition a submission to 'Under Review' status by enabling review-phase invitations.
@@ -869,6 +878,9 @@ class Journal(object):
         if not self.should_enable_ai_review():
             return False
         return len(self.client.get_notes(invitation=self.get_ai_review_id(number=submission.number), limit=1)) > 0
+
+    def get_submission_fee(self):
+        return self.settings.get('submission_fee', False)
 
     def get_email_template(self, group, key, has_ai_review=False):
         ## Use the AI review variant of the template (e.g. official_recommendation_starts_ai_review_email_template_script)
