@@ -502,3 +502,382 @@ class TestProfileVouching():
                 }
             )
         )
+
+    def test_vouch_request_supersession(self, openreview_client, helpers):
+
+        guest_client = openreview.api.OpenReviewClient(baseurl='http://localhost:3001')
+        request_invitation = openreview_client.get_invitation('openreview.net/Support/-/Vouch_Request')
+        statements = request_invitation.edit['note']['content']['confirmations']['value']['param']['enum']
+        token = openreview.tools.get_user_hash_key('~Priya_Raman1', request_invitation.secret, invitation='openreview.net/Support/-/Vouch_Request', expires_in=3600)
+
+        older_edit = guest_client.post_note_edit_as_guest(token, {
+            'invitation': 'openreview.net/Support/-/Vouch_Request',
+            'signatures': ['~Priya_Raman1'],
+            'note': { 'content': { 'voucher': { 'value': '~Elena_Rossi1' }, 'confirmations': { 'value': statements } } }
+        })
+        assert older_edit['note']['number'] == 7
+        helpers.await_queue_edit(openreview_client, edit_id=older_edit['id'])
+
+        newer_edit = guest_client.post_note_edit_as_guest(token, {
+            'invitation': 'openreview.net/Support/-/Vouch_Request',
+            'signatures': ['~Priya_Raman1'],
+            'note': { 'content': { 'voucher': { 'value': '~Elena_Rossi1' }, 'confirmations': { 'value': statements } } }
+        })
+        assert newer_edit['note']['number'] == 8
+        helpers.await_queue_edit(openreview_client, edit_id=newer_edit['id'])
+
+        now = openreview.tools.datetime_millis(datetime.datetime.now())
+        assert openreview_client.get_invitation('openreview.net/Support/Vouch_Request7/-/Vouch_Verification').expdate <= now
+        newer_expdate = openreview_client.get_invitation('openreview.net/Support/Vouch_Request8/-/Vouch_Verification').expdate
+        assert newer_expdate > now
+        assert openreview_client.get_invitation('openreview.net/Support/Vouch_Request6/-/Vouch_Verification').expdate > now
+
+        openreview_client.post_invitation_edit(
+            invitations='openreview.net/-/Edit',
+            signatures=['openreview.net'],
+            invitation=openreview.api.Invitation(id='openreview.net/Support/Vouch_Request7/-/Vouch_Verification', expdate=newer_expdate)
+        )
+        assert openreview_client.get_invitation('openreview.net/Support/Vouch_Request7/-/Vouch_Verification').expdate == newer_expdate
+
+        delete_edit = openreview_client.post_note_edit(
+            invitation='openreview.net/Support/-/Vouch_Request',
+            signatures=['~Priya_Raman1'],
+            note=openreview.api.Note(
+                id=newer_edit['note']['id'],
+                ddate=openreview.tools.datetime_millis(datetime.datetime.now()),
+                content={ 'voucher': { 'value': '~Elena_Rossi1' }, 'confirmations': { 'value': statements } }
+            )
+        )
+        helpers.await_queue_edit(openreview_client, edit_id=delete_edit['id'])
+        assert openreview_client.get_invitation('openreview.net/Support/Vouch_Request7/-/Vouch_Verification').expdate == newer_expdate
+
+        restore_edit = openreview_client.post_note_edit(
+            invitation='openreview.net/Support/-/Vouch_Request',
+            signatures=['~Priya_Raman1'],
+            note=openreview.api.Note(
+                id=newer_edit['note']['id'],
+                ddate={ 'delete': True },
+                content={ 'voucher': { 'value': '~Elena_Rossi1' }, 'confirmations': { 'value': statements } }
+            )
+        )
+        helpers.await_queue_edit(openreview_client, edit_id=restore_edit['id'])
+
+        now = openreview.tools.datetime_millis(datetime.datetime.now())
+        assert not openreview_client.get_note(newer_edit['note']['id']).ddate
+        assert openreview_client.get_invitation('openreview.net/Support/Vouch_Request7/-/Vouch_Verification').expdate <= now
+        assert openreview_client.get_invitation('openreview.net/Support/Vouch_Request8/-/Vouch_Verification').expdate == newer_expdate
+
+        openreview_client.post_invitation_edit(
+            invitations='openreview.net/-/Edit',
+            signatures=['openreview.net'],
+            invitation=openreview.api.Invitation(id='openreview.net/Support/Vouch_Request7/-/Vouch_Verification', expdate=newer_expdate)
+        )
+        assert openreview_client.get_invitation('openreview.net/Support/Vouch_Request7/-/Vouch_Verification').expdate == newer_expdate
+
+        delete_edit = openreview_client.post_note_edit(
+            invitation='openreview.net/Support/-/Vouch_Request',
+            signatures=['~Priya_Raman1'],
+            note=openreview.api.Note(
+                id=older_edit['note']['id'],
+                ddate=openreview.tools.datetime_millis(datetime.datetime.now()),
+                content={ 'voucher': { 'value': '~Elena_Rossi1' }, 'confirmations': { 'value': statements } }
+            )
+        )
+        helpers.await_queue_edit(openreview_client, edit_id=delete_edit['id'])
+
+        restore_edit = openreview_client.post_note_edit(
+            invitation='openreview.net/Support/-/Vouch_Request',
+            signatures=['~Priya_Raman1'],
+            note=openreview.api.Note(
+                id=older_edit['note']['id'],
+                ddate={ 'delete': True },
+                content={ 'voucher': { 'value': '~Elena_Rossi1' }, 'confirmations': { 'value': statements } }
+            )
+        )
+        helpers.await_queue_edit(openreview_client, edit_id=restore_edit['id'])
+
+        now = openreview.tools.datetime_millis(datetime.datetime.now())
+        assert not openreview_client.get_note(older_edit['note']['id']).ddate
+        assert openreview_client.get_invitation('openreview.net/Support/Vouch_Request7/-/Vouch_Verification').expdate <= now
+        assert openreview_client.get_invitation('openreview.net/Support/Vouch_Request8/-/Vouch_Verification').expdate == newer_expdate
+
+        request = openreview_client.get_note(older_edit['note']['id'])
+        assert request.signatures == ['~Priya_Raman1']
+        assert request.readers == ['openreview.net/Support', '~Priya_Raman1', '~Elena_Rossi1']
+
+    def test_vouch_eligibility(self, openreview_client, support_client, helpers):
+
+        config_note = openreview_client.get_notes(invitation='openreview.net/-/OpenReview_Config')[0]
+        support_client.post_note_edit(
+            invitation='openreview.net/-/OpenReview_Config',
+            signatures=['openreview.net/Support'],
+            note=openreview.api.Note(
+                id=config_note.id,
+                content={
+                    'moderate': { 'value': 'Yes' },
+                    'weekend_moderation': { 'value': 'Yes' }
+                }
+            )
+        )
+        support_client.update_domains_to_moderate(add=['asu.edu'])
+
+        try:
+            guest_client = openreview.api.OpenReviewClient(baseurl='http://localhost:3001')
+
+            guest_client.register_user(email='marco.bianchi@asu.edu', fullname='Marco Bianchi', password=helpers.strong_password, dob=helpers.default_dob())
+            guest_client.activate_user('marco.bianchi@asu.edu', {
+                'names': [{ 'fullname': 'Marco Bianchi', 'preferred': True }],
+                'emails': ['marco.bianchi@asu.edu'],
+                'preferredEmail': 'marco.bianchi@asu.edu',
+                'homepage': f'https://marcobianchi{int(time.time())}.openreview.net',
+                'dob': helpers.default_dob(),
+                'history': [{
+                    'position': 'Postdoc',
+                    'start': 2022,
+                    'end': None,
+                    'institution': { 'country': 'US', 'domain': 'asu.edu', 'name': 'Arizona State University' }
+                }]
+            })
+            assert openreview_client.get_profile('~Marco_Bianchi1').state == 'Needs Moderation'
+
+            guest_client.register_user(email='ines.duarte@asu.edu', fullname='Ines Duarte', password=helpers.strong_password, dob=helpers.default_dob())
+            guest_client.activate_user('ines.duarte@asu.edu', {
+                'names': [{ 'fullname': 'Ines Duarte', 'preferred': True }],
+                'emails': ['ines.duarte@asu.edu'],
+                'preferredEmail': 'ines.duarte@asu.edu',
+                'homepage': f'https://inesduarte{int(time.time())}.openreview.net',
+                'dob': helpers.default_dob(),
+                'history': [{
+                    'position': 'PhD Student',
+                    'start': 2023,
+                    'end': None,
+                    'institution': { 'country': 'US', 'domain': 'asu.edu', 'name': 'Arizona State University' }
+                }]
+            })
+            assert openreview_client.get_profile('~Ines_Duarte1').state == 'Needs Moderation'
+
+            guest_client.register_user(email='yuki.tanaka@gmail.com', fullname='Yuki Tanaka', password=helpers.strong_password, dob=helpers.default_dob())
+            guest_client.activate_user('yuki.tanaka@gmail.com', {
+                'names': [{ 'fullname': 'Yuki Tanaka', 'preferred': True }],
+                'emails': ['yuki.tanaka@gmail.com'],
+                'preferredEmail': 'yuki.tanaka@gmail.com',
+                'homepage': f'https://yukitanaka{int(time.time())}.openreview.net',
+                'dob': helpers.default_dob(),
+                'history': [{
+                    'position': 'Research Engineer',
+                    'start': 2020,
+                    'end': None,
+                    'institution': { 'country': 'US', 'domain': 'smalllab.org', 'name': 'Small Lab' }
+                }]
+            })
+            assert openreview_client.get_profile('~Yuki_Tanaka1').state == 'Needs Moderation'
+
+            request_invitation = openreview_client.get_invitation('openreview.net/Support/-/Vouch_Request')
+            statements = request_invitation.edit['note']['content']['confirmations']['value']['param']['enum']
+
+            token = openreview.tools.get_user_hash_key('~Marco_Bianchi1', request_invitation.secret, invitation='openreview.net/Support/-/Vouch_Request', expires_in=3600)
+            request_edit = guest_client.post_note_edit_as_guest(token, {
+                'invitation': 'openreview.net/Support/-/Vouch_Request',
+                'signatures': ['~Marco_Bianchi1'],
+                'note': { 'content': { 'voucher': { 'value': '~Elena_Rossi1' }, 'confirmations': { 'value': statements } } }
+            })
+            assert request_edit['note']['number'] == 9
+            helpers.await_queue_edit(openreview_client, edit_id=request_edit['id'])
+
+            token = openreview.tools.get_user_hash_key('~Ines_Duarte1', request_invitation.secret, invitation='openreview.net/Support/-/Vouch_Request', expires_in=3600)
+            request_edit = guest_client.post_note_edit_as_guest(token, {
+                'invitation': 'openreview.net/Support/-/Vouch_Request',
+                'signatures': ['~Ines_Duarte1'],
+                'note': { 'content': { 'voucher': { 'value': '~Elena_Rossi1' }, 'confirmations': { 'value': statements } } }
+            })
+            assert request_edit['note']['number'] == 10
+            helpers.await_queue_edit(openreview_client, edit_id=request_edit['id'])
+
+            token = openreview.tools.get_user_hash_key('~Yuki_Tanaka1', request_invitation.secret, invitation='openreview.net/Support/-/Vouch_Request', expires_in=3600)
+            request_edit = guest_client.post_note_edit_as_guest(token, {
+                'invitation': 'openreview.net/Support/-/Vouch_Request',
+                'signatures': ['~Yuki_Tanaka1'],
+                'note': { 'content': { 'voucher': { 'value': '~Marco_Bianchi1' }, 'confirmations': { 'value': statements } } }
+            })
+            assert request_edit['note']['number'] == 11
+            helpers.await_queue_edit(openreview_client, edit_id=request_edit['id'])
+
+            request_edit = guest_client.post_note_edit_as_guest(token, {
+                'invitation': 'openreview.net/Support/-/Vouch_Request',
+                'signatures': ['~Yuki_Tanaka1'],
+                'note': { 'content': { 'voucher': { 'value': '~Ines_Duarte1' }, 'confirmations': { 'value': statements } } }
+            })
+            assert request_edit['note']['number'] == 12
+            helpers.await_queue_edit(openreview_client, edit_id=request_edit['id'])
+
+            request_edit = guest_client.post_note_edit_as_guest(token, {
+                'invitation': 'openreview.net/Support/-/Vouch_Request',
+                'signatures': ['~Yuki_Tanaka1'],
+                'note': { 'content': { 'voucher': { 'value': '~Elena_Rossi1' }, 'confirmations': { 'value': statements } } }
+            })
+            assert request_edit['note']['number'] == 13
+            helpers.await_queue_edit(openreview_client, edit_id=request_edit['id'])
+
+            vouch_statements = openreview_client.get_invitation('openreview.net/Support/Vouch_Request9/-/Vouch_Verification').assertion['content']['confirmations']['value']['param']['enum']
+            elena_client = helpers.get_user('elena.rossi@umass.edu')
+
+            support_client.moderate_profile('~Marco_Bianchi1', 'accept')
+            assert openreview_client.get_profile('~Marco_Bianchi1').state == 'Active'
+
+            vouch = elena_client.post_profile_assertion(
+                invitation='openreview.net/Support/Vouch_Request9/-/Vouch_Verification',
+                signatures=['~Elena_Rossi1'],
+                content={ 'confirmations': { 'value': vouch_statements } },
+                profile={
+                    'id': '~Marco_Bianchi1',
+                    'content': { 'emails': { 'value': { 'add': ['marco.bianchi@asu.edu'] } } }
+                }
+            )
+            helpers.await_queue_edit(openreview_client, edit_id=vouch['id'])
+            assert openreview_client.get_profile('~Marco_Bianchi1').state == 'Active'
+
+            vouch = elena_client.post_profile_assertion(
+                invitation='openreview.net/Support/Vouch_Request10/-/Vouch_Verification',
+                signatures=['~Elena_Rossi1'],
+                content={ 'confirmations': { 'value': vouch_statements } },
+                profile={
+                    'id': '~Ines_Duarte1',
+                    'content': { 'emails': { 'value': { 'add': ['ines.duarte@asu.edu'] } } }
+                }
+            )
+            helpers.await_queue_edit(openreview_client, edit_id=vouch['id'])
+            assert openreview_client.get_profile('~Ines_Duarte1').state == 'Active'
+
+            states = support_client.get_profile_assertions(profile_id='~Ines_Duarte1', invitation='openreview.net/Support/-/Profile_State')
+            latest_state = max(states, key=lambda state: state.tcdate)
+            assert latest_state.profile['state'] == 'Active'
+            assert latest_state.content['reason']['value'] == 'Activated by a vouch from ~Elena_Rossi1.'
+
+            states = support_client.get_profile_assertions(profile_id='~Marco_Bianchi1', invitation='openreview.net/Support/-/Profile_State')
+            assert states
+            assert all('reason' not in (state.content or {}) for state in states)
+
+            marco_client = helpers.get_user('marco.bianchi@asu.edu')
+            with pytest.raises(openreview.OpenReviewException, match=r'needs a confirmed email at an institution on our list'):
+                marco_client.post_profile_assertion(
+                    invitation='openreview.net/Support/Vouch_Request11/-/Vouch_Verification',
+                    signatures=['~Marco_Bianchi1'],
+                    content={ 'confirmations': { 'value': vouch_statements } },
+                    profile={
+                        'id': '~Yuki_Tanaka1',
+                        'content': { 'emails': { 'value': { 'add': ['yuki.tanaka@gmail.com'] } } }
+                    }
+                )
+
+            support_client.update_domains_to_moderate(remove=['asu.edu'])
+            support_client.update_disallowed_domains(add=['asu.edu'])
+
+            with pytest.raises(openreview.OpenReviewException, match=r'needs a confirmed email at an institution on our list'):
+                marco_client.post_profile_assertion(
+                    invitation='openreview.net/Support/Vouch_Request11/-/Vouch_Verification',
+                    signatures=['~Marco_Bianchi1'],
+                    content={ 'confirmations': { 'value': vouch_statements } },
+                    profile={
+                        'id': '~Yuki_Tanaka1',
+                        'content': { 'emails': { 'value': { 'add': ['yuki.tanaka@gmail.com'] } } }
+                    }
+                )
+
+            support_client.update_disallowed_domains(remove=['asu.edu'])
+            assert openreview_client.get_profile('~Yuki_Tanaka1').state == 'Needs Moderation'
+
+            ines_client = helpers.get_user('ines.duarte@asu.edu')
+            with pytest.raises(openreview.OpenReviewException, match=r'their own profile was activated by a vouch'):
+                ines_client.post_profile_assertion(
+                    invitation='openreview.net/Support/Vouch_Request12/-/Vouch_Verification',
+                    signatures=['~Ines_Duarte1'],
+                    content={ 'confirmations': { 'value': vouch_statements } },
+                    profile={
+                        'id': '~Yuki_Tanaka1',
+                        'content': { 'emails': { 'value': { 'add': ['yuki.tanaka@gmail.com'] } } }
+                    }
+                )
+
+            with pytest.raises(openreview.OpenReviewException, match=r'your profile was activated by a vouch'):
+                ines_client.post_tag(
+                    openreview.api.Tag(
+                        invitation='openreview.net/Support/-/Vouch',
+                        signature='~Ines_Duarte1',
+                        profile='~Priya_Raman1'
+                    )
+                )
+
+            vouch = marco_client.post_profile_assertion(
+                invitation='openreview.net/Support/Vouch_Request11/-/Vouch_Verification',
+                signatures=['~Marco_Bianchi1'],
+                content={ 'confirmations': { 'value': vouch_statements } },
+                profile={
+                    'id': '~Yuki_Tanaka1',
+                    'content': { 'emails': { 'value': { 'add': ['yuki.tanaka@gmail.com'] } } }
+                }
+            )
+            helpers.await_queue_edit(openreview_client, edit_id=vouch['id'])
+            assert openreview_client.get_profile('~Yuki_Tanaka1').state == 'Active'
+
+            vouch = elena_client.post_profile_assertion(
+                invitation='openreview.net/Support/Vouch_Request13/-/Vouch_Verification',
+                signatures=['~Elena_Rossi1'],
+                content={ 'confirmations': { 'value': vouch_statements } },
+                profile={
+                    'id': '~Yuki_Tanaka1',
+                    'content': { 'emails': { 'value': { 'add': ['yuki.tanaka@gmail.com'] } } }
+                }
+            )
+            helpers.await_queue_edit(openreview_client, edit_id=vouch['id'])
+
+            elena_vouches = openreview_client.get_profile_assertions(domain='openreview.net', signatures=['~Elena_Rossi1'])
+            assert len([vouch for vouch in elena_vouches if vouch.invitation.endswith('/-/Vouch_Verification')]) == 5
+
+            with pytest.raises(openreview.OpenReviewException, match=r'reached the limit of 5 vouches in 30 days'):
+                elena_client.post_profile_assertion(
+                    invitation='openreview.net/Support/Vouch_Request8/-/Vouch_Verification',
+                    signatures=['~Elena_Rossi1'],
+                    content={ 'confirmations': { 'value': vouch_statements } },
+                    profile={
+                        'id': '~Priya_Raman1',
+                        'content': { 'emails': { 'value': { 'add': ['priya.raman@gmail.com'] } } }
+                    }
+                )
+
+            elena_profile = elena_client.get_profile('~Elena_Rossi1')
+            elena_profile.content.setdefault('relations', []).append({
+                'relation': 'Colleague',
+                'name': 'Priya Raman',
+                'username': '~Priya_Raman1',
+                'start': 2020,
+                'end': None
+            })
+            elena_client.post_profile(elena_profile)
+
+            with pytest.raises(openreview.OpenReviewException, match=r'more than 5 users per month'):
+                elena_client.post_tag(
+                    openreview.api.Tag(
+                        invitation='openreview.net/Support/-/Vouch',
+                        signature='~Elena_Rossi1',
+                        profile='~Priya_Raman1'
+                    )
+                )
+
+            assert openreview_client.get_profile('~Priya_Raman1').state == 'Needs Moderation'
+            assert openreview_client.get_tags(invitation='openreview.net/Support/-/Vouch', profile='~Priya_Raman1') == []
+
+        finally:
+            support_client.update_domains_to_moderate(remove=['asu.edu'])
+            support_client.update_disallowed_domains(remove=['asu.edu'])
+            config_note = openreview_client.get_notes(invitation='openreview.net/-/OpenReview_Config')[0]
+            support_client.post_note_edit(
+                invitation='openreview.net/-/OpenReview_Config',
+                signatures=['openreview.net/Support'],
+                note=openreview.api.Note(
+                    id=config_note.id,
+                    content={
+                        'moderate': { 'value': 'No' },
+                        'weekend_moderation': { 'value': 'Yes' }
+                    }
+                )
+            )

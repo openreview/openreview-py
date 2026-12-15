@@ -6,6 +6,7 @@ def process(client, assertion, invitation):
     VOUCHABLE_STATES = ['Needs Moderation', 'Rejected']
     ACTIVE_STATES = ['Active', 'Active Institutional', 'Active Automatic']
     DAY_MILLIS = 24 * 60 * 60 * 1000
+    VOUCH_ACTIVATION_REASON = 'Activated by a vouch from '
     NOT_CONFIRMED = 'The vouch could not be confirmed.'
     EMAIL_MISMATCH = 'This email address does not match their OpenReview profile. Ask them which email address they use on OpenReview.'
 
@@ -23,9 +24,14 @@ def process(client, assertion, invitation):
     if getattr(voucher, 'state', None) not in ACTIVE_STATES:
         raise openreview.OpenReviewException(f'{voucher_id} cannot vouch: their profile is not active.')
 
+    domains_to_moderate = set(client.get_domains_to_moderate())
+    disallowed_domains = set(client.get_disallowed_domains())
     has_institutional_email = False
     for email in voucher.content.get('emailsConfirmed', []):
-        institutions = client.get_institutions(domain=email.split('@')[1])
+        domain = email.strip().lower().split('@')[-1]
+        if domain in domains_to_moderate or domain in disallowed_domains:
+            continue
+        institutions = client.get_institutions(domain=domain)
         if institutions and institutions.get('count', 0) > 0:
             has_institutional_email = True
             break
@@ -33,9 +39,9 @@ def process(client, assertion, invitation):
     if not has_institutional_email:
         raise openreview.OpenReviewException(f'{voucher_id} cannot vouch: their profile needs a confirmed email at an institution on our list.')
 
-    voucher_assertions = client.get_profile_assertions(profile_id=voucher_id)
-    vouches_for_voucher = [a for a in voucher_assertions if a.invitation.startswith(f'{support_group_id}/Vouch_Request') and a.invitation.endswith('/-/Vouch_Verification')]
-    if vouches_for_voucher or client.get_tags(invitation=legacy_vouch_invitation_id, profile=voucher_id):
+    voucher_states = client.get_profile_assertions(profile_id=voucher.id, invitation=f'{support_group_id}/-/Profile_State')
+    activated_by_vouch = any(((state.content or {}).get('reason') or {}).get('value', '').startswith(VOUCH_ACTIVATION_REASON) for state in voucher_states)
+    if activated_by_vouch or client.get_tags(invitation=legacy_vouch_invitation_id, profile=voucher_id):
         raise openreview.OpenReviewException(f'{voucher_id} cannot vouch: their own profile was activated by a vouch.')
 
     signed_assertions = client.get_profile_assertions(domain=invitation.domain, signatures=[voucher_id])
