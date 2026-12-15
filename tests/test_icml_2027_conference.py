@@ -28,12 +28,13 @@ class TestICML2027Conference():
                     'venue_website_url': { 'value': 'https://icml.cc/Conferences/2027' },
                     'location': { 'value': 'Seoul, South Korea' },
                     'venue_start_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(weeks=52)) },
-                    'program_chair_emails': { 'value': ['programchair@icml2027.cc'] },
+                    'program_chair_emails': { 'value': ['~ProgramChair_ICMLTwentySeven1'] },
                     'contact_email': { 'value': 'icml2027.programchairs@gmail.com' },
                     'submission_start_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(days=1)) },
                     'submission_deadline': { 'value': openreview.tools.datetime_millis(abstract_due_date) },
                     'full_submission_deadline': { 'value': openreview.tools.datetime_millis(full_submission_due_date) },
                     'expected_submissions': { 'value': 10000 },
+                    'area_chairs_support': { 'value': True },
                     'venue_organizer_agreement': {
                         'value': [
                             'OpenReview natively supports a wide variety of reviewing workflow configurations. However, if we want significant reviewing process customizations or experiments, we will detail these requests to the OpenReview staff at least three months in advance.',
@@ -837,3 +838,73 @@ Please note that responding to this email will direct your reply to icml2027.pro
         assert openreview_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment').get_content_value('country_fees') is None
         assert [openreview_client.get_invitation(f'{venue_id}/Submission{number}/-/Submission_Fee_Payment').content['amount']['value'] for number in [1, 2, 3]] == [2000, 2000, 2000]
         assert [(p.status, p.amount) for p in pc_client.get_payments(note=submissions[1].id)] == [('waived', 0)]
+
+    def test_committee_cannot_see_payments(self, openreview_client, helpers):
+
+        venue_id = self.venue_id
+
+        pc_client = openreview.api.OpenReviewClient(username='programchair@icml2027.cc', password=helpers.strong_password)
+        reviewer_client = helpers.create_user('reviewer@icml2027.cc', 'Reviewer', 'ICMLTwentySeven')
+        area_chair_client = helpers.create_user('areachair@icml2027.cc', 'AreaChair', 'ICMLTwentySeven')
+
+        openreview_client.add_members_to_group(f'{venue_id}/Reviewers', '~Reviewer_ICMLTwentySeven1')
+        openreview_client.add_members_to_group(f'{venue_id}/Area_Chairs', '~AreaChair_ICMLTwentySeven1')
+
+        now = datetime.datetime.now()
+
+        pc_client.post_invitation_edit(
+            invitations=f'{venue_id}/Reviewers/-/Submission_Group/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(minutes=30)) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/Reviewers/-/Submission_Group-0-1', count=2)
+
+        pc_client.post_invitation_edit(
+            invitations=f'{venue_id}/Area_Chairs/-/Submission_Group/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(minutes=30)) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/Area_Chairs/-/Submission_Group-0-1', count=2)
+
+        pc_client.post_invitation_edit(
+            invitations=f'{venue_id}/-/Submission_Change_Before_Bidding/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(minutes=30)) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/-/Submission_Change_Before_Bidding-0-1', count=2)
+
+        submissions = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', sort='number:asc')
+        assert len(submissions) == 3
+
+        for submission in submissions:
+            openreview_client.add_members_to_group(f'{venue_id}/Submission{submission.number}/Reviewers', '~Reviewer_ICMLTwentySeven1')
+            openreview_client.add_members_to_group(f'{venue_id}/Submission{submission.number}/Area_Chairs', '~AreaChair_ICMLTwentySeven1')
+
+        payments = pc_client.get_all_payments(domain=venue_id)
+        assert { payment.note for payment in payments } == { submission.id for submission in submissions }
+        assert sorted([payment.status for payment in payments]) == ['expired', 'expired', 'paid', 'waived', 'waived']
+        for payment in payments:
+            assert pc_client.get_payment_edits(payment_id=payment.id)
+
+        assert len(pc_client.get_all_notes(invitation=f'{venue_id}/-/Fee_Waiver')) == 2
+
+        for committee_client in [reviewer_client, area_chair_client]:
+
+            assert committee_client.get_all_payments(domain=venue_id) == []
+            assert [invitation for invitation in committee_client.get_all_invitations(invitee=True, type='payment') if invitation.domain == venue_id] == []
+
+            for submission in submissions:
+                assert committee_client.get_note(submission.id).id == submission.id
+                assert committee_client.get_payments(note=submission.id) == []
+                assert committee_client.get_invitations(replyForum=submission.id, type='payment') == []
+                with pytest.raises(openreview.OpenReviewException, match=r'does not have permission to see Invitation'):
+                    committee_client.get_invitation(f'{venue_id}/Submission{submission.number}/-/Submission_Fee_Payment')
+                assert [note for note in committee_client.get_all_notes(forum=submission.id) if note.invitations[0] == f'{venue_id}/-/Fee_Waiver'] == []
+
+            for payment in payments:
+                assert committee_client.get_payments(id=payment.id) == []
+                assert committee_client.get_payment_edits(payment_id=payment.id) == []
+                assert committee_client.get_payment_edits(invitation=payment.invitations[0]) == []

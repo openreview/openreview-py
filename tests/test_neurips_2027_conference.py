@@ -28,7 +28,7 @@ class TestNeurIPS2027Conference():
                     'venue_website_url': { 'value': 'https://neurips.cc/Conferences/2027' },
                     'location': { 'value': 'Vancouver, Canada' },
                     'venue_start_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(weeks=52)) },
-                    'program_chair_emails': { 'value': ['programchair@neurips2027.cc'] },
+                    'program_chair_emails': { 'value': ['~ProgramChair_NeurIPSTwentySeven1'] },
                     'contact_email': { 'value': 'neurips2027.programchairs@gmail.com' },
                     'submission_start_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(days=1)) },
                     'submission_deadline': { 'value': openreview.tools.datetime_millis(abstract_due_date) },
