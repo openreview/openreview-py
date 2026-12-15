@@ -109,6 +109,8 @@ class GroupBuilder(object):
         content['camera_ready_verification_period'] = { 'value': self.journal.get_camera_ready_verification_period_length() }
         ## the Editors-in-Chief also edit the expertise model through Journal_Settings, written with its default like the periods
         content['expertise_model'] = { 'value': self.journal.get_expertise_model() }
+        content['eic_submission_notification'] = { 'value': self.journal.should_eic_submission_notification() }
+        content['eic_decision_notification'] = { 'value': self.journal.should_notify_eics_for_decisions() }
 
         update_content = self.get_update_content(venue_group.content, content)
         if update_content:

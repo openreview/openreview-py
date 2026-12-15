@@ -1020,6 +1020,35 @@ note={Featured Certification, Reproducibility Certification}
         assert journal.settings.get('expertise_model', 'specter2+scincl') == 'specter2+scincl'
         assert journal.get_expertise_model() == 'specter2'
 
+    def test_journal_settings_eic_notifications(self, journal, openreview_client, helpers):
+
+        ## the journal turns on the submission notification and leaves the decision notification off by default
+        venue_group_content = openreview_client.get_group('DMLR').content
+        assert venue_group_content['eic_submission_notification']['value'] == True
+        assert venue_group_content['eic_decision_notification']['value'] == False
+
+        ## one edit can change several settings
+        merve_client = OpenReviewClient(username='merve@mail.com', password=helpers.strong_password)
+        merve_client.post_group_edit(
+            invitation='DMLR/-/Journal_Settings',
+            content={
+                'eic_submission_notification': { 'value': False },
+                'eic_decision_notification': { 'value': True }
+            }
+        )
+
+        ## False is stored as a value, the ? only leaves out settings the edit doesn't give
+        venue_group_content = openreview_client.get_group('DMLR').content
+        assert venue_group_content['eic_submission_notification']['value'] == False
+        assert venue_group_content['eic_decision_notification']['value'] == True
+        assert venue_group_content['expertise_model']['value'] == 'specter2'
+
+        ## a Journal built the way process functions build it reads the edited notifications
+        journal = JournalRequest.get_journal(journal.client, journal.request_form_id)
+        assert journal.settings['eic_submission_notification'] == True
+        assert journal.should_eic_submission_notification() == False
+        assert journal.should_notify_eics_for_decisions() == True
+
     def test_submission_license(self, journal, openreview_client, helpers):
 
         ## the journal doesn't set submission_license, so every submission gets the default license

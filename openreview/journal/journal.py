@@ -461,7 +461,7 @@ class Journal(object):
         return self.settings.get('archive_previous_year_assignments', False)
 
     def should_notify_eics_for_decisions(self):
-        return self.settings.get('eic_decision_notification', False)
+        return self.get_venue_setting('eic_decision_notification', False)
 
     def is_active_submission(self, submission):
         venue_id = submission.content.get('venueid', {}).get('value')
@@ -866,7 +866,7 @@ class Journal(object):
         return self.settings.get('release_submission_after_acceptance', True)
 
     def should_eic_submission_notification(self):
-        return self.settings.get('eic_submission_notification', False)
+        return self.get_venue_setting('eic_submission_notification', False)
 
     def should_skip_ac_recommendation(self):
         return self.settings.get('skip_ac_recommendation', False)

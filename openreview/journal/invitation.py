@@ -5019,6 +5019,34 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                     }
                 },
                 'description': 'Model used to compute the affinity scores between submissions and the Action Editors or reviewers. Changes only apply to scores computed afterwards.'
+            },
+            'eic_submission_notification': {
+                'value': {
+                    'param': {
+                        'type': 'boolean',
+                        'enum': [
+                            { 'value': True, 'description': 'Yes, email the Editors-in-Chief about every new submission.' },
+                            { 'value': False, 'description': 'No, the Editors-in-Chief don\'t get an email for new submissions.' }
+                        ],
+                        'input': 'radio',
+                        'optional': True
+                    }
+                },
+                'description': 'Whether the Editors-in-Chief get an email when a new submission is posted.'
+            },
+            'eic_decision_notification': {
+                'value': {
+                    'param': {
+                        'type': 'boolean',
+                        'enum': [
+                            { 'value': True, 'description': 'Yes, email the Editors-in-Chief about every decision.' },
+                            { 'value': False, 'description': 'No, the Editors-in-Chief don\'t get an email for decisions.' }
+                        ],
+                        'input': 'radio',
+                        'optional': True
+                    }
+                },
+                'description': 'Whether the Editors-in-Chief get an email when an Action Editor posts a decision.'
             }
         }
 
