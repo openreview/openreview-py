@@ -130,6 +130,8 @@ class InvitationBuilder(object):
             return True
         if invitation.content['group_edit_script']['value'] != self.get_process_content('process/group_edit_process.py'):
             return True
+        if self.venue.support_user not in invitation.invitees or self.venue.support_user not in invitation.readers:
+            return True
 
     def get_workflow_stage_map(self):
         '''Return a mapping from workflow invitation name to its `workflow_stage_name`.
@@ -290,8 +292,8 @@ class InvitationBuilder(object):
                 writers=[venue_id],
                 signatures=['~Super_User1'],
                 invitation=Invitation(id=self.venue.get_meta_invitation_id(),
-                    invitees=[venue_id],
-                    readers=[venue_id],
+                    invitees=[venue_id, self.venue.support_user],
+                    readers=[venue_id, self.venue.support_user],
                     signatures=['~Super_User1'],
                     content={
                         'invitation_edit_script': {

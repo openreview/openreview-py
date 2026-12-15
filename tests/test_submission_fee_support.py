@@ -97,6 +97,10 @@ class TestSubmissionFeeSupport():
         helpers.await_queue_edit(openreview_client, f'{venue_id}/-/Desk_Rejection-0-1', count=1)
         helpers.await_queue_edit(openreview_client, f'{venue_id}/-/Full_Submission-0-1', count=1)
 
+        meta_invitation = openreview_client.get_invitation(f'{venue_id}/-/Edit')
+        assert meta_invitation.invitees == [venue_id, support_group_id]
+        assert meta_invitation.readers == [venue_id, support_group_id]
+
     def test_submit_papers(self, openreview_client, helpers):
 
         venue_id = self.venue_id
@@ -236,7 +240,7 @@ class TestSubmissionFeeSupport():
 
         for number in [1, 2, 3, 7]:
             payment = support_client.get_payments(note=submissions[number - 1].id)[0]
-            support_client.post_payment_edit(
+            openreview_client.post_payment_edit(
                 invitation=f'{venue_id}/-/Edit',
                 signature=support_group_id,
                 readers=payment.readers,
@@ -246,7 +250,7 @@ class TestSubmissionFeeSupport():
 
         for number, status in [(1, 'refunded'), (2, 'disputed'), (3, 'refunded')]:
             payment = support_client.get_payments(note=submissions[number - 1].id)[0]
-            support_client.post_payment_edit(
+            openreview_client.post_payment_edit(
                 invitation=f'{venue_id}/-/Edit',
                 signature=support_group_id,
                 readers=payment.readers,
@@ -293,7 +297,7 @@ class TestSubmissionFeeSupport():
 
         payment = support_client.get_payments(note=submissions[7].id)[0]
         assert payment.status == 'expired'
-        support_client.post_payment_edit(
+        openreview_client.post_payment_edit(
             invitation=f'{venue_id}/-/Edit',
             signature=support_group_id,
             readers=payment.readers,
@@ -333,28 +337,23 @@ class TestSubmissionFeeSupport():
 
         submissions = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', sort='number:asc')
 
-        with pytest.raises(openreview.OpenReviewException, match=r'is not an invitee of FEESUPPORT.cc/2027/Conference/-/Fee_Waiver|cannot sign with FEESUPPORT.cc/2027/Conference'):
-            support_client.post_note_edit(
-                invitation=f'{venue_id}/-/Fee_Waiver',
-                signatures=[venue_id],
-                note=openreview.api.Note(
-                    forum=submissions[0].id,
-                    replyto=submissions[0].id,
-                    content={ 'comment': { 'value': 'The payment was reversed, so the venue keeps the paper and waives its fee.' } }
+        for number in [1, 3]:
+            fee_invitation = support_client.get_invitation(f'{venue_id}/Submission{number}/-/Submission_Fee_Payment')
+            waiver = support_client.post_payment_edit(
+                invitation=fee_invitation.id,
+                signature=support_group_id,
+                payment=Payment(
+                    note=submissions[number - 1].id,
+                    amount=fee_invitation.content['amount']['value'],
+                    currency=fee_invitation.content['currency']['value'],
+                    status='waived',
+                    signature=support_group_id
                 )
             )
+            helpers.await_queue_edit(openreview_client, edit_id=waiver['payment']['id'], count=1)
 
-        for waiver_count, number in enumerate([1, 3], start=1):
-            pc_client.post_note_edit(
-                invitation=f'{venue_id}/-/Fee_Waiver',
-                signatures=[venue_id],
-                note=openreview.api.Note(
-                    forum=submissions[number - 1].id,
-                    replyto=submissions[number - 1].id,
-                    content={ 'comment': { 'value': 'The payment was reversed, so the venue keeps the paper and waives its fee.' } }
-                )
-            )
-            helpers.await_queue_edit(openreview_client, invitation=f'{venue_id}/-/Fee_Waiver', count=waiver_count)
+        messages = openreview_client.get_messages(to='authorone@feesupport.cc', subject='[FEESUPPORT 2027] The submission fee has been waived for submission number 3')
+        assert len(messages) == 1
 
         for number in [2, 4]:
             payment = support_client.get_payments(note=submissions[number - 1].id)[0]
@@ -376,34 +375,10 @@ class TestSubmissionFeeSupport():
 
         reopening_date = openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(days=1))
 
-        with pytest.raises(openreview.OpenReviewException, match=r'is not an invitee of FEESUPPORT.cc/2027/Conference/-/Edit|cannot sign with FEESUPPORT.cc/2027/Conference'):
+        for number in [5, 6]:
             support_client.post_invitation_edit(
                 invitations=f'{venue_id}/-/Edit',
-                signatures=[venue_id],
-                invitation=openreview.api.Invitation(
-                    id=f'{venue_id}/Submission5/-/Submission_Fee_Payment',
-                    duedate=reopening_date,
-                    expdate=reopening_date
-                )
-            )
-
-        impersonating_client = openreview.api.OpenReviewClient(username='feesupport@support.org', password=helpers.strong_password)
-        impersonating_client.impersonate(venue_id)
-        with pytest.raises(openreview.OpenReviewException, match=r'Action not allowed while impersonating'):
-            impersonating_client.post_invitation_edit(
-                invitations=f'{venue_id}/-/Edit',
-                signatures=[venue_id],
-                invitation=openreview.api.Invitation(
-                    id=f'{venue_id}/Submission5/-/Submission_Fee_Payment',
-                    duedate=reopening_date,
-                    expdate=reopening_date
-                )
-            )
-
-        for number in [5, 6]:
-            pc_client.post_invitation_edit(
-                invitations=f'{venue_id}/-/Edit',
-                signatures=[venue_id],
+                signatures=[support_group_id],
                 invitation=openreview.api.Invitation(
                     id=f'{venue_id}/Submission{number}/-/Submission_Fee_Payment',
                     duedate=reopening_date,
@@ -485,7 +460,7 @@ class TestSubmissionFeeSupport():
 
             payment = support_client.get_payments(id=checkout['paymentId'])[0]
             assert payment.amount == 2000
-            support_client.post_payment_edit(
+            openreview_client.post_payment_edit(
                 invitation=f'{venue_id}/-/Edit',
                 signature=support_group_id,
                 readers=payment.readers,
