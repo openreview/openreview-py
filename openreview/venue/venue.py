@@ -877,6 +877,28 @@ class Venue(object):
 
         self.invitation_builder.set_chat_invitation()
 
+    def create_llm_chat_stage(self, committee_id, llm_models=None):
+        """Create the AI assistant chats of a committee, the reviewers or the area chairs.
+
+        Creates the group that signs the answers, the super invitation ``<committee_id>/-/LLM_Interaction``, which
+        creates a chat for every committee member assigned to a submission on its activation date, its Dates,
+        Settings and Process invitations, and the forum tab of the committee's chats. The program chairs then
+        configure the chats and set the activation date in the UI.
+
+        It is meant to be called once per committee. Calling it again starts fresh: the super invitation is replaced
+        with the activation date, the settings, the process script and the models of a new stage. The existing chats
+        are kept and the forum tab is replaced.
+
+        :param committee_id: id of the committee, e.g. ``venue.get_reviewers_id()`` or ``venue.get_area_chairs_id()``
+        :type committee_id: str
+        :param llm_models: gateway models the program chairs can choose instead of the default ones, e.g. models on
+            the venue's own provider keys. The first one is the default model of the chats. The names of Claude
+            models must contain ``claude`` to use prompt caching, otherwise every message pays the full price of the
+            PDF.
+        :type llm_models: list[str], optional
+        """
+        return self.invitation_builder.set_llm_chat_invitation(committee_id, llm_models=llm_models)
+
     def create_decision_stage(self):
         """Create the decision invitation for program chairs to post accept/reject decisions.
 
