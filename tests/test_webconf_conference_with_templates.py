@@ -205,7 +205,7 @@ class TestWebConfTracks():
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                                 }
                             ]
                         },

@@ -234,6 +234,7 @@ class TestClient():
                 'institution': {
                     'country': 'US',
                     'domain': 'mail.com',
+                    'name': 'Mail'
                 }
             }],
             })
