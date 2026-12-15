@@ -987,6 +987,39 @@ note={Featured Certification, Reproducibility Certification}
         assert journal.get_decision_period_length() == 3
         assert journal.get_camera_ready_period_length() == 2
 
+    def test_journal_settings_expertise_model(self, journal, openreview_client, helpers):
+
+        ## the journal doesn't set expertise_model, so the deployment copies the default to the venue group
+        assert openreview_client.get_group('DMLR').content['expertise_model']['value'] == 'specter2+scincl'
+
+        merve_client = OpenReviewClient(username='merve@mail.com', password=helpers.strong_password)
+        merve_client.post_group_edit(
+            invitation='DMLR/-/Journal_Settings',
+            content={
+                'expertise_model': { 'value': 'specter2' }
+            }
+        )
+
+        ## the edit keeps the periods edited before
+        venue_group_content = openreview_client.get_group('DMLR').content
+        assert venue_group_content['expertise_model']['value'] == 'specter2'
+        assert venue_group_content['decision_period']['value'] == 3
+
+        ## only the models the expertise API supports can be selected
+        with pytest.raises(openreview.OpenReviewException):
+            merve_client.post_group_edit(
+                invitation='DMLR/-/Journal_Settings',
+                content={
+                    'expertise_model': { 'value': 'unknown_model' }
+                }
+            )
+
+        ## a Journal built the way process functions build it requests expertise with the edited model,
+        ## the request settings still give the default used at deployment
+        journal = JournalRequest.get_journal(journal.client, journal.request_form_id)
+        assert journal.settings.get('expertise_model', 'specter2+scincl') == 'specter2+scincl'
+        assert journal.get_expertise_model() == 'specter2'
+
     def test_submission_license(self, journal, openreview_client, helpers):
 
         ## the journal doesn't set submission_license, so every submission gets the default license

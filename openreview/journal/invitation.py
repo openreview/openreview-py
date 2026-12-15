@@ -5008,6 +5008,17 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                     }
                 },
                 'description': 'ISSN of the journal, included in the BibTeX of accepted submissions. Leave it empty if the journal has no ISSN.'
+            },
+            'expertise_model': {
+                'value': {
+                    'param': {
+                        'type': 'string',
+                        'enum': ['specter2+scincl', 'specter2', 'scincl', 'specter+mfr'],
+                        'input': 'select',
+                        'optional': True
+                    }
+                },
+                'description': 'Model used to compute the affinity scores between submissions and the Action Editors or reviewers. Changes only apply to scores computed afterwards.'
             }
         }
 

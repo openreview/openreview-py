@@ -107,6 +107,8 @@ class GroupBuilder(object):
         content['decision_period'] = { 'value': self.journal.get_decision_period_length() }
         content['camera_ready_period'] = { 'value': self.journal.get_camera_ready_period_length() }
         content['camera_ready_verification_period'] = { 'value': self.journal.get_camera_ready_verification_period_length() }
+        ## the Editors-in-Chief also edit the expertise model through Journal_Settings, written with its default like the periods
+        content['expertise_model'] = { 'value': self.journal.get_expertise_model() }
 
         update_content = self.get_update_content(venue_group.content, content)
         if update_content:

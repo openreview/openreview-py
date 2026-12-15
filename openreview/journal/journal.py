@@ -398,7 +398,7 @@ class Journal(object):
             return forum_note.invitations[0].split('/-/')[0]
 
     def get_expertise_model(self):
-        return self.settings.get('expertise_model', 'specter2+scincl')
+        return self.get_venue_setting('expertise_model', 'specter2+scincl')
 
     def get_ae_recommendation_period_length(self):
         return self.get_venue_setting('ae_recommendation_period', 1)
