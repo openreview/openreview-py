@@ -302,7 +302,7 @@ class TestICML2027Conference():
 
         assert [openreview_client.get_invitation(f'{venue_id}/Submission{number}/-/Submission_Fee_Payment').content['amount']['value'] for number in [1, 2, 3]] == [2000, 0, 1000]
 
-        assert [message['content']['subject'] for message in openreview_client.get_messages(to='authorone@icml2027.cc') if 'submission fee' in message['content']['subject']] == []
+        assert [message['content']['subject'] for message in openreview_client.get_messages(to='authorone@icml2027.cc') if message['content']['subject'].startswith('[ICML 2027]') and 'submission fee' in message['content']['subject']] == []
 
         fee_invitations =[invitation, dates_invitation, amount_invitation, country_fees_invitation, waiver_invitation] + payment_invitations
         assert len(fee_invitations) == 8

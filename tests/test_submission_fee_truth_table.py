@@ -111,8 +111,8 @@ class TestSubmissionFeeTruthTable():
                         'abstract': { 'value': f'This submission shows the submission fee when: {title}' },
                         'authors': {
                             'value': [
-                                { 'fullname': 'AuthorOne Fees', 'username': '~AuthorOne_Fees1', 'institutions': [{ 'domain': 'fees.cc', 'country': 'US' }] },
-                                { 'fullname': 'AuthorTwo Fees', 'username': '~AuthorTwo_Fees1', 'institutions': [{ 'domain': 'fees.cc', 'country': 'US' }] }
+                                { 'fullname': 'AuthorOne Fees', 'username': '~AuthorOne_Fees1', 'institutions': [{ 'name': 'fees.cc', 'domain': 'fees.cc', 'country': 'US' }] },
+                                { 'fullname': 'AuthorTwo Fees', 'username': '~AuthorTwo_Fees1', 'institutions': [{ 'name': 'fees.cc', 'domain': 'fees.cc', 'country': 'US' }] }
                             ]
                         },
                         'keywords': { 'value': ['machine learning'] },
