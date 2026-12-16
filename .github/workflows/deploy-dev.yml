@@ -58,3 +58,45 @@ jobs:
             echo Deploying to ${instance_names[$i]}
             gcloud compute ssh --zone ${zones[$i]} --tunnel-through-iap openreview@${instance_names[$i]} --command "bash bin/deploy-openreview-py.sh ${TAG}"
           done
+
+  sandbox:
+    permissions:
+      id-token: write
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: staging-sandbox-deploy
+    env:
+      TAG: ${{ github.event.inputs.tag || 'master' }}
+    steps:
+      - name: Check tag
+        run: |
+          [[ $TAG =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || { echo "invalid tag"; exit 1; }
+      - uses: actions/checkout@v3
+      - name: Authenticate with Google Cloud
+        uses: google-github-actions/auth@v1
+        with:
+          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - name: Setup gcloud
+        uses: google-github-actions/setup-gcloud@v2
+      - name: Build process function image
+        run: |
+          git fetch -q --depth=1 origin "$TAG"
+          sha=$(git rev-parse 'FETCH_HEAD^{commit}')
+          echo "Building $sha"
+          build=$(gcloud builds triggers run openreview-procfunc-exec-build --region=global --branch=main --substitutions=_PY_REF=$sha --format='value(metadata.build.id)' 2>/dev/null) || true
+          [[ -n $build ]] || { echo "could not start the build"; exit 1; }
+          until status=$(gcloud builds describe "$build" --region=global --format='value(status)' 2>/dev/null); [[ $status =~ ^(SUCCESS|FAILURE|INTERNAL_ERROR|TIMEOUT|CANCELLED|EXPIRED)$ ]]; do sleep 15; done
+          [[ $status == SUCCESS ]] || { echo "build ended $status"; exit 1; }
+          IFS='|' read -r name digest < <(gcloud builds describe "$build" --region=global --format='value[separator="|"](results.images[0].name,results.images[0].digest)' 2>/dev/null)
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "build recorded no image digest"; exit 1; }
+          echo "::add-mask::${name%:*}"
+          echo "IMAGE=${name%:*}@$digest" >> $GITHUB_ENV
+      - name: Deploy to the sandbox
+        run: |
+          gcloud run services update openreview-procfunc-dev --region=us-central1 --image="$IMAGE" --quiet >/dev/null 2>&1 || { echo "service update failed"; exit 1; }
+          for runtime in py js; do
+            gcloud run jobs update openreview-$runtime-runner-dev --region=us-central1 --image="$IMAGE" --quiet >/dev/null 2>&1 || { echo "$runtime runner update failed"; exit 1; }
+          done
+          echo "Deployed $TAG to the sandbox"

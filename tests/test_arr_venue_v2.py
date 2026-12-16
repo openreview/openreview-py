@@ -88,6 +88,7 @@ class TestARRVenueV2():
             'institution': {
                 'country': 'US',
                 'domain': 'aclrollingreview.com',
+                'name': 'ACL Rolling Review'
             }
         }]
         rev_client = openreview.api.OpenReviewClient(baseurl = 'http://localhost:3001')
@@ -153,6 +154,7 @@ class TestARRVenueV2():
             'institution': {
                 'country': 'US',
                 'domain': 'aclrollingreview.com',
+                'name': 'ACL Rolling Review'
             }
         }]
         rev_client = openreview.api.OpenReviewClient(baseurl = 'http://localhost:3001')
@@ -4649,7 +4651,8 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
                 'end': now.year-1, 
                 'institution': {
                     'country': 'US',
-                    'domain': 'cs.umass.edu'
+                    'domain': 'cs.umass.edu',
+                    'name': 'University of Massachusetts Amherst'
                 }
             }
         )
