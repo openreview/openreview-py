@@ -120,8 +120,8 @@ class TestSubmissionFeeSupport():
                         'abstract': { 'value': f'This submission shows how Support helps an author whose fee is stuck: {title}' },
                         'authors': {
                             'value': [
-                                { 'fullname': 'AuthorOne FeeSupport', 'username': '~AuthorOne_FeeSupport1', 'institutions': [{ 'domain': 'feesupport.cc', 'country': 'US' }] },
-                                { 'fullname': 'AuthorTwo FeeSupport', 'username': '~AuthorTwo_FeeSupport1', 'institutions': [{ 'domain': 'feesupport.cc', 'country': 'US' }] }
+                                { 'fullname': 'AuthorOne FeeSupport', 'username': '~AuthorOne_FeeSupport1', 'institutions': [{ 'name': 'feesupport.cc', 'domain': 'feesupport.cc', 'country': 'US' }] },
+                                { 'fullname': 'AuthorTwo FeeSupport', 'username': '~AuthorTwo_FeeSupport1', 'institutions': [{ 'name': 'feesupport.cc', 'domain': 'feesupport.cc', 'country': 'US' }] }
                             ]
                         },
                         'keywords': { 'value': ['machine learning'] },

@@ -97,9 +97,9 @@ class TestICML2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 1' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorOne ICMLTwentySeven', 'username': '~AuthorOne_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] },
-                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] },
-                            { 'fullname': 'AuthorFour ICMLTwentySeven', 'username': '~AuthorFour_ICMLTwentySeven1', 'institutions': [{ 'domain': 'aau.edu.et', 'country': 'ET' }] }
+                            { 'fullname': 'AuthorOne ICMLTwentySeven', 'username': '~AuthorOne_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] },
+                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] },
+                            { 'fullname': 'AuthorFour ICMLTwentySeven', 'username': '~AuthorFour_ICMLTwentySeven1', 'institutions': [{ 'name': 'aau.edu.et', 'domain': 'aau.edu.et', 'country': 'ET' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -119,8 +119,8 @@ class TestICML2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 2' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorFour ICMLTwentySeven', 'username': '~AuthorFour_ICMLTwentySeven1', 'institutions': [{ 'domain': 'aau.edu.et', 'country': 'ET' }] },
-                            { 'fullname': 'AuthorSix ICMLTwentySeven', 'username': '~AuthorSix_ICMLTwentySeven1', 'institutions': [{ 'domain': 'aau.edu.et', 'country': 'ET' }] }
+                            { 'fullname': 'AuthorFour ICMLTwentySeven', 'username': '~AuthorFour_ICMLTwentySeven1', 'institutions': [{ 'name': 'aau.edu.et', 'domain': 'aau.edu.et', 'country': 'ET' }] },
+                            { 'fullname': 'AuthorSix ICMLTwentySeven', 'username': '~AuthorSix_ICMLTwentySeven1', 'institutions': [{ 'name': 'aau.edu.et', 'domain': 'aau.edu.et', 'country': 'ET' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -140,8 +140,8 @@ class TestICML2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 3' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorFive ICMLTwentySeven', 'username': '~AuthorFive_ICMLTwentySeven1', 'institutions': [{ 'domain': 'iitb.ac.in', 'country': 'IN' }] },
-                            { 'fullname': 'AuthorSix ICMLTwentySeven', 'username': '~AuthorSix_ICMLTwentySeven1', 'institutions': [{ 'domain': 'aau.edu.et', 'country': 'ET' }] }
+                            { 'fullname': 'AuthorFive ICMLTwentySeven', 'username': '~AuthorFive_ICMLTwentySeven1', 'institutions': [{ 'name': 'iitb.ac.in', 'domain': 'iitb.ac.in', 'country': 'IN' }] },
+                            { 'fullname': 'AuthorSix ICMLTwentySeven', 'username': '~AuthorSix_ICMLTwentySeven1', 'institutions': [{ 'name': 'aau.edu.et', 'domain': 'aau.edu.et', 'country': 'ET' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },

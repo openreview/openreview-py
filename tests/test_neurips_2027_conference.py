@@ -89,8 +89,8 @@ class TestNeurIPS2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 1' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorOne ICMLTwentySeven', 'username': '~AuthorOne_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] },
-                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] }
+                            { 'fullname': 'AuthorOne ICMLTwentySeven', 'username': '~AuthorOne_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] },
+                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -110,8 +110,8 @@ class TestNeurIPS2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 2' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] },
-                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] }
+                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] },
+                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -131,7 +131,7 @@ class TestNeurIPS2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 3' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] }
+                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -151,8 +151,8 @@ class TestNeurIPS2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 4' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorOne ICMLTwentySeven', 'username': '~AuthorOne_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] },
-                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] }
+                            { 'fullname': 'AuthorOne ICMLTwentySeven', 'username': '~AuthorOne_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] },
+                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -172,8 +172,8 @@ class TestNeurIPS2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 5' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] },
-                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] }
+                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] },
+                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -193,7 +193,7 @@ class TestNeurIPS2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 6' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] }
+                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
