@@ -154,12 +154,12 @@ class TestServeAsReviewerValidation():
                     {
                         'fullname': 'SomeFirstName User',
                         'username': '~SomeFirstName_User1',
-                        'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                        'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                     },
                     {
                         'fullname': 'AuthorOne SARC',
                         'username': '~AuthorOne_SARC1',
-                        'institutions': [{ 'domain': 'sarc.cc', 'country': 'US' }]
+                        'institutions': [{ 'domain': 'sarc.cc', 'country': 'US', 'name': 'sarc.cc' }]
                     }
                 ]
             },
@@ -250,12 +250,12 @@ class TestServeAsReviewerValidation():
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                                 },
                                 {
                                     'fullname': 'AuthorOne SARC',
                                     'username': '~AuthorOne_SARC1',
-                                    'institutions': [{ 'domain': 'sarc.cc', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'sarc.cc', 'country': 'US', 'name': 'sarc.cc' }]
                                 }
                             ]
                         },

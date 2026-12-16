@@ -4081,12 +4081,12 @@ The OpenReview Team.
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                             },
                             {
                                 'fullname': 'Marie Alternate Last',
                                 'username': '~Marie_Alternate_Last1',
-                                'institutions': [{ 'domain': 'google.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'google.com', 'country': 'US', 'name': 'google.com' }]
                             }
                         ]
                     },
@@ -4135,12 +4135,12 @@ The OpenReview Team.
                                     {
                                         'fullname': 'SomeFirstName User',
                                         'username': '~SomeFirstName_User1',
-                                        'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                        'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                                     },
                                     {
                                         'fullname': 'Marie Alternate Last',
                                         'username': '~Marie_Alternate_Last1',
-                                        'institutions': [{ 'domain': 'google.com', 'country': 'US' }]
+                                        'institutions': [{ 'domain': 'google.com', 'country': 'US', 'name': 'google.com' }]
                                     }
                                 ]
                             }
@@ -4279,12 +4279,12 @@ The OpenReview Team.
                             {
                                 'fullname': 'Marie Last',
                                 'username': '~Marie_Last1',
-                                'institutions': [{ 'domain': 'google.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'google.com', 'country': 'US', 'name': 'google.com' }]
                             },
                             {
                                 'fullname': 'Sofia Author',
                                 'username': 'sofia@profile.org',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                             }
                         ]
                     },
@@ -5371,6 +5371,7 @@ The OpenReview Team.
             'institution': {
                 'country': 'US',
                 'domain': 'google.com',
+                'name': 'Google'
             }
         }]
         res = guest.activate_user('confirm_alternate@mail.com', profile_content)
@@ -5457,6 +5458,7 @@ The OpenReview Team.
             guest = openreview.api.OpenReviewClient(baseurl='http://localhost:3001')
             res = guest.register_user(email=email, fullname=f'{first} {last}', password=helpers.strong_password, dob = helpers.default_dob())
             username = res.get('id')
+            domain = email.split('@')[1]
             profile_content = {
                 'names': [{ 'fullname': f'{first} {last}', 'username': username, 'preferred': True }],
                 'emails': [email],
@@ -5467,7 +5469,7 @@ The OpenReview Team.
                     'position': 'PhD Student',
                     'start': 2017,
                     'end': None,
-                    'institution': { 'country': 'US', 'domain': email.split('@')[1] }
+                    'institution': { 'country': 'US', 'domain': domain, 'name': domain }
                 }]
             }
             guest.activate_user(email, profile_content)
