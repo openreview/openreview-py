@@ -17,7 +17,3 @@ def process(client, edit, invitation):
             raise openreview.OpenReviewException(f'{country} is not an ISO 3166-1 alpha-2 country code.')
         if not isinstance(fee, int) or isinstance(fee, bool) or fee < 0 or fee > amount:
             raise openreview.OpenReviewException(f'The fee of {country} must be an integer from 0 to the full amount, {amount}.')
-
-    waiver_name = fee_invitation.get_content_value('waiver_name')
-    if 0 in country_fees.values() and not openreview.tools.get_invitation(client, f'{invitation.domain}/-/{waiver_name}'):
-        raise openreview.OpenReviewException(f'Enable the {waiver_name} step first: the fees of 0 are waived through it.')

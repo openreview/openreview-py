@@ -247,34 +247,15 @@ class TestNeurIPS2027Conference():
         full_submission_closes = full_submission_invitation.edit['invitation']['expdate']
         assert full_submission_closes > openreview.tools.datetime_millis(now)
 
-        openreview_client.post_invitation_edit(
-            invitations='openreview.net/Template/-/Fee_Waiver',
-            signatures=[support_group_id],
-            content={
-                'venue_id': { 'value': venue_id },
-                'name': { 'value': 'Fee_Waiver' },
-                'payment_name': { 'value': 'Submission_Fee_Payment' },
-                'submission_name': { 'value': 'Submission' }
-            }
+        venue = openreview.venue.helpers.get_venue(openreview_client, venue_id, support_group_id)
+        venue.submission_fee_stage = openreview.stages.SubmissionFeeStage(
+            start_date=full_submission_closes,
+            due_date=payment_due_date,
+            exp_date=payment_expiration_date,
+            amount=3000,
+            country_fees={}
         )
-
-        edit = openreview_client.post_invitation_edit(
-            invitations='openreview.net/Template/-/Submission_Fee_Payment',
-            signatures=[support_group_id],
-            content={
-                'venue_id': { 'value': venue_id },
-                'name': { 'value': 'Submission_Fee_Payment' },
-                'activation_date': { 'value': full_submission_closes },
-                'due_date': { 'value': payment_due_date },
-                'expiration_date': { 'value': payment_expiration_date },
-                'amount': { 'value': 3000 },
-                'currency': { 'value': 'USD' },
-                'country_fees': { 'value': {} },
-                'waiver_name': { 'value': 'Fee_Waiver' },
-                'submission_name': { 'value': 'Submission' }
-            }
-        )
-        helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
+        venue.create_submission_fee_stage()
         helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/-/Submission_Fee_Payment-0-1', count=1)
 
         invitation = openreview_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment')

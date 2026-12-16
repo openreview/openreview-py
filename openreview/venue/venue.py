@@ -64,6 +64,7 @@ class Venue(object):
         self.comment_stage = None
         self.decision_stage = None
         self.custom_stage = None
+        self.submission_fee_stage = None
         self.submission_revision_stage = None
         self.registration_stages = []
         self.use_area_chairs = False
@@ -938,7 +939,11 @@ class Venue(object):
             if not openreview.tools.get_invitation(self.client, reply_to_invitation_id):
                 raise openreview.OpenReviewException(f'Cannot create custom stage {self.custom_stage.name}: reply_to invitation {reply_to_invitation_id} does not exist. Pass the name of an existing stage, e.g. "Official_Review"')
         return self.invitation_builder.set_custom_stage_invitation()
-    
+
+    def create_submission_fee_stage(self):
+        """Create the submission fee step defined in ``self.submission_fee_stage`` and the fee waiver invitation that settles its fees of 0."""
+        return self.invitation_builder.set_submission_fee_invitation()
+
     def create_ethics_review_stage(self):
         """Create the ethics review pipeline including flagging, reviewer groups, and matching.
 

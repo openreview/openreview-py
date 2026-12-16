@@ -1900,3 +1900,15 @@ class CustomStage(object):
 
         
         return content
+
+class SubmissionFeeStage(object):
+
+    def __init__(self, amount, due_date, exp_date, country_fees, start_date=None, currency='USD', name='Submission_Fee_Payment', waiver_name='Fee_Waiver'):
+        self.amount = amount
+        self.due_date = due_date
+        self.exp_date = exp_date
+        self.country_fees = country_fees
+        self.start_date = start_date
+        self.currency = currency
+        self.name = name
+        self.waiver_name = waiver_name

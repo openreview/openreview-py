@@ -179,34 +179,15 @@ class TestSubmissionFeeTruthTable():
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
         helpers.await_queue_edit(openreview_client, f'{venue_id}/-/Full_Submission-0-1', count=2)
 
-        openreview_client.post_invitation_edit(
-            invitations='openreview.net/Template/-/Fee_Waiver',
-            signatures=[support_group_id],
-            content={
-                'venue_id': { 'value': venue_id },
-                'name': { 'value': 'Fee_Waiver' },
-                'payment_name': { 'value': 'Submission_Fee_Payment' },
-                'submission_name': { 'value': 'Submission' }
-            }
+        venue = openreview.venue.helpers.get_venue(openreview_client, venue_id, support_group_id)
+        venue.submission_fee_stage = openreview.stages.SubmissionFeeStage(
+            start_date=now - datetime.timedelta(hours=1),
+            due_date=now + datetime.timedelta(weeks=2),
+            exp_date=now + datetime.timedelta(weeks=2, minutes=30),
+            amount=2000,
+            country_fees={}
         )
-
-        edit = openreview_client.post_invitation_edit(
-            invitations='openreview.net/Template/-/Submission_Fee_Payment',
-            signatures=[support_group_id],
-            content={
-                'venue_id': { 'value': venue_id },
-                'name': { 'value': 'Submission_Fee_Payment' },
-                'activation_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(hours=1)) },
-                'due_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(weeks=2)) },
-                'expiration_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(weeks=2, minutes=30)) },
-                'amount': { 'value': 2000 },
-                'currency': { 'value': 'USD' },
-                'country_fees': { 'value': {} },
-                'waiver_name': { 'value': 'Fee_Waiver' },
-                'submission_name': { 'value': 'Submission' }
-            }
-        )
-        helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
+        venue.create_submission_fee_stage()
         helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/-/Submission_Fee_Payment-0-1', count=1)
 
         fee_invitations = openreview_client.get_all_invitations(invitation=f'{venue_id}/-/Submission_Fee_Payment')

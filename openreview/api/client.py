@@ -2385,7 +2385,7 @@ class OpenReviewClient(object):
 
         return self.get_tags(**params)
 
-    def get_payments(self, id = None, note = None, profile = None, group = None, invitation = None, status = None, signature = None, transaction_id = None, domain = None, limit = None, offset = None, sort = None, with_count = None):
+    def get_payments(self, id = None, note = None, profile = None, group = None, invitation = None, parent_invitations = None, status = None, signature = None, transaction_id = None, domain = None, limit = None, offset = None, sort = None, with_count = None):
         """Get a list of Payment objects based on the filters provided.
 
         Returns Payments matching all the criteria passed in the parameters. When
@@ -2402,6 +2402,8 @@ class OpenReviewClient(object):
         :type group: str, optional
         :param invitation: An Invitation ID. If provided, returns Payments posted through this Invitation.
         :type invitation: str, optional
+        :param parent_invitations: An Invitation ID. If provided, returns Payments whose parentInvitations field matches it, e.g. the step invitation that created the fee invitations. A value ending in ``.*`` matches as a prefix.
+        :type parent_invitations: str, optional
         :param status: Payment status: ``pending``, ``paid``, ``waived``, ``refunded``, ``disputed`` or ``expired``.
         :type status: str, optional
         :param signature: A group ID. If provided, returns the Payments signed by it or by the groups it is a member of, e.g. made by a payer.
@@ -2434,6 +2436,8 @@ class OpenReviewClient(object):
             params['group'] = group
         if invitation is not None:
             params['invitation'] = invitation
+        if parent_invitations is not None:
+            params['parentInvitations'] = parent_invitations
         if status is not None:
             params['status'] = status
         if signature is not None:
@@ -2460,7 +2464,7 @@ class OpenReviewClient(object):
 
         return payments
 
-    def get_all_payments(self, note = None, profile = None, group = None, invitation = None, status = None, signature = None, transaction_id = None, domain = None):
+    def get_all_payments(self, note = None, profile = None, group = None, invitation = None, parent_invitations = None, status = None, signature = None, transaction_id = None, domain = None):
         """Get all the Payment objects matching the filters provided, paging through the results.
 
         Takes the same filters as :meth:`get_payments`.
@@ -2473,6 +2477,7 @@ class OpenReviewClient(object):
             'profile': profile,
             'group': group,
             'invitation': invitation,
+            'parent_invitations': parent_invitations,
             'status': status,
             'signature': signature,
             'transaction_id': transaction_id,
