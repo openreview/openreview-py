@@ -7877,6 +7877,12 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
         submission_fee_invitation_id = self.journal.get_submission_fee_invitation_id()
         support_group_id = self.journal.get_support_group()
 
+        invitation_content = {
+            'process_script': {
+                'value': self.get_process_content('process/submission_fee_payment_process.py')
+            }
+        }
+
         edit_content = {
             'noteId': {
                 'value': {
@@ -7907,9 +7913,15 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             'readers': [venue_id, self.journal.get_authors_id(number='${3/content/noteNumber/value}'), support_group_id],
             'writers': [venue_id, support_group_id],
             'invitees': [venue_id, self.journal.get_authors_id(number='${3/content/noteNumber/value}'), support_group_id],
-            'maxReplies': 1,
             'duedate': '${2/content/duedate/value}',
-            #process: ##add process function here
+            'process': '''def process_update(client, payment, invitation, existing_payment):
+    meta_invitation = client.get_invitation(invitation.invitations[0])
+    script = meta_invitation.content['process_script']['value']
+    funcs = {
+        'openreview': openreview
+    }
+    exec(script, funcs)
+    funcs['process_update'](client, payment, invitation, existing_payment)''',
             'content': {
                 'amount': {
                     'value': self.journal.get_submission_fee()
@@ -7938,7 +7950,7 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             }
         }
 
-        self.save_super_invitation(submission_fee_invitation_id, {}, edit_content, invitation)
+        self.save_super_invitation(submission_fee_invitation_id, invitation_content, edit_content, invitation)
 
     def set_note_submission_fee_invitation(self, note, duedate):
 
