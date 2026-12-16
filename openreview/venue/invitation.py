@@ -947,6 +947,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         support_user = self.venue.support_user
         fee_invitation_id = self.venue.get_invitation_id(fee_stage.name)
         waiver_invitation_id = self.venue.get_invitation_id(fee_stage.waiver_name)
+        revision_invitation_id = self.venue.get_invitation_id(fee_stage.revision_name)
         fee_cdate = tools.datetime_millis(fee_stage.start_date if fee_stage.start_date else datetime.datetime.now())
         fee_duedate = tools.datetime_millis(fee_stage.due_date)
         fee_expdate = tools.datetime_millis(fee_stage.exp_date)
@@ -1058,6 +1059,25 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
 
         self.save_invitation(waiver_invitation, replacement=True)
 
+        revision_invitation = Invitation(id=revision_invitation_id,
+            invitees=[support_user],
+            signatures=[venue_id],
+            readers=[venue_id, support_user],
+            writers=[venue_id],
+            description='OpenReview support changes the status of an existing payment of this venue by hand through this invitation: from pending to paid after checking a charge for an amount the checkout did not expect, or from paid to refunded after a refund made in the dashboard of the payment processor. Only the status can change: the submission and the payer of the payment stay as they were, and OpenReview support signs the edit. Only the program chairs and OpenReview support can see these edits.',
+            edit={
+                'signature': { 'param': { 'const': support_user } },
+                'readers': [venue_id, support_user],
+                'writers': [support_user],
+                'payment': {
+                    'id': { 'param': { 'regex': '.+' } },
+                    'status': { 'param': { 'enum': ['paid', 'refunded'] } }
+                }
+            }
+        )
+
+        self.save_invitation(revision_invitation, replacement=True)
+
         invitation = Invitation(id=fee_invitation_id,
             invitees=[venue_id],
             signatures=[venue_id],
@@ -1151,7 +1171,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                             'note': '${4/content/noteId/value}',
                             'amount': { 'param': { 'minimum': 0 } },
                             'currency': currency,
-                            'status': { 'param': { 'enum': ['pending', 'paid', 'waived', 'refunded', 'disputed', 'expired'] } },
+                            'status': { 'param': { 'enum': ['pending', 'waived'] } },
                             'signature': { 'param': { 'regex': f'~.*|{support_user}' } },
                             'readers': [venue_id, self.venue.get_authors_id(number='${5/content/noteNumber/value}'), support_user],
                             'writers': [support_user],

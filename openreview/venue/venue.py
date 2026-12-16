@@ -941,7 +941,7 @@ class Venue(object):
         return self.invitation_builder.set_custom_stage_invitation()
 
     def create_submission_fee_stage(self):
-        """Create the submission fee step defined in ``self.submission_fee_stage`` and the fee waiver invitation that settles its fees of 0."""
+        """Create the submission fee step defined in ``self.submission_fee_stage``, the fee waiver invitation that settles its fees of 0, and the payment revision invitation through which OpenReview support changes the status of a payment by hand."""
         return self.invitation_builder.set_submission_fee_invitation()
 
     def create_ethics_review_stage(self):

@@ -222,6 +222,7 @@ class TestICML2027Conference():
             venue.create_submission_fee_stage()
 
         assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Fee_Waiver') is None
+        assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Payment_Revision') is None
         assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Submission_Fee_Payment') is None
 
         venue.submission_fee_stage.country_fees = country_fees
@@ -241,6 +242,18 @@ class TestICML2027Conference():
         assert waiver_invitation.edit['note']['writers'] == [support_group_id]
         assert list(waiver_invitation.edit['note']['content'].keys()) == ['qualifying_authors', 'countries', 'comment']
 
+        revision_invitation = openreview_client.get_invitation(f'{venue_id}/-/Payment_Revision')
+        assert revision_invitation.domain == venue_id
+        assert revision_invitation.signatures == [venue_id]
+        assert revision_invitation.invitees == [support_group_id]
+        assert revision_invitation.readers == [venue_id, support_group_id]
+        assert revision_invitation.edit['signature'] == { 'param': { 'const': support_group_id } }
+        assert revision_invitation.edit['readers'] == [venue_id, support_group_id]
+        assert revision_invitation.edit['payment'] == {
+            'id': { 'param': { 'regex': '.+' } },
+            'status': { 'param': { 'enum': ['paid', 'refunded'] } }
+        }
+
         invitation = openreview_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment')
         assert invitation.domain == venue_id
         assert invitation.signatures == [venue_id]
@@ -249,6 +262,7 @@ class TestICML2027Conference():
         assert invitation.content['country_fees']['value'] == country_fees
         assert invitation.edit['invitation']['duedate'] == payment_due_date
         assert invitation.edit['invitation']['expdate'] == payment_expiration_date
+        assert invitation.edit['invitation']['edit']['payment']['status'] == { 'param': { 'enum': ['pending', 'waived'] } }
         assert 'Submission fees are non-refundable' in invitation.description
         assert 'the venue chooses whether to desk reject the submissions with unpaid fees' in invitation.description
         assert openreview_client.get_group(venue_id).content['submission_fee_payment_id']['value'] == f'{venue_id}/-/Submission_Fee_Payment'
