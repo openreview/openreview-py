@@ -1293,7 +1293,8 @@ class TestCVPRConferenceWithTemplates():
             await_chats_update(openreview_client, f'thecvf.com/CVPR/2027/Conference/{committee_name}/-/LLM_Interaction')
 
         # the workflow chairs change the model or the token limit of one chat, e.g. to compare the answers of two
-        # models or to extend the limit of one committee member; the value stays readable by the venue only
+        # models or to extend the limit of one committee member, until the next change of the reviewer chats; the value
+        # stays readable by the venue only
         def save_chat_setting(anon_group_id, field_name, value):
             openreview_client.post_invitation_edit(
                 invitations='thecvf.com/CVPR/2027/Conference/-/Edit',
@@ -1442,10 +1443,16 @@ class TestCVPRConferenceWithTemplates():
         answer = get_answer(anon_group_id, message_edit)
         assert answer.content['message']['value'] == 'Answer from the LLM mock to: And the limitations?'
 
-        # the program chairs show the usage to the reviewers, it is added at the end of the answers
-        save_chat_setting(other_anon_group_id, 'llm_token_limit', 481)
+        # a change of the settings posts every chat again with the model and the token limit of the settings, so it
+        # overrides what the workflow chairs changed in one chat
+        assert openreview_client.get_invitation(f'{anon_group_id}/-/LLM_Interaction').content['llm_token_limit']['value'] == 1000000
+        save_chat_setting(anon_group_id, 'llm_token_limit', 2000000)
         save_settings('Reviewers', show_usage=True)
         use_llm_mock('Reviewers')
+        assert openreview_client.get_invitation(f'{anon_group_id}/-/LLM_Interaction').content['llm_token_limit']['value'] == 1000000
+
+        # the program chairs show the usage to the reviewers, it is added at the end of the answers
+        save_chat_setting(other_anon_group_id, 'llm_token_limit', 481)
         _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 4, 'Reviewer_', 'And the limitations?')
         answer = get_answer(other_anon_group_id, message_edit)
         assert answer.content['message']['value'] == 'Answer from the LLM mock to: And the limitations?\n\n---\n\n_You have used 49% of the AI assistant usage limit for this submission (240 of 481 tokens)._'
@@ -1465,9 +1472,11 @@ class TestCVPRConferenceWithTemplates():
         assert messages[-1]['content'] == [{ 'type': 'text', 'text': 'And the experiments?', 'cache_control': { 'type': 'ephemeral', 'ttl': '1h' } }]
         assert 'cache_control' not in messages[1]['content'][-1]
         assert str(messages).count('cache_control') == 2
-        save_chat_setting(other_anon_group_id, 'llm_token_limit', 1000000)
+
+        # the program chairs hide the usage again, which also gives the chat the token limit of the settings back
         save_settings('Reviewers')
         use_llm_mock('Reviewers')
+        assert openreview_client.get_invitation(f'{other_anon_group_id}/-/LLM_Interaction').content['llm_token_limit']['value'] == 1000000
 
         # the workflow chairs give another model to one chat, e.g. to compare the answers of two models
         save_chat_setting(other_anon_group_id, 'llm_model', 'gemini-2.5-flash')
@@ -1746,8 +1755,9 @@ class TestCVPRConferenceWithTemplates():
                 )
             )
 
-        # assigned again, the reviewer gets the same anonymous group and their chat created again, with its own model
-        # and the expiration date of the chats, which didn't change in the meantime
+        # assigned again, the reviewer gets the same anonymous group and their chat created again, with the model and
+        # the token limit of the reviewer chats, not the ones it had, and the expiration date of the chats, which didn't
+        # change in the meantime
         assignment_edge = pc_client.post_edge(openreview.api.Edge(
             invitation='thecvf.com/CVPR/2027/Conference/Reviewers/-/Assignment',
             head=submission.id,
@@ -1760,13 +1770,17 @@ class TestCVPRConferenceWithTemplates():
         new_chat = openreview_client.get_invitation(new_chat_id)
         assert new_chat.ddate is None
         assert new_chat.expdate == chat_expdate
-        assert new_chat.content['llm_model']['value'] == 'gemini-2.5-flash'
+        reviewer_chats = openreview_client.get_invitation('thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')
+        assert reviewer_chats.content['llm_model']['value'] != 'gemini-2.5-flash'
+        assert new_chat.content['llm_model']['value'] == reviewer_chats.content['llm_model']['value']
+        assert new_chat.content['llm_token_limit']['value'] == reviewer_chats.content['llm_token_limit']['value']
         _, _, message_edit = ask('reviewer7@gmail.com', '~Reviewer_CVPRSeven1', 3, 'Reviewer_', 'Can I still ask?')
         get_answer(new_anon_group_id, message_edit)
-        assert llm_mock['requests'][-1]['body']['model'] == 'gemini-2.5-flash'
+        assert llm_mock['requests'][-1]['body']['model'] == reviewer_chats.content['llm_model']['value']
 
-        # activating the chats again creates the missing chats and posts the existing ones again with their own model
-        # and token limit
+        # activating the chats again creates the missing chats and posts the existing ones again with the model and the
+        # token limit of the reviewer chats, also the one whose model the workflow chairs changed
+        assert openreview_client.get_invitation(f'{other_anon_group_id}/-/LLM_Interaction').content['llm_model']['value'] == 'gemini-2.5-flash'
         pc_client.post_invitation_edit(
             invitations='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction/Dates',
             content={
@@ -1776,7 +1790,7 @@ class TestCVPRConferenceWithTemplates():
         )
         helpers.await_queue_edit(openreview_client, edit_id='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction-0-0', count=2)
         assert len(openreview_client.get_all_invitations(invitation='thecvf.com/CVPR/2027/Conference/Reviewers/-/LLM_Interaction')) == 27
-        assert openreview_client.get_invitation(f'{other_anon_group_id}/-/LLM_Interaction').content['llm_model']['value'] == 'gemini-2.5-flash'
+        assert openreview_client.get_invitation(f'{other_anon_group_id}/-/LLM_Interaction').content['llm_model']['value'] == reviewer_chats.content['llm_model']['value']
 
         # a run of the process for a message that has its answer does nothing, the gateway is not called again
         _, _, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 2, 'Reviewer_', 'Which datasets are used?')
@@ -2095,7 +2109,7 @@ class TestCVPRConferenceWithTemplates():
             return openreview_client.get_invitations(id=unassigned_chat_id, expired=True, trash=True)[0]
 
         # an unassigned reviewer's chat is deleted, with the expiration date it had; the chat has its own model, which
-        # it keeps when it is created again
+        # it loses when it is created again
         submission = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', number=3)[0]
         unassigned_chat_id = openreview_client.get_groups(prefix=f'{venue_id}/Submission3/Reviewer_', member='~Reviewer_CVPRSeven1')[0].id + '/-/LLM_Interaction'
         pc_client.post_invitation_edit(
@@ -2120,6 +2134,24 @@ class TestCVPRConferenceWithTemplates():
         assert get_unassigned_chat().ddate
         assert get_unassigned_chat().expdate == unassigned_expdate
 
+        # the workflow chairs change the model and the token limit of one chat, e.g. to compare two models, which lasts
+        # until the program chairs change the chats
+        anon_group_id = openreview_client.get_groups(prefix=f'{venue_id}/Submission4/Reviewer_', member='~Reviewer_CVPROne1')[0].id
+        openreview_client.post_invitation_edit(
+            invitations=f'{venue_id}/-/Edit',
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            invitation=openreview.api.Invitation(
+                id=f'{anon_group_id}/-/LLM_Interaction',
+                content={
+                    'llm_model': { 'value': 'gemini-2.5-flash', 'readers': [venue_id] },
+                    'llm_token_limit': { 'value': 500, 'readers': [venue_id] }
+                }
+            )
+        )
+        assert openreview_client.get_invitation(f'{anon_group_id}/-/LLM_Interaction').content['llm_model']['value'] == 'gemini-2.5-flash'
+
         # the program chairs close the chats once the reviews are over: the expiration date is copied to the chats of
         # the reviewers assigned now, the deleted chat of the unassigned reviewer keeps its own
         expiration_date = openreview.tools.datetime_millis(datetime.datetime.now() - datetime.timedelta(minutes=1))
@@ -2134,7 +2166,6 @@ class TestCVPRConferenceWithTemplates():
         assert get_unassigned_chat().expdate == unassigned_expdate
 
         reviewer_client = openreview.api.OpenReviewClient(username='reviewer1@cvpr.cc', password=helpers.strong_password)
-        anon_group_id = openreview_client.get_groups(prefix=f'{venue_id}/Submission4/Reviewer_', member='~Reviewer_CVPROne1')[0].id
         with pytest.raises(openreview.OpenReviewException, match=r'has expired'):
             reviewer_client.post_note_edit(
                 invitation=f'{anon_group_id}/-/LLM_Interaction',
@@ -2146,9 +2177,13 @@ class TestCVPRConferenceWithTemplates():
                     }
                 )
             )
-        # the chats are posted again with their own model, not the default of the super invitation
-        assert openreview_client.get_invitation(super_invitation_id).content['llm_model']['value'] != 'gemini-2.5-flash'
-        assert openreview_client.get_invitations(id=f'{anon_group_id}/-/LLM_Interaction', expired=True)[0].content['llm_model']['value'] == 'gemini-2.5-flash'
+        # the change of the chats overrides what was changed in one chat: each chat gets the model and the token limit
+        # of the super invitation
+        reviewer_chats = openreview_client.get_invitation(super_invitation_id)
+        assert reviewer_chats.content['llm_model']['value'] != 'gemini-2.5-flash'
+        chat = openreview_client.get_invitations(id=f'{anon_group_id}/-/LLM_Interaction', expired=True)[0]
+        assert chat.content['llm_model']['value'] == reviewer_chats.content['llm_model']['value']
+        assert chat.content['llm_token_limit']['value'] == reviewer_chats.content['llm_token_limit']['value']
 
         # a later expiration date reopens the chats of the reviewers assigned now, the unassigned reviewer's chat
         # stays deleted
@@ -2159,8 +2194,8 @@ class TestCVPRConferenceWithTemplates():
         assert get_unassigned_chat().ddate
         assert get_unassigned_chat().expdate == unassigned_expdate
 
-        # assigned again, the reviewer's chat is created again, with its own model and with what changed while it was
-        # deleted, e.g. the expiration date
+        # assigned again, the reviewer's chat is created again with the model and the token limit of the super
+        # invitation, not the ones it had, and with what changed while it was deleted, e.g. the expiration date
         assignment_edge = pc_client.post_edge(openreview.api.Edge(
             invitation=f'{venue_id}/Reviewers/-/Assignment',
             head=submission.id,
@@ -2172,11 +2207,24 @@ class TestCVPRConferenceWithTemplates():
         created_again_chat = get_unassigned_chat()
         assert not created_again_chat.ddate
         assert created_again_chat.expdate == expiration_date
-        assert created_again_chat.content['llm_model']['value'] == 'claude-haiku-5-5'
+        assert created_again_chat.content['llm_model']['value'] == reviewer_chats.content['llm_model']['value']
+        assert created_again_chat.content['llm_token_limit']['value'] == reviewer_chats.content['llm_token_limit']['value']
 
         # unassigned again and assigned again by a deployment, which posts the edges in bulk and so doesn't run the
         # assignment process: the chat is created again when the program chairs set the dates again after the
-        # deployment
+        # deployment, with the model of the super invitation, not the one it had
+        openreview_client.post_invitation_edit(
+            invitations=f'{venue_id}/-/Edit',
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            invitation=openreview.api.Invitation(
+                id=unassigned_chat_id,
+                content={
+                    'llm_model': { 'value': 'claude-haiku-5-5', 'readers': [venue_id] }
+                }
+            )
+        )
         assignment_edge.ddate = openreview.tools.datetime_millis(datetime.datetime.now())
         assignment_edge.cdate = None
         assignment_edge = pc_client.post_edge(assignment_edge)
@@ -2199,7 +2247,7 @@ class TestCVPRConferenceWithTemplates():
         created_again_chat = get_unassigned_chat()
         assert not created_again_chat.ddate
         assert created_again_chat.expdate == expiration_date
-        assert created_again_chat.content['llm_model']['value'] == 'claude-haiku-5-5'
+        assert created_again_chat.content['llm_model']['value'] == reviewer_chats.content['llm_model']['value']
 
         # a reviewer assigned to a new submission gets a chat with the expiration date
         submissions = openreview_client.get_notes(content={ 'venueid': f'{venue_id}/Submission' }, sort='number:asc')
@@ -2245,7 +2293,7 @@ class TestCVPRConferenceWithTemplates():
         hash_process = process.replace(anchor, f'''            import hashlib
             chat_super_invitation = openreview.tools.get_invitation(client, f'{{reviewers_id}}/-/LLM_Interaction')
             chat_id = f'{{anon_group_id}}/-/LLM_Interaction'
-            if chat_super_invitation and chat_super_invitation.is_active() and not openreview.tools.get_invitation(client, chat_id):
+            if chat_super_invitation and chat_super_invitation.is_active():
                 models = {models!r}
                 model = models[int(hashlib.sha256(edge.tail.encode('utf-8')).hexdigest(), 16) % len(models)]
                 print(f'Create {{chat_id}} with the model {{model}}')
@@ -2304,16 +2352,16 @@ class TestCVPRConferenceWithTemplates():
             chat_models.append(openreview_client.get_invitation(f'{anon_group_id}/-/LLM_Interaction').content['llm_model']['value'])
         assert chat_models == [expected_model, expected_model]
 
-        # the date process of the chats creates the chats of the reviewers assigned before the activation date, or by a
-        # deployment, which doesn't run the assignment process: the same hash picks the model of each new chat, the
-        # existing chats keep their own
+        # the date process of the chats posts the chat of every reviewer assigned now: it creates the chats of the
+        # reviewers assigned before the activation date, or by a deployment, which doesn't run the assignment process,
+        # and posts the existing ones again; the same hash picks the model of every chat
         super_invitation_id = f'{venue_id}/Reviewers/-/LLM_Interaction'
         super_invitation = openreview_client.get_invitation(super_invitation_id)
         date_process = super_invitation.date_processes[0]
         script = date_process['script']
         groups_anchor = "    committee_groups = { group.id: group for group in client.get_all_groups(invitation=f'{committee_id}/-/{submission_name}_Group', domain=venue_id) }\n"
         models_anchor = "    token_limit = invitation.get_content_value('llm_token_limit')\n"
-        model_anchor = "'llm_model': { 'value': existing_chat.get_content_value('llm_model', model) if existing_chat else model },"
+        model_anchor = "'llm_model': { 'value': model },"
         assert script.count(groups_anchor) == 1
         assert script.count(models_anchor) == 1
         assert script.count(model_anchor) == 1
@@ -2327,9 +2375,28 @@ class TestCVPRConferenceWithTemplates():
     def get_member_model(anon_group_id):
         profile_id = submission_groups[anon_group_id].members[0]
         return models[int(hashlib.sha256(profile_id.encode('utf-8')).hexdigest(), 16) % len(models)]
-''').replace(model_anchor, "'llm_model': { 'value': existing_chat.get_content_value('llm_model', model) if existing_chat else get_member_model(anon_group_id) },")
+''').replace(model_anchor, "'llm_model': { 'value': get_member_model(anon_group_id) },")
 
-        # the super invitation keeps the date process with the hash; the change runs it, with the existing chats only
+        def get_unassigned_submissions(profile_id):
+            return [
+                submission for submission in openreview_client.get_notes(content={ 'venueid': f'{venue_id}/Submission' }, sort='number:asc')
+                if not openreview_client.get_groups(prefix=f'{venue_id}/Submission{submission.number}/Reviewer_', member=profile_id)
+            ]
+
+        def get_chat(submission, profile_id):
+            anon_group_id = openreview_client.get_groups(prefix=f'{venue_id}/Submission{submission.number}/Reviewer_', member=profile_id)[0].id
+            return openreview.tools.get_invitation(openreview_client, f'{anon_group_id}/-/LLM_Interaction')
+
+        # another reviewer, whose hash picks another model, has a chat with the model of the super invitation, created
+        # on the activation date
+        other_reviewer = '~Reviewer_CVPROne1'
+        other_expected_model = get_model(other_reviewer)
+        assert other_expected_model not in [expected_model, super_invitation.content['llm_model']['value']]
+        other_submission = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', number=4)[0]
+        assert get_chat(other_submission, other_reviewer).content['llm_model']['value'] == super_invitation.content['llm_model']['value']
+
+        # the super invitation keeps the date process with the hash; the change runs it, which gives the existing chats
+        # the model of their reviewer
         openreview_client.post_invitation_edit(
             invitations=f'{venue_id}/-/Edit',
             readers=[venue_id],
@@ -2345,23 +2412,11 @@ class TestCVPRConferenceWithTemplates():
         )
         await_chats_update(openreview_client, super_invitation_id)
         assert openreview_client.get_invitation(super_invitation_id).date_processes[0]['script'] == hash_script
+        assert get_chat(other_submission, other_reviewer).content['llm_model']['value'] == other_expected_model
 
-        def get_unassigned_submissions(profile_id):
-            return [
-                submission for submission in openreview_client.get_notes(content={ 'venueid': f'{venue_id}/Submission' }, sort='number:asc')
-                if not openreview_client.get_groups(prefix=f'{venue_id}/Submission{submission.number}/Reviewer_', member=profile_id)
-            ]
-
-        def get_chat(submission, profile_id):
-            anon_group_id = openreview_client.get_groups(prefix=f'{venue_id}/Submission{submission.number}/Reviewer_', member=profile_id)[0].id
-            return openreview.tools.get_invitation(openreview_client, f'{anon_group_id}/-/LLM_Interaction')
-
-        # a deployment assigns the reviewer to two more submissions, and another reviewer, whose hash picks another
-        # model, to one more, not the papers 1 and 10 they conflict with; then the program chairs change the dates of
-        # the chats, which runs the date process (saving the same dates changes nothing, so it doesn't run it)
-        other_reviewer = '~Reviewer_CVPROne1'
-        other_expected_model = get_model(other_reviewer)
-        assert other_expected_model not in [expected_model, super_invitation.content['llm_model']['value']]
+        # a deployment assigns the reviewer to two more submissions, and the other reviewer to one more, not the papers
+        # 1 and 10 they conflict with; then the program chairs change the dates of the chats, which runs the date
+        # process (saving the same dates changes nothing, so it doesn't run it)
         deployed_submissions = get_unassigned_submissions(reviewer)[:2]
         assert len(deployed_submissions) == 2
         other_deployed_submission = [submission for submission in get_unassigned_submissions(other_reviewer) if submission.number not in [1, 10]][0]
