@@ -21,7 +21,7 @@ class TestSubmissionFeeSupport():
         'Withdrawn with a checkout left pending, then cancelled'
     ]
 
-    payment_labels = ['Pay Submission Fee', 'Fee paid', 'Fee waived', 'Continue Payment', 'Cancel Payment', 'Payment in Progress', 'Payment Failed']
+    payment_labels = ['Pay Submission Fee', 'Fee paid', 'Fee waived', 'Continue Payment', 'Cancel Payment', 'Payment in Progress', 'Payment Disputed', 'Payment Reversed']
 
     @pytest.fixture(scope="class")
     def support_client(self, openreview_client, helpers):

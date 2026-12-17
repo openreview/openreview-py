@@ -31,7 +31,7 @@ class TestSubmissionFeeTruthTable():
         'Deleted fee, desk rejected without payment'
     ]
 
-    payment_labels = ['Pay Submission Fee', 'Fee paid', 'Fee waived', 'Continue Payment', 'Cancel Payment', 'Payment in Progress', 'Payment Failed']
+    payment_labels = ['Pay Submission Fee', 'Fee paid', 'Fee waived', 'Continue Payment', 'Cancel Payment', 'Payment in Progress', 'Payment Disputed', 'Payment Reversed']
 
     def test_setup(self, openreview_client, helpers):
 
@@ -519,14 +519,14 @@ class TestSubmissionFeeTruthTable():
         expected_labels = {
             1: 'Fee paid',
             2: 'Fee waived',
-            3: 'Payment Failed',
-            4: 'Payment Failed',
+            3: 'Payment Disputed',
+            4: 'Payment Reversed',
             5: 'Continue Payment',
             6: 'Pay Submission Fee',
             7: None,
             8: 'Fee paid',
             9: 'Fee waived',
-            10: 'Payment Failed',
+            10: 'Payment Reversed',
             11: 'Payment in Progress',
             12: None,
             13: None,
@@ -574,14 +574,14 @@ class TestSubmissionFeeTruthTable():
         expected_fees = {
             1: ('Settled', ['Fee paid']),
             2: ('Settled', ['Fee waived']),
-            3: ('Pending', ['Payment failed']),
-            4: ('Pending', ['Payment failed']),
+            3: ('Pending', ['Payment disputed']),
+            4: ('Pending', ['Payment reversed']),
             5: ('Pending', ['Payment in progress', 'Cancel Payment']),
             6: ('Pending', []),
             7: None,
             8: ('Settled', ['Fee paid']),
             9: ('Settled', ['Fee waived']),
-            10: ('Pending', ['Payment failed']),
+            10: ('Pending', ['Payment reversed']),
             11: ('Pending', ['Payment in progress']),
             12: None,
             13: None,
@@ -591,7 +591,7 @@ class TestSubmissionFeeTruthTable():
             17: None,
             18: None
         }
-        fee_tags = ['Fee paid', 'Fee waived', 'Payment failed', 'Payment in progress', 'Cancel Payment', 'Withdrawn', 'Desk rejected']
+        fee_tags = ['Fee paid', 'Fee waived', 'Payment disputed', 'Payment reversed', 'Payment in progress', 'Cancel Payment', 'Withdrawn', 'Desk rejected']
 
         request_page(selenium, 'http://localhost:3030/payments', author_one_client, by=By.TAG_NAME, wait_for_element='h1')
         WebDriverWait(selenium, 10).until(EC.presence_of_element_located((By.XPATH, "//h4[text()='Settled']")))
