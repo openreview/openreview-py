@@ -54,4 +54,5 @@ def process(client, invitation):
 
     counts = openreview.tools.concurrent_requests(post_chat_invitations, submissions, desc='llm_chat_invitations', max_workers=16, retries=1)
 
-    print(f"{sum(counts)} {invitation.id.split('/-/')[-1]} invitations created or updated successfully")
+    invitation_name = invitation.edit['invitation']['id'].split('/')[-1].replace('_', ' ')
+    print(f'{sum(counts)} {invitation_name} invitations created or updated successfully')
