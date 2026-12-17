@@ -26,6 +26,67 @@ def await_chats_update(client, super_invitation_id):
         time.sleep(0.5)
     raise TimeoutError(f'The date process of {super_invitation_id} did not run')
 
+# the models a venue can give its committee members, one each: the hash of the profile id of a committee member picks
+# it, so they get the same model in all their chats
+CVPR_MODELS = [
+    'claude-opus-5-5-cvpr', 'claude-sonnet-5-5-cvpr', 'claude-haiku-5-5-cvpr',
+    'gpt-6.2-sol-cvpr', 'gpt-6.1-terra-cvpr', 'gpt-6-luna-cvpr'
+]
+
+def get_hash_model(profile_id):
+    return CVPR_MODELS[int(hashlib.sha256(profile_id.encode('utf-8')).hexdigest(), 16) % len(CVPR_MODELS)]
+
+def get_hash_assignment_process(process):
+    # the assignment process of a committee creates the chat of the member it assigns once the chats are active: the
+    # venue changes it to give the chat the model of the member's hash instead of the model of the stage
+    anchor = '            openreview.tools.create_committee_member_invitations(client, note, reviewers_id, anon_group_id)\n'
+    assert process.count(anchor) == 1
+    hash_process = process.replace(anchor, f'''            import hashlib
+            chat_super_invitation = openreview.tools.get_invitation(client, f'{{reviewers_id}}/-/LLM_Interaction')
+            chat_id = f'{{anon_group_id}}/-/LLM_Interaction'
+            if chat_super_invitation and chat_super_invitation.is_active():
+                models = {CVPR_MODELS!r}
+                model = models[int(hashlib.sha256(edge.tail.encode('utf-8')).hexdigest(), 16) % len(models)]
+                print(f'Create {{chat_id}} with the model {{model}}')
+                client.post_invitation_edit(
+                    invitations=chat_super_invitation.id,
+                    readers=[venue_id],
+                    writers=[venue_id],
+                    signatures=[venue_id],
+                    content={{
+                        'noteId': {{ 'value': note.id }},
+                        'noteNumber': {{ 'value': note.number }},
+                        'anonGroupId': {{ 'value': anon_group_id }},
+                        'llm_model': {{ 'value': model }},
+                        'llm_token_limit': {{ 'value': chat_super_invitation.content['llm_token_limit']['value'] }}
+                    }}
+                )
+''')
+    assert 'create_committee_member_invitations' not in hash_process
+    return hash_process
+
+def get_hash_date_process(script):
+    # the date process of the chats of a committee posts the chat of every member assigned now: it creates the chats of
+    # the members assigned before the activation date, or by a deployment, which doesn't run the assignment process,
+    # and posts the existing ones again; the venue changes it so the same hash picks the model of every chat
+    groups_anchor = "    committee_groups = { group.id: group for group in client.get_all_groups(invitation=f'{committee_id}/-/{submission_name}_Group', domain=venue_id) }\n"
+    models_anchor = "    token_limit = invitation.get_content_value('llm_token_limit')\n"
+    model_anchor = "'llm_model': { 'value': model },"
+    assert script.count(groups_anchor) == 1
+    assert script.count(models_anchor) == 1
+    assert script.count(model_anchor) == 1
+    return script.replace(groups_anchor, '''    # the groups of the submissions by id, in one request: the paper committee groups, and the anonymous groups of
+    # their members, each with the profile id of its member
+    submission_groups = { group.id: group for group in client.get_all_groups(prefix=f'{venue_id}/{submission_name}', domain=venue_id) }
+    committee_groups = { group_id: group for group_id, group in submission_groups.items() if group_id.endswith(f'/{committee_name}') }
+''').replace(models_anchor, models_anchor + f'''
+    import hashlib
+    models = {CVPR_MODELS!r}
+    def get_member_model(anon_group_id):
+        profile_id = submission_groups[anon_group_id].members[0]
+        return models[int(hashlib.sha256(profile_id.encode('utf-8')).hexdigest(), 16) % len(models)]
+''').replace(model_anchor, "'llm_model': { 'value': get_member_model(anon_group_id) },")
+
 @pytest.fixture(scope='module')
 def llm_mock():
     # stands in for the LLM gateway: records the requests of the chat process and answers in the OpenAI chat
@@ -2271,49 +2332,16 @@ class TestCVPRConferenceWithTemplates():
         pc_client = openreview.api.OpenReviewClient(username='pc@cvpr.cc', password=helpers.strong_password)
         venue_id = 'thecvf.com/CVPR/2027/Conference'
         assignment_invitation_id = f'{venue_id}/Reviewers/-/Assignment'
-        models = [
-            'claude-opus-5-5-cvpr', 'claude-sonnet-5-5-cvpr', 'claude-haiku-5-5-cvpr',
-            'gpt-6.2-sol-cvpr', 'gpt-6.1-terra-cvpr', 'gpt-6-luna-cvpr'
-        ]
 
         # a reviewer who joins after the chats are active, so they have room for two assignments under the quota
         helpers.create_user('reviewer8@gmail.com', 'Reviewer', 'CVPREight')
         reviewer = '~Reviewer_CVPREight1'
         openreview_client.add_members_to_group(f'{venue_id}/Reviewers', reviewer)
 
-        def get_model(profile_id):
-            return models[int(hashlib.sha256(profile_id.encode('utf-8')).hexdigest(), 16) % len(models)]
+        # a venue can give each reviewer one of the models of the stage in the assignment process
+        hash_process = get_hash_assignment_process(openreview_client.get_invitation(assignment_invitation_id).process)
 
-        # a venue can give each reviewer a model of the stage in its assignment process, which creates the chat of the
-        # reviewer it assigns once the chats are active: the hash of the reviewer's profile id picks the model, so a
-        # reviewer gets the same one in all their chats
-        process = openreview_client.get_invitation(assignment_invitation_id).process
-        anchor = '            openreview.tools.create_committee_member_invitations(client, note, reviewers_id, anon_group_id)\n'
-        assert process.count(anchor) == 1
-        hash_process = process.replace(anchor, f'''            import hashlib
-            chat_super_invitation = openreview.tools.get_invitation(client, f'{{reviewers_id}}/-/LLM_Interaction')
-            chat_id = f'{{anon_group_id}}/-/LLM_Interaction'
-            if chat_super_invitation and chat_super_invitation.is_active():
-                models = {models!r}
-                model = models[int(hashlib.sha256(edge.tail.encode('utf-8')).hexdigest(), 16) % len(models)]
-                print(f'Create {{chat_id}} with the model {{model}}')
-                client.post_invitation_edit(
-                    invitations=chat_super_invitation.id,
-                    readers=[venue_id],
-                    writers=[venue_id],
-                    signatures=[venue_id],
-                    content={{
-                        'noteId': {{ 'value': note.id }},
-                        'noteNumber': {{ 'value': note.number }},
-                        'anonGroupId': {{ 'value': anon_group_id }},
-                        'llm_model': {{ 'value': model }},
-                        'llm_token_limit': {{ 'value': chat_super_invitation.content['llm_token_limit']['value'] }}
-                    }}
-                )
-''')
-        assert 'create_committee_member_invitations' not in hash_process
-
-        expected_model = get_model(reviewer)
+        expected_model = get_hash_model(reviewer)
         assert expected_model != openreview_client.get_invitation(f'{venue_id}/Reviewers/-/LLM_Interaction').content['llm_model']['value']
 
         # the assignment invitation keeps the process with the hash
@@ -2352,30 +2380,11 @@ class TestCVPRConferenceWithTemplates():
             chat_models.append(openreview_client.get_invitation(f'{anon_group_id}/-/LLM_Interaction').content['llm_model']['value'])
         assert chat_models == [expected_model, expected_model]
 
-        # the date process of the chats posts the chat of every reviewer assigned now: it creates the chats of the
-        # reviewers assigned before the activation date, or by a deployment, which doesn't run the assignment process,
-        # and posts the existing ones again; the same hash picks the model of every chat
+        # and in the date process of the chats, where the same hash picks the model of every chat
         super_invitation_id = f'{venue_id}/Reviewers/-/LLM_Interaction'
         super_invitation = openreview_client.get_invitation(super_invitation_id)
         date_process = super_invitation.date_processes[0]
-        script = date_process['script']
-        groups_anchor = "    committee_groups = { group.id: group for group in client.get_all_groups(invitation=f'{committee_id}/-/{submission_name}_Group', domain=venue_id) }\n"
-        models_anchor = "    token_limit = invitation.get_content_value('llm_token_limit')\n"
-        model_anchor = "'llm_model': { 'value': model },"
-        assert script.count(groups_anchor) == 1
-        assert script.count(models_anchor) == 1
-        assert script.count(model_anchor) == 1
-        hash_script = script.replace(groups_anchor, '''    # the groups of the submissions by id, in one request: the paper committee groups, and the anonymous groups of
-    # their members, each with the profile id of its member
-    submission_groups = { group.id: group for group in client.get_all_groups(prefix=f'{venue_id}/{submission_name}', domain=venue_id) }
-    committee_groups = { group_id: group for group_id, group in submission_groups.items() if group_id.endswith(f'/{committee_name}') }
-''').replace(models_anchor, models_anchor + f'''
-    import hashlib
-    models = {models!r}
-    def get_member_model(anon_group_id):
-        profile_id = submission_groups[anon_group_id].members[0]
-        return models[int(hashlib.sha256(profile_id.encode('utf-8')).hexdigest(), 16) % len(models)]
-''').replace(model_anchor, "'llm_model': { 'value': get_member_model(anon_group_id) },")
+        hash_script = get_hash_date_process(date_process['script'])
 
         def get_unassigned_submissions(profile_id):
             return [
@@ -2390,7 +2399,7 @@ class TestCVPRConferenceWithTemplates():
         # another reviewer, whose hash picks another model, has a chat with the model of the super invitation, created
         # on the activation date
         other_reviewer = '~Reviewer_CVPROne1'
-        other_expected_model = get_model(other_reviewer)
+        other_expected_model = get_hash_model(other_reviewer)
         assert other_expected_model not in [expected_model, super_invitation.content['llm_model']['value']]
         other_submission = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', number=4)[0]
         assert get_chat(other_submission, other_reviewer).content['llm_model']['value'] == super_invitation.content['llm_model']['value']
@@ -2447,6 +2456,122 @@ class TestCVPRConferenceWithTemplates():
 
         # the reviewer has the same model in the chats of the four submissions
         assert [get_chat(submission, reviewer).content['llm_model']['value'] for submission in submissions + deployed_submissions] == [expected_model] * 4
+
+    def test_llm_chat_model_by_area_chair(self, openreview_client, helpers):
+
+        pc_client = openreview.api.OpenReviewClient(username='pc@cvpr.cc', password=helpers.strong_password)
+        venue_id = 'thecvf.com/CVPR/2027/Conference'
+        assignment_invitation_id = f'{venue_id}/Area_Chairs/-/Assignment'
+        super_invitation_id = f'{venue_id}/Area_Chairs/-/LLM_Interaction'
+        super_invitation = openreview_client.get_invitation(super_invitation_id)
+        stage_model = super_invitation.content['llm_model']['value']
+
+        # the area chairs assigned by the deployment, to the papers 2 to 9, and an area chair with no assignment yet;
+        # the hash gives each of them another model
+        area_chair = '~AC_CVPRThree1'
+        assigned_area_chairs = ['~AC_CVPROne1', '~AC_CVPRTwo1']
+        expected_models = { profile_id: get_hash_model(profile_id) for profile_id in assigned_area_chairs + [area_chair] }
+        assert len(set(expected_models.values())) == 3
+        assert stage_model not in expected_models.values()
+
+        def get_chat(submission, profile_id):
+            anon_group_id = openreview_client.get_groups(prefix=f'{venue_id}/Submission{submission.number}/Area_Chair_', member=profile_id)[0].id
+            return openreview.tools.get_invitation(openreview_client, f'{anon_group_id}/-/LLM_Interaction')
+
+        def get_chat_models():
+            # the models of the chats of each area chair
+            chat_models = {}
+            for chat in openreview_client.get_all_invitations(invitation=super_invitation_id, expired=True):
+                profile_id = openreview_client.get_group(chat.id.split('/-/')[0]).members[0]
+                chat_models.setdefault(profile_id, []).append(chat.content['llm_model']['value'])
+            return chat_models
+
+        # the chats of the assigned area chairs were created on the activation date with the model of the stage; the
+        # chat of the desk rejected paper 2 is deleted
+        assert get_chat_models() == { '~AC_CVPROne1': [stage_model] * 3, '~AC_CVPRTwo1': [stage_model] * 4 }
+
+        # the assignment invitation of the area chairs keeps the process with the hash
+        hash_process = get_hash_assignment_process(openreview_client.get_invitation(assignment_invitation_id).process)
+        openreview_client.post_invitation_edit(
+            invitations=f'{venue_id}/-/Edit',
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            invitation=openreview.api.Invitation(
+                id=assignment_invitation_id,
+                process=hash_process
+            )
+        )
+        assert openreview_client.get_invitation(assignment_invitation_id).process == hash_process
+
+        # the area chair is assigned to two submissions, not the papers 1 and 10, and gets the model of their hash in
+        # both chats
+        active_submissions = [
+            submission for submission in openreview_client.get_notes(content={ 'venueid': f'{venue_id}/Submission' }, sort='number:asc')
+            if submission.number not in [1, 10]
+        ]
+        submissions = active_submissions[:2]
+        for submission in submissions:
+            assignment_edge = pc_client.post_edge(openreview.api.Edge(
+                invitation=assignment_invitation_id,
+                head=submission.id,
+                tail=area_chair,
+                signatures=[f'{venue_id}/Program_Chairs'],
+                weight=1
+            ))
+            helpers.await_queue_edit(openreview_client, edit_id=assignment_edge.id)
+
+        assert [get_chat(submission, area_chair).content['llm_model']['value'] for submission in submissions] == [expected_models[area_chair]] * 2
+
+        # the super invitation of the area chair chats keeps the date process with the hash; the change runs it, which
+        # gives the existing chats the model of their area chair
+        date_process = super_invitation.date_processes[0]
+        hash_script = get_hash_date_process(date_process['script'])
+        openreview_client.post_invitation_edit(
+            invitations=f'{venue_id}/-/Edit',
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            invitation=openreview.api.Invitation(
+                id=super_invitation_id,
+                date_processes=[{
+                    'dates': date_process['dates'],
+                    'script': hash_script
+                }]
+            )
+        )
+        await_chats_update(openreview_client, super_invitation_id)
+        assert openreview_client.get_invitation(super_invitation_id).date_processes[0]['script'] == hash_script
+        assert get_chat_models() == {
+            '~AC_CVPROne1': [expected_models['~AC_CVPROne1']] * 3,
+            '~AC_CVPRTwo1': [expected_models['~AC_CVPRTwo1']] * 4,
+            area_chair: [expected_models[area_chair]] * 2
+        }
+
+        # a deployment assigns the area chair to one more submission; then the program chairs change the dates of the
+        # chats, which runs the date process
+        deployed_submission = active_submissions[2]
+        openreview_client.add_members_to_group(f'{venue_id}/Submission{deployed_submission.number}/Area_Chairs', area_chair)
+        openreview.tools.post_bulk_edges(client=openreview_client, edges=[openreview.api.Edge(
+            invitation=assignment_invitation_id,
+            head=deployed_submission.id,
+            tail=area_chair,
+            signatures=[f'{venue_id}/Program_Chairs'],
+            weight=1
+        )])
+        assert get_chat(deployed_submission, area_chair) is None
+
+        pc_client.post_invitation_edit(
+            invitations=f'{super_invitation_id}/Dates',
+            content={
+                'activation_date': { 'value': super_invitation.cdate },
+                'expiration_date': { 'value': openreview.tools.datetime_millis(datetime.datetime.now() + datetime.timedelta(days=32)) }
+            }
+        )
+        await_chats_update(openreview_client, super_invitation_id)
+
+        # the area chair has the same model in the chats of the three submissions
+        assert [get_chat(submission, area_chair).content['llm_model']['value'] for submission in submissions + [deployed_submission]] == [expected_models[area_chair]] * 3
 
     def test_create_llm_chat_stage_again(self, openreview_client, helpers):
 
