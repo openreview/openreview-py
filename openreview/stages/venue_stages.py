@@ -1903,7 +1903,7 @@ class CustomStage(object):
 
 class SubmissionFeeStage(object):
 
-    def __init__(self, amount, due_date, exp_date, country_fees, start_date=None, currency='USD', name='Submission_Fee_Payment', waiver_name='Fee_Waiver', revision_name='Payment_Revision'):
+    def __init__(self, amount, due_date, exp_date, country_fees, start_date=None, currency='USD', name='Submission_Fee_Payment', waiver_name='Fee_Waiver', revision_name='Payment_Revision', reminder_days=[7, 1]):
         self.amount = amount
         self.due_date = due_date
         self.exp_date = exp_date
@@ -1913,3 +1913,4 @@ class SubmissionFeeStage(object):
         self.name = name
         self.waiver_name = waiver_name
         self.revision_name = revision_name
+        self.reminder_days = reminder_days

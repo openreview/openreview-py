@@ -954,6 +954,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         amount = fee_stage.amount
         currency = fee_stage.currency
         country_fees = fee_stage.country_fees
+        reminder_days = fee_stage.reminder_days
 
         domain = self.client.get_group(venue_id)
         full_submission_invitation_id = domain.get_content_value('full_submission_invitation_id')
@@ -986,6 +987,27 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                 raise openreview.OpenReviewException(f'{country} is not an ISO 3166-1 alpha-2 country code.')
             if not isinstance(fee, int) or isinstance(fee, bool) or fee < 0 or fee > amount:
                 raise openreview.OpenReviewException(f'The fee of {country} must be an integer from 0 to the full amount, {amount}.')
+
+        if not isinstance(reminder_days, list) or any(not isinstance(days, int) or isinstance(days, bool) or days < 1 for days in reminder_days) or len(set(reminder_days)) < len(reminder_days):
+            raise openreview.OpenReviewException('The reminder days must be a list of distinct positive integers, the days before the due date when the authors of unpaid fees are reminded, for example [7, 1].')
+
+        reminder_days = sorted(reminder_days, reverse=True)
+        reminder_texts = [f'{days} day' if days == 1 else f'{days} days' for days in reminder_days]
+        reminder_when = ', '.join(reminder_texts[:-1]) + ' and ' + reminder_texts[-1] if len(reminder_texts) > 1 else ''.join(reminder_texts)
+        if reminder_days:
+            reminder_description = f'Authors are reminded by email {reminder_when} before the due date while the fee of their submission is unpaid, and notified when it is paid or waived.'
+        else:
+            reminder_description = 'Authors are notified by email when the fee of their submission is paid or waived.'
+
+        date_processes = [{
+            'dates': ["#{4/edit/invitation/cdate}", self.update_date_string],
+            'script': self.get_process_content('process/submission_fee_invitation_process.py')
+        }]
+        if reminder_days:
+            date_processes.append({
+                'dates': [f'#{{4/edit/invitation/duedate}} - {days * 86400000}' for days in reminder_days],
+                'script': self.get_process_content('process/submission_fee_reminder_process.py')
+            })
 
         waiver_invitation = Invitation(id=waiver_invitation_id,
             invitees=[venue_id],
@@ -1088,14 +1110,8 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             writers=[venue_id],
             cdate=fee_cdate,
             web=webfield_content,
-            description='After the full submission deadline, the authors of every active submission pay a submission fee through the OpenReview payment processor. The fee of each submission is set from the countries of its authors\' institutions: waived, reduced or the full amount. Authors are reminded by email a week and a day before the due date while the fee of their submission is unpaid, and notified when it is paid or waived. Submission fees are non-refundable, and whoever pays accepts it on the checkout page. Payments are visible to the program chairs, the authors of the submission and OpenReview support. Authors can start a payment until the expiration date and have 24 hours to complete it. After that, the venue chooses whether to desk reject the submissions with unpaid fees: the venue is responsible for the fees of the unpaid submissions it keeps.',
-            date_processes=[{
-                'dates': ["#{4/edit/invitation/cdate}", self.update_date_string],
-                'script': self.get_process_content('process/submission_fee_invitation_process.py')
-            }, {
-                'dates': ["#{4/edit/invitation/duedate} - 604800000", "#{4/edit/invitation/duedate} - 86400000"],
-                'script': self.get_process_content('process/submission_fee_reminder_process.py')
-            }],
+            description=f'After the full submission deadline, the authors of every active submission pay a submission fee through the OpenReview payment processor. The fee of each submission is set from the countries of its authors\' institutions: waived, reduced or the full amount. {reminder_description} Submission fees are non-refundable, and whoever pays accepts it on the checkout page. Payments are visible to the program chairs, the authors of the submission and OpenReview support. Authors can start a payment until the expiration date and have 24 hours to complete it. After that, the venue chooses whether to desk reject the submissions with unpaid fees: the venue is responsible for the fees of the unpaid submissions it keeps.',
+            date_processes=date_processes,
             content={
                 'amount': {
                     'value': amount
