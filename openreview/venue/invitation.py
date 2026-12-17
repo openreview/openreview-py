@@ -1078,12 +1078,16 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
 
         self.save_invitation(revision_invitation, replacement=True)
 
+        with open(os.path.join(os.path.dirname(__file__), 'webfield/submissionFeesWebfield.js')) as webfield_reader:
+            webfield_content = webfield_reader.read()
+
         invitation = Invitation(id=fee_invitation_id,
             invitees=[venue_id],
             signatures=[venue_id],
-            readers=[venue_id],
+            readers=[venue_id, support_user],
             writers=[venue_id],
             cdate=fee_cdate,
+            web=webfield_content,
             description='After the full submission deadline, the authors of every active submission pay a submission fee through the OpenReview payment processor. The fee of each submission is set from the countries of its authors\' institutions: waived, reduced or the full amount. Authors are reminded by email a week and a day before the due date while the fee of their submission is unpaid, and notified when it is paid or waived. Submission fees are non-refundable, and whoever pays accepts it on the checkout page. Payments are visible to the program chairs, the authors of the submission and OpenReview support. Authors can start a payment until the expiration date and have 24 hours to complete it. After that, the venue chooses whether to desk reject the submissions with unpaid fees: the venue is responsible for the fees of the unpaid submissions it keeps.',
             date_processes=[{
                 'dates': ["#{4/edit/invitation/cdate}", self.update_date_string],

@@ -515,3 +515,57 @@ class TestSubmissionFeeSupport():
             5: ['expired', 'paid'],
             6: ['paid']
         }
+
+    def test_fees_page(self, openreview_client, helpers, selenium, request_page, support_client):
+
+        venue_id = self.venue_id
+        support_group_id = openreview_client.get_group('openreview.net/Support').id
+
+        pc_client = openreview.api.OpenReviewClient(username='programchair@feesupport.cc', password=helpers.strong_password)
+        author_one_client = openreview.api.OpenReviewClient(username='authorone@feesupport.cc', password=helpers.strong_password)
+
+        fee_step = support_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment')
+        assert fee_step.readers == [venue_id, support_group_id]
+        assert fee_step.web.startswith('// Webfield component')
+        assert "component: 'SubmissionFeesViewer'" in fee_step.web
+
+        with pytest.raises(openreview.OpenReviewException, match=r'Forbidden'):
+            author_one_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment')
+
+        expected_statuses = {
+            1: 'Waived',
+            2: 'Paid',
+            3: 'Waived',
+            4: 'Paid',
+            5: 'Paid',
+            6: 'Paid',
+            7: 'Paid'
+        }
+
+        request_page(selenium, f'http://localhost:3030/group?id={venue_id}/Program_Chairs', pc_client, wait_for_element='header')
+        fees_link = selenium.find_element(By.CSS_SELECTOR, '#header').find_element(By.LINK_TEXT, 'Submission Fees')
+        assert fees_link.get_attribute('href') == f'http://localhost:3030/invitation?id={venue_id}/-/Submission_Fee_Payment'
+        console_window = selenium.current_window_handle
+        fees_link.click()
+        WebDriverWait(selenium, 10).until(lambda driver: len(driver.window_handles) == 2)
+        selenium.switch_to.window([handle for handle in selenium.window_handles if handle != console_window][0])
+        WebDriverWait(selenium, 10).until(lambda driver: len(driver.find_elements(By.CSS_SELECTOR, '#invitation-container .ant-table-row')) == len(expected_statuses))
+
+        assert selenium.find_element(By.CSS_SELECTOR, '#header h1').text == 'FEESUPPORT 2027 Submission Fees'
+        rows = [[cell.text for cell in row.find_elements(By.TAG_NAME, 'td')] for row in selenium.find_elements(By.CSS_SELECTOR, '#invitation-container .ant-table-row')]
+        assert [(row[0], row[1], row[2], row[4]) for row in rows] == [
+            (str(number), self.titles[number - 1], status, '$20.00' if status == 'Paid' else '') for number, status in expected_statuses.items()
+        ]
+        assert selenium.find_elements(By.CSS_SELECTOR, '#invitation-container .ant-statistic') == []
+        selenium.close()
+        selenium.switch_to.window(console_window)
+
+        request_page(selenium, f'http://localhost:3030/invitation?id={venue_id}/-/Submission_Fee_Payment', support_client, wait_for_element='header')
+        WebDriverWait(selenium, 10).until(lambda driver: len(driver.find_elements(By.CSS_SELECTOR, '#invitation-container .ant-table-row')) == len(expected_statuses))
+
+        rows = [[cell.text for cell in row.find_elements(By.TAG_NAME, 'td')] for row in selenium.find_elements(By.CSS_SELECTOR, '#invitation-container .ant-table-row')]
+        assert [(row[0], row[1], row[2], row[4]) for row in rows] == [
+            (str(number), f'Submission {number}', status, '$20.00' if status == 'Paid' else '') for number, status in expected_statuses.items()
+        ]
+        statistics = [element.text.split('\n') for element in selenium.find_elements(By.CSS_SELECTOR, '#invitation-container .ant-statistic')]
+        assert ['Collected', '$100.00'] in statistics
