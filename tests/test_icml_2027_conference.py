@@ -28,12 +28,13 @@ class TestICML2027Conference():
                     'venue_website_url': { 'value': 'https://icml.cc/Conferences/2027' },
                     'location': { 'value': 'Seoul, South Korea' },
                     'venue_start_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(weeks=52)) },
-                    'program_chair_emails': { 'value': ['programchair@icml2027.cc'] },
+                    'program_chair_emails': { 'value': ['~ProgramChair_ICMLTwentySeven1'] },
                     'contact_email': { 'value': 'icml2027.programchairs@gmail.com' },
                     'submission_start_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(days=1)) },
                     'submission_deadline': { 'value': openreview.tools.datetime_millis(abstract_due_date) },
                     'full_submission_deadline': { 'value': openreview.tools.datetime_millis(full_submission_due_date) },
                     'expected_submissions': { 'value': 10000 },
+                    'area_chairs_support': { 'value': True },
                     'venue_organizer_agreement': {
                         'value': [
                             'OpenReview natively supports a wide variety of reviewing workflow configurations. However, if we want significant reviewing process customizations or experiments, we will detail these requests to the OpenReview staff at least three months in advance.',
@@ -74,8 +75,6 @@ class TestICML2027Conference():
         ## the submission fee steps are enabled by support, they are not part of the deployment
         assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Submission_Fee_Payment') is None
         assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Fee_Waiver') is None
-        assert openreview_client.get_invitation('openreview.net/Template/-/Submission_Fee_Payment')
-        assert openreview_client.get_invitation('openreview.net/Template/-/Fee_Waiver')
 
     def test_submit_abstracts(self, openreview_client, helpers):
 
@@ -98,9 +97,9 @@ class TestICML2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 1' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorOne ICMLTwentySeven', 'username': '~AuthorOne_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] },
-                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] },
-                            { 'fullname': 'AuthorFour ICMLTwentySeven', 'username': '~AuthorFour_ICMLTwentySeven1', 'institutions': [{ 'domain': 'aau.edu.et', 'country': 'ET' }] }
+                            { 'fullname': 'AuthorOne ICMLTwentySeven', 'username': '~AuthorOne_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] },
+                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] },
+                            { 'fullname': 'AuthorFour ICMLTwentySeven', 'username': '~AuthorFour_ICMLTwentySeven1', 'institutions': [{ 'name': 'aau.edu.et', 'domain': 'aau.edu.et', 'country': 'ET' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -120,8 +119,8 @@ class TestICML2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 2' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorFour ICMLTwentySeven', 'username': '~AuthorFour_ICMLTwentySeven1', 'institutions': [{ 'domain': 'aau.edu.et', 'country': 'ET' }] },
-                            { 'fullname': 'AuthorSix ICMLTwentySeven', 'username': '~AuthorSix_ICMLTwentySeven1', 'institutions': [{ 'domain': 'aau.edu.et', 'country': 'ET' }] }
+                            { 'fullname': 'AuthorFour ICMLTwentySeven', 'username': '~AuthorFour_ICMLTwentySeven1', 'institutions': [{ 'name': 'aau.edu.et', 'domain': 'aau.edu.et', 'country': 'ET' }] },
+                            { 'fullname': 'AuthorSix ICMLTwentySeven', 'username': '~AuthorSix_ICMLTwentySeven1', 'institutions': [{ 'name': 'aau.edu.et', 'domain': 'aau.edu.et', 'country': 'ET' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -141,8 +140,8 @@ class TestICML2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 3' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorFive ICMLTwentySeven', 'username': '~AuthorFive_ICMLTwentySeven1', 'institutions': [{ 'domain': 'iitb.ac.in', 'country': 'IN' }] },
-                            { 'fullname': 'AuthorSix ICMLTwentySeven', 'username': '~AuthorSix_ICMLTwentySeven1', 'institutions': [{ 'domain': 'aau.edu.et', 'country': 'ET' }] }
+                            { 'fullname': 'AuthorFive ICMLTwentySeven', 'username': '~AuthorFive_ICMLTwentySeven1', 'institutions': [{ 'name': 'iitb.ac.in', 'domain': 'iitb.ac.in', 'country': 'IN' }] },
+                            { 'fullname': 'AuthorSix ICMLTwentySeven', 'username': '~AuthorSix_ICMLTwentySeven1', 'institutions': [{ 'name': 'aau.edu.et', 'domain': 'aau.edu.et', 'country': 'ET' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -189,26 +188,18 @@ class TestICML2027Conference():
         low_income_countries = ['AF', 'BF', 'BI', 'CD', 'CF', 'ER', 'ET', 'GM', 'GW', 'KP', 'LR', 'MG', 'ML', 'MW', 'MZ', 'NE', 'RW', 'SD', 'SL', 'SO', 'SS', 'SY', 'TD', 'UG', 'YE']
         lower_middle_income_countries = ['AO', 'BD', 'BJ', 'BO', 'BT', 'CG', 'CI', 'CM', 'DJ', 'EG', 'GH', 'GN', 'HN', 'HT', 'IN', 'KE', 'KG', 'KH', 'KI', 'KM', 'LA', 'LB', 'LS', 'MA', 'MM', 'MR', 'NA', 'NG', 'NI', 'NP', 'PG', 'PK', 'PS', 'SB', 'SN', 'ST', 'SZ', 'TG', 'TJ', 'TL', 'TN', 'TZ', 'UZ', 'VE', 'VU', 'ZM', 'ZW']
         country_fees = { **{ country: 0 for country in low_income_countries }, **{ country: 1000 for country in lower_middle_income_countries } }
-        fee_content = {
-            'venue_id': { 'value': venue_id },
-            'name': { 'value': 'Submission_Fee_Payment' },
-            'activation_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(hours=1)) },
-            'due_date': { 'value': payment_due_date },
-            'expiration_date': { 'value': payment_expiration_date },
-            'amount': { 'value': 2000 },
-            'currency': { 'value': 'USD' },
-            'country_fees': { 'value': country_fees },
-            'waiver_name': { 'value': 'Fee_Waiver' },
-            'submission_name': { 'value': 'Submission' }
-        }
+        venue = openreview.venue.helpers.get_venue(openreview_client, venue_id, support_group_id)
+        venue.submission_fee_stage = openreview.stages.SubmissionFeeStage(
+            start_date=now - datetime.timedelta(hours=1),
+            due_date=payment_due_date,
+            exp_date=payment_expiration_date,
+            amount=2000,
+            country_fees=country_fees
+        )
 
         ## support enables a fee of 20 USD per submission once the full submission deadline is over
         with pytest.raises(openreview.OpenReviewException, match=r'The submission fee activation date must be later than or equal to the Full Submission deadline'):
-            openreview_client.post_invitation_edit(
-                invitations='openreview.net/Template/-/Submission_Fee_Payment',
-                signatures=[support_group_id],
-                content=fee_content
-            )
+            venue.create_submission_fee_stage()
 
         submission_invitation = pc_client.get_invitation(f'{venue_id}/-/Submission')
         edit = pc_client.post_invitation_edit(
@@ -222,37 +213,21 @@ class TestICML2027Conference():
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
         helpers.await_queue_edit(openreview_client, f'{venue_id}/-/Full_Submission-0-1', count=2)
 
+        venue.submission_fee_stage.country_fees = { 'ET': 0, 'India': 1000 }
         with pytest.raises(openreview.OpenReviewException, match=r'India is not an ISO 3166-1 alpha-2 country code'):
-            openreview_client.post_invitation_edit(
-                invitations='openreview.net/Template/-/Submission_Fee_Payment',
-                signatures=[support_group_id],
-                content={ **fee_content, 'country_fees': { 'value': { 'ET': 0, 'India': 1000 } } }
-            )
+            venue.create_submission_fee_stage()
 
+        venue.submission_fee_stage.country_fees = { 'ET': 0, 'IN': 3000 }
         with pytest.raises(openreview.OpenReviewException, match=r'The fee of IN must be an integer from 0 to the full amount, 2000'):
-            openreview_client.post_invitation_edit(
-                invitations='openreview.net/Template/-/Submission_Fee_Payment',
-                signatures=[support_group_id],
-                content={ **fee_content, 'country_fees': { 'value': { 'ET': 0, 'IN': 3000 } } }
-            )
+            venue.create_submission_fee_stage()
 
-        with pytest.raises(openreview.OpenReviewException, match=r'Enable the Fee_Waiver step first'):
-            openreview_client.post_invitation_edit(
-                invitations='openreview.net/Template/-/Submission_Fee_Payment',
-                signatures=[support_group_id],
-                content=fee_content
-            )
+        assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Fee_Waiver') is None
+        assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Payment_Revision') is None
+        assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Submission_Fee_Payment') is None
 
-        openreview_client.post_invitation_edit(
-            invitations='openreview.net/Template/-/Fee_Waiver',
-            signatures=[support_group_id],
-            content={
-                'venue_id': { 'value': venue_id },
-                'name': { 'value': 'Fee_Waiver' },
-                'payment_name': { 'value': 'Submission_Fee_Payment' },
-                'submission_name': { 'value': 'Submission' }
-            }
-        )
+        venue.submission_fee_stage.country_fees = country_fees
+        venue.create_submission_fee_stage()
+        helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/-/Submission_Fee_Payment-0-1', count=1)
 
         waiver_invitation = openreview_client.get_invitation(f'{venue_id}/-/Fee_Waiver')
         assert waiver_invitation.domain == venue_id
@@ -267,13 +242,17 @@ class TestICML2027Conference():
         assert waiver_invitation.edit['note']['writers'] == [support_group_id]
         assert list(waiver_invitation.edit['note']['content'].keys()) == ['qualifying_authors', 'countries', 'comment']
 
-        edit = openreview_client.post_invitation_edit(
-            invitations='openreview.net/Template/-/Submission_Fee_Payment',
-            signatures=[support_group_id],
-            content=fee_content
-        )
-        helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
-        helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/-/Submission_Fee_Payment-0-1', count=1)
+        revision_invitation = openreview_client.get_invitation(f'{venue_id}/-/Payment_Revision')
+        assert revision_invitation.domain == venue_id
+        assert revision_invitation.signatures == [venue_id]
+        assert revision_invitation.invitees == [support_group_id]
+        assert revision_invitation.readers == [venue_id, support_group_id]
+        assert revision_invitation.edit['signature'] == { 'param': { 'const': support_group_id } }
+        assert revision_invitation.edit['readers'] == [venue_id, support_group_id]
+        assert revision_invitation.edit['payment'] == {
+            'id': { 'param': { 'regex': '.+' } },
+            'status': { 'param': { 'enum': ['paid', 'refunded'] } }
+        }
 
         invitation = openreview_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment')
         assert invitation.domain == venue_id
@@ -283,6 +262,7 @@ class TestICML2027Conference():
         assert invitation.content['country_fees']['value'] == country_fees
         assert invitation.edit['invitation']['duedate'] == payment_due_date
         assert invitation.edit['invitation']['expdate'] == payment_expiration_date
+        assert invitation.edit['invitation']['edit']['payment']['status'] == { 'param': { 'enum': ['pending', 'waived'] } }
         assert 'Submission fees are non-refundable' in invitation.description
         assert 'the venue chooses whether to desk reject the submissions with unpaid fees' in invitation.description
         assert openreview_client.get_group(venue_id).content['submission_fee_payment_id']['value'] == f'{venue_id}/-/Submission_Fee_Payment'
@@ -322,7 +302,7 @@ class TestICML2027Conference():
 
         assert [openreview_client.get_invitation(f'{venue_id}/Submission{number}/-/Submission_Fee_Payment').content['amount']['value'] for number in [1, 2, 3]] == [2000, 0, 1000]
 
-        assert [message['content']['subject'] for message in openreview_client.get_messages(to='authorone@icml2027.cc') if 'submission fee' in message['content']['subject']] == []
+        assert [message['content']['subject'] for message in openreview_client.get_messages(to='authorone@icml2027.cc') if message['content']['subject'].startswith('[ICML 2027]') and 'submission fee' in message['content']['subject']] == []
 
         fee_invitations =[invitation, dates_invitation, amount_invitation, country_fees_invitation, waiver_invitation] + payment_invitations
         assert len(fee_invitations) == 8
@@ -408,6 +388,8 @@ class TestICML2027Conference():
 
         assert pc_client.get_payments(note=submissions[0].id) == []
         assert pc_client.get_payments(note=submissions[2].id) == []
+
+        assert [payment.note for payment in openreview_client.get_all_payments(parent_invitations=f'{venue_id}/-/Submission_Fee_Payment')] == [submission.id]
 
     def test_pay_submission_fee(self, openreview_client, helpers):
 
@@ -837,3 +819,73 @@ Please note that responding to this email will direct your reply to icml2027.pro
         assert openreview_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment').get_content_value('country_fees') is None
         assert [openreview_client.get_invitation(f'{venue_id}/Submission{number}/-/Submission_Fee_Payment').content['amount']['value'] for number in [1, 2, 3]] == [2000, 2000, 2000]
         assert [(p.status, p.amount) for p in pc_client.get_payments(note=submissions[1].id)] == [('waived', 0)]
+
+    def test_committee_cannot_see_payments(self, openreview_client, helpers):
+
+        venue_id = self.venue_id
+
+        pc_client = openreview.api.OpenReviewClient(username='programchair@icml2027.cc', password=helpers.strong_password)
+        reviewer_client = helpers.create_user('reviewer@icml2027.cc', 'Reviewer', 'ICMLTwentySeven')
+        area_chair_client = helpers.create_user('areachair@icml2027.cc', 'AreaChair', 'ICMLTwentySeven')
+
+        openreview_client.add_members_to_group(f'{venue_id}/Reviewers', '~Reviewer_ICMLTwentySeven1')
+        openreview_client.add_members_to_group(f'{venue_id}/Area_Chairs', '~AreaChair_ICMLTwentySeven1')
+
+        now = datetime.datetime.now()
+
+        pc_client.post_invitation_edit(
+            invitations=f'{venue_id}/Reviewers/-/Submission_Group/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(minutes=30)) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/Reviewers/-/Submission_Group-0-1', count=2)
+
+        pc_client.post_invitation_edit(
+            invitations=f'{venue_id}/Area_Chairs/-/Submission_Group/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(minutes=30)) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/Area_Chairs/-/Submission_Group-0-1', count=2)
+
+        pc_client.post_invitation_edit(
+            invitations=f'{venue_id}/-/Submission_Change_Before_Bidding/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(minutes=30)) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/-/Submission_Change_Before_Bidding-0-1', count=2)
+
+        submissions = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', sort='number:asc')
+        assert len(submissions) == 3
+
+        for submission in submissions:
+            openreview_client.add_members_to_group(f'{venue_id}/Submission{submission.number}/Reviewers', '~Reviewer_ICMLTwentySeven1')
+            openreview_client.add_members_to_group(f'{venue_id}/Submission{submission.number}/Area_Chairs', '~AreaChair_ICMLTwentySeven1')
+
+        payments = pc_client.get_all_payments(domain=venue_id)
+        assert { payment.note for payment in payments } == { submission.id for submission in submissions }
+        assert sorted([payment.status for payment in payments]) == ['expired', 'expired', 'paid', 'waived', 'waived']
+        for payment in payments:
+            assert pc_client.get_payment_edits(payment_id=payment.id)
+
+        assert len(pc_client.get_all_notes(invitation=f'{venue_id}/-/Fee_Waiver')) == 2
+
+        for committee_client in [reviewer_client, area_chair_client]:
+
+            assert committee_client.get_all_payments(domain=venue_id) == []
+            assert [invitation for invitation in committee_client.get_all_invitations(invitee=True, type='payment') if invitation.domain == venue_id] == []
+
+            for submission in submissions:
+                assert committee_client.get_note(submission.id).id == submission.id
+                assert committee_client.get_payments(note=submission.id) == []
+                assert committee_client.get_invitations(replyForum=submission.id, type='payment') == []
+                with pytest.raises(openreview.OpenReviewException, match=r'does not have permission to see Invitation'):
+                    committee_client.get_invitation(f'{venue_id}/Submission{submission.number}/-/Submission_Fee_Payment')
+                assert [note for note in committee_client.get_all_notes(forum=submission.id) if note.invitations[0] == f'{venue_id}/-/Fee_Waiver'] == []
+
+            for payment in payments:
+                assert committee_client.get_payments(id=payment.id) == []
+                assert committee_client.get_payment_edits(payment_id=payment.id) == []
+                assert committee_client.get_payment_edits(invitation=payment.invitations[0]) == []

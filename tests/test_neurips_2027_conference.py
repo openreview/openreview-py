@@ -28,7 +28,7 @@ class TestNeurIPS2027Conference():
                     'venue_website_url': { 'value': 'https://neurips.cc/Conferences/2027' },
                     'location': { 'value': 'Vancouver, Canada' },
                     'venue_start_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(weeks=52)) },
-                    'program_chair_emails': { 'value': ['programchair@neurips2027.cc'] },
+                    'program_chair_emails': { 'value': ['~ProgramChair_NeurIPSTwentySeven1'] },
                     'contact_email': { 'value': 'neurips2027.programchairs@gmail.com' },
                     'submission_start_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(days=1)) },
                     'submission_deadline': { 'value': openreview.tools.datetime_millis(abstract_due_date) },
@@ -89,8 +89,8 @@ class TestNeurIPS2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 1' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorOne ICMLTwentySeven', 'username': '~AuthorOne_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] },
-                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] }
+                            { 'fullname': 'AuthorOne ICMLTwentySeven', 'username': '~AuthorOne_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] },
+                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -110,8 +110,8 @@ class TestNeurIPS2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 2' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] },
-                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] }
+                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] },
+                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -131,7 +131,7 @@ class TestNeurIPS2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 3' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] }
+                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -151,8 +151,8 @@ class TestNeurIPS2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 4' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorOne ICMLTwentySeven', 'username': '~AuthorOne_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] },
-                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] }
+                            { 'fullname': 'AuthorOne ICMLTwentySeven', 'username': '~AuthorOne_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] },
+                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -172,8 +172,8 @@ class TestNeurIPS2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 5' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] },
-                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] }
+                            { 'fullname': 'AuthorThree ICMLTwentySeven', 'username': '~AuthorThree_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] },
+                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -193,7 +193,7 @@ class TestNeurIPS2027Conference():
                     'abstract': { 'value': 'This is the abstract of submission 6' },
                     'authors': {
                         'value': [
-                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'domain': 'icml2027.cc', 'country': 'US' }] }
+                            { 'fullname': 'AuthorTwo ICMLTwentySeven', 'username': '~AuthorTwo_ICMLTwentySeven1', 'institutions': [{ 'name': 'icml2027.cc', 'domain': 'icml2027.cc', 'country': 'US' }] }
                         ]
                     },
                     'keywords': { 'value': ['machine learning'] },
@@ -247,34 +247,15 @@ class TestNeurIPS2027Conference():
         full_submission_closes = full_submission_invitation.edit['invitation']['expdate']
         assert full_submission_closes > openreview.tools.datetime_millis(now)
 
-        openreview_client.post_invitation_edit(
-            invitations='openreview.net/Template/-/Fee_Waiver',
-            signatures=[support_group_id],
-            content={
-                'venue_id': { 'value': venue_id },
-                'name': { 'value': 'Fee_Waiver' },
-                'payment_name': { 'value': 'Submission_Fee_Payment' },
-                'submission_name': { 'value': 'Submission' }
-            }
+        venue = openreview.venue.helpers.get_venue(openreview_client, venue_id, support_group_id)
+        venue.submission_fee_stage = openreview.stages.SubmissionFeeStage(
+            start_date=full_submission_closes,
+            due_date=payment_due_date,
+            exp_date=payment_expiration_date,
+            amount=3000,
+            country_fees={}
         )
-
-        edit = openreview_client.post_invitation_edit(
-            invitations='openreview.net/Template/-/Submission_Fee_Payment',
-            signatures=[support_group_id],
-            content={
-                'venue_id': { 'value': venue_id },
-                'name': { 'value': 'Submission_Fee_Payment' },
-                'activation_date': { 'value': full_submission_closes },
-                'due_date': { 'value': payment_due_date },
-                'expiration_date': { 'value': payment_expiration_date },
-                'amount': { 'value': 3000 },
-                'currency': { 'value': 'USD' },
-                'country_fees': { 'value': {} },
-                'waiver_name': { 'value': 'Fee_Waiver' },
-                'submission_name': { 'value': 'Submission' }
-            }
-        )
-        helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
+        venue.create_submission_fee_stage()
         helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/-/Submission_Fee_Payment-0-1', count=1)
 
         invitation = openreview_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment')

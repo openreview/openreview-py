@@ -12,6 +12,6 @@ def process(client, edit, invitation):
 
     submission_fee_payment_id = domain.get_content_value('submission_fee_payment_id')
     submission_fee_payment_invitation = openreview.tools.get_invitation(client, submission_fee_payment_id) if submission_fee_payment_id else None
-    payment_duedate = submission_fee_payment_invitation.edit['invitation'].get('duedate') if submission_fee_payment_invitation else None
+    payment_duedate = submission_fee_payment_invitation.edit['invitation'].get('duedate') if submission_fee_payment_invitation and not submission_fee_payment_invitation.ddate else None
     if expdate and payment_duedate and expdate > payment_duedate:
         raise openreview.OpenReviewException('Full Submission expiration date must be earlier than or equal to the submission fee due date. Please update the submission fee dates first or select an earlier date.')

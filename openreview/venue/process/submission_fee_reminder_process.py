@@ -30,6 +30,9 @@ def process(client, invitation):
         if not submission or not amount or submission.id in closed_note_ids or (fee_invitation.expdate and fee_invitation.expdate <= now):
             continue
 
+        title = submission.content.get('title', {}).get('value')
+        title_line = f'Title: {title}\n\n' if title else ''
+
         reminder_messages.append({
             'recipients': [f'{venue_id}/{submission_name}{submission.number}/{authors_name}'],
             'subject': f'[{short_name}] Reminder: the submission fee is due for submission number {submission.number}',
@@ -39,9 +42,7 @@ This is a reminder that the submission fee of your submission to {short_name} ha
 
 Submission Number: {submission.number}
 
-Title: {submission.content['title']['value']}
-
-Amount: {amount / 100:.2f} {fee_invitation.get_content_value('currency')}
+{title_line}Amount: {amount / 100:.2f} {fee_invitation.get_content_value('currency')}
 
 To pay the fee, click here: https://openreview.net/forum?id={submission.id}
 

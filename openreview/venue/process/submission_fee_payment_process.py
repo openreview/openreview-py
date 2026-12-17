@@ -19,6 +19,8 @@ def process_update(client, payment, invitation, existing_payment):
 
     submission = client.get_note(payment.note)
     authors_group_id = f'{venue_id}/{submission_name}{submission.number}/{authors_name}'
+    title = submission.content.get('title', {}).get('value')
+    title_line = f'Title: {title}\n\n' if title else ''
 
     if is_paid:
         client.post_message(
@@ -34,9 +36,7 @@ The submission fee of your submission to {short_name} has been paid. No further 
 
 Submission Number: {submission.number}
 
-Title: {submission.content['title']['value']}
-
-Amount: {payment.amount / 100:.2f} {payment.currency}
+{title_line}Amount: {payment.amount / 100:.2f} {payment.currency}
 
 Paid by: {openreview.tools.pretty_id(payment.signature)}
 
@@ -59,7 +59,5 @@ The submission fee of your submission to {short_name} has been waived. No paymen
 
 Submission Number: {submission.number}
 
-Title: {submission.content['title']['value']}
-
-To view your submission, click here: https://openreview.net/forum?id={submission.id}'''
+{title_line}To view your submission, click here: https://openreview.net/forum?id={submission.id}'''
     )

@@ -1462,7 +1462,8 @@ program_committee4@yahoo.com, Program Committee AAAIFour
                 'end': now.year-1, 
                 'institution': {
                     'country': 'US',
-                    'domain': 'amazon.com'
+                    'domain': 'amazon.com',
+                    'name': 'Amazon'
                 }
             }
         )

@@ -130,6 +130,8 @@ class InvitationBuilder(object):
             return True
         if invitation.content['group_edit_script']['value'] != self.get_process_content('process/group_edit_process.py'):
             return True
+        if self.venue.support_user not in invitation.invitees or self.venue.support_user not in invitation.readers:
+            return True
 
     def get_workflow_stage_map(self):
         '''Return a mapping from workflow invitation name to its `workflow_stage_name`.
@@ -290,8 +292,8 @@ class InvitationBuilder(object):
                 writers=[venue_id],
                 signatures=['~Super_User1'],
                 invitation=Invitation(id=self.venue.get_meta_invitation_id(),
-                    invitees=[venue_id],
-                    readers=[venue_id],
+                    invitees=[venue_id, self.venue.support_user],
+                    readers=[venue_id, self.venue.support_user],
                     signatures=['~Super_User1'],
                     content={
                         'invitation_edit_script': {
@@ -935,6 +937,274 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             edit_invitations_builder.set_edit_reply_readers_invitation(review_invitation_id)
             edit_invitations_builder.set_edit_email_settings_invitation(review_invitation_id)
             edit_invitations_builder.set_edit_dates_invitation(review_invitation_id)
+
+        return invitation
+
+    def set_submission_fee_invitation(self):
+
+        venue_id = self.venue_id
+        fee_stage = self.venue.submission_fee_stage
+        support_user = self.venue.support_user
+        fee_invitation_id = self.venue.get_invitation_id(fee_stage.name)
+        waiver_invitation_id = self.venue.get_invitation_id(fee_stage.waiver_name)
+        revision_invitation_id = self.venue.get_invitation_id(fee_stage.revision_name)
+        fee_cdate = tools.datetime_millis(fee_stage.start_date if fee_stage.start_date else datetime.datetime.now())
+        fee_duedate = tools.datetime_millis(fee_stage.due_date)
+        fee_expdate = tools.datetime_millis(fee_stage.exp_date)
+        amount = fee_stage.amount
+        currency = fee_stage.currency
+        country_fees = fee_stage.country_fees
+
+        domain = self.client.get_group(venue_id)
+        full_submission_invitation_id = domain.get_content_value('full_submission_invitation_id')
+        full_submission_invitation = tools.get_invitation(self.client, full_submission_invitation_id) if full_submission_invitation_id else None
+        if full_submission_invitation and full_submission_invitation.ddate:
+            full_submission_invitation = None
+
+        if full_submission_invitation:
+            deadline_name = 'Full Submission'
+            submission_closes = full_submission_invitation.edit['invitation'].get('expdate')
+        else:
+            deadline_name = 'Submission'
+            submission_invitation = tools.get_invitation(self.client, self.venue.get_submission_id())
+            submission_closes = submission_invitation.expdate if submission_invitation else None
+
+        if submission_closes and fee_cdate < submission_closes:
+            raise openreview.OpenReviewException(f'The submission fee activation date must be later than or equal to the {deadline_name} deadline + grace period (30 minutes). Please update the {deadline_name} dates first or select a later date.')
+
+        if not isinstance(amount, int) or isinstance(amount, bool) or amount < 1:
+            raise openreview.OpenReviewException('The submission fee must be a positive integer in the minor unit of the currency: 2000 is 20.00 USD.')
+
+        if currency != 'USD':
+            raise openreview.OpenReviewException('The submission fee currency must be USD.')
+
+        if not isinstance(country_fees, dict):
+            raise openreview.OpenReviewException('The fees by country must be an object from ISO 3166-1 alpha-2 codes to fees, for example {"ET": 0, "IN": 1000}.')
+
+        for country, fee in country_fees.items():
+            if not re.fullmatch('[A-Z]{2}', country):
+                raise openreview.OpenReviewException(f'{country} is not an ISO 3166-1 alpha-2 country code.')
+            if not isinstance(fee, int) or isinstance(fee, bool) or fee < 0 or fee > amount:
+                raise openreview.OpenReviewException(f'The fee of {country} must be an integer from 0 to the full amount, {amount}.')
+
+        waiver_invitation = Invitation(id=waiver_invitation_id,
+            invitees=[venue_id],
+            signatures=[support_user],
+            readers=[venue_id, support_user],
+            writers=[support_user],
+            description='A fee waiver settles the submission fee of a submission without a payment. It is a reply to the submission in its forum, and OpenReview support records it as a waived payment. The submission fee step waives every fee of 0 automatically, naming the authors and countries that waive it. The program chairs can waive the fee of any other submission, giving a reason. Only the program chairs and OpenReview support can see the waivers.',
+            content={
+                'payment_name': {
+                    'value': fee_stage.name
+                }
+            },
+            preprocess=self.get_process_content('process/fee_waiver_pre_process.py'),
+            process=self.get_process_content('process/fee_waiver_process.py'),
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id, support_user],
+                'writers': [support_user],
+                'note': {
+                    'forum': {
+                        'param': {
+                            'withInvitation': self.venue.get_submission_id()
+                        }
+                    },
+                    'replyto': {
+                        'param': {
+                            'withInvitation': self.venue.get_submission_id()
+                        }
+                    },
+                    'signatures': [venue_id],
+                    'readers': [venue_id, support_user],
+                    'writers': [support_user],
+                    'content': {
+                        'qualifying_authors': {
+                            'order': 1,
+                            'description': 'The authors of the submission, as the submission listed them when the fee was set. Every institution of every one of them was in a country with a fee of 0.',
+                            'value': {
+                                'param': {
+                                    'type': 'profile[]',
+                                    'optional': True
+                                }
+                            }
+                        },
+                        'countries': {
+                            'order': 2,
+                            'description': 'The countries of the authors\' institutions when the fee was set, as ISO 3166-1 alpha-2 codes. The fee of each of them was 0.',
+                            'value': {
+                                'param': {
+                                    'type': 'string[]',
+                                    'regex': '^[A-Z]{2}$',
+                                    'optional': True
+                                }
+                            }
+                        },
+                        'comment': {
+                            'order': 3,
+                            'description': 'Why the fee is waived, for a waiver that does not come from the fees by country, or anything else to record about the waiver.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 5000,
+                                    'input': 'textarea',
+                                    'optional': True
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        self.save_invitation(waiver_invitation, replacement=True)
+
+        revision_invitation = Invitation(id=revision_invitation_id,
+            invitees=[support_user],
+            signatures=[venue_id],
+            readers=[venue_id, support_user],
+            writers=[venue_id],
+            description='OpenReview support changes the status of an existing payment of this venue by hand through this invitation: from pending to paid after checking a charge for an amount the checkout did not expect, or from paid to refunded after a refund made in the dashboard of the payment processor. Only the status can change: the submission and the payer of the payment stay as they were, and OpenReview support signs the edit. Only the program chairs and OpenReview support can see these edits.',
+            edit={
+                'signature': { 'param': { 'const': support_user } },
+                'readers': [venue_id, support_user],
+                'writers': [support_user],
+                'payment': {
+                    'id': { 'param': { 'regex': '.+' } },
+                    'status': { 'param': { 'enum': ['paid', 'refunded'] } }
+                }
+            }
+        )
+
+        self.save_invitation(revision_invitation, replacement=True)
+
+        invitation = Invitation(id=fee_invitation_id,
+            invitees=[venue_id],
+            signatures=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            cdate=fee_cdate,
+            description='After the full submission deadline, the authors of every active submission pay a submission fee through the OpenReview payment processor. The fee of each submission is set from the countries of its authors\' institutions: waived, reduced or the full amount. Authors are reminded by email a week and a day before the due date while the fee of their submission is unpaid, and notified when it is paid or waived. Submission fees are non-refundable, and whoever pays accepts it on the checkout page. Payments are visible to the program chairs, the authors of the submission and OpenReview support. Authors can start a payment until the expiration date and have 24 hours to complete it. After that, the venue chooses whether to desk reject the submissions with unpaid fees: the venue is responsible for the fees of the unpaid submissions it keeps.',
+            date_processes=[{
+                'dates': ["#{4/edit/invitation/cdate}", self.update_date_string],
+                'script': self.get_process_content('process/submission_fee_invitation_process.py')
+            }, {
+                'dates': ["#{4/edit/invitation/duedate} - 604800000", "#{4/edit/invitation/duedate} - 86400000"],
+                'script': self.get_process_content('process/submission_fee_reminder_process.py')
+            }],
+            content={
+                'amount': {
+                    'value': amount
+                },
+                'currency': {
+                    'value': currency
+                },
+                'waiver_name': {
+                    'value': fee_stage.waiver_name
+                },
+                'submission_fee_payment_process_script': {
+                    'value': self.get_process_content('process/submission_fee_payment_process.py')
+                }
+            },
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'content': {
+                    'noteNumber': {
+                        'value': {
+                            'param': {
+                                'type': 'integer'
+                            }
+                        }
+                    },
+                    'noteId': {
+                        'value': {
+                            'param': {
+                                'type': 'string'
+                            }
+                        }
+                    },
+                    'amount': {
+                        'value': {
+                            'param': {
+                                'type': 'integer',
+                                'minimum': 0
+                            }
+                        }
+                    }
+                },
+                'replacement': True,
+                'invitation': {
+                    'id': self.venue.get_invitation_id(fee_stage.name, '${2/content/noteNumber/value}'),
+                    'signatures': [venue_id],
+                    'readers': [venue_id, self.venue.get_authors_id(number='${3/content/noteNumber/value}'), support_user],
+                    'writers': [venue_id, support_user],
+                    'invitees': [venue_id, self.venue.get_authors_id(number='${3/content/noteNumber/value}'), support_user],
+                    'cdate': fee_cdate,
+                    'duedate': fee_duedate,
+                    'expdate': fee_expdate,
+                    'process': '''def process_update(client, payment, invitation, existing_payment):
+    meta_invitation = client.get_invitation(invitation.invitations[0])
+    script = meta_invitation.content['submission_fee_payment_process_script']['value']
+    funcs = {
+        'openreview': openreview
+    }
+    exec(script, funcs)
+    funcs['process_update'](client, payment, invitation, existing_payment)''',
+                    'content': {
+                        'amount': {
+                            'value': '${4/content/amount/value}'
+                        },
+                        'currency': {
+                            'value': currency
+                        },
+                        'terms': {
+                            'value': 'I agree to the [OpenReview Terms of Use](https://openreview.net/legal/terms) and understand that submission fees are non-refundable.'
+                        }
+                    },
+                    'edit': {
+                        'signature': { 'param': { 'const': support_user } },
+                        'readers': [venue_id, self.venue.get_authors_id(number='${4/content/noteNumber/value}'), support_user],
+                        'writers': [support_user],
+                        'payment': {
+                            'note': '${4/content/noteId/value}',
+                            'amount': { 'param': { 'minimum': 0 } },
+                            'currency': currency,
+                            'status': { 'param': { 'enum': ['pending', 'waived'] } },
+                            'signature': { 'param': { 'regex': f'~.*|{support_user}' } },
+                            'readers': [venue_id, self.venue.get_authors_id(number='${5/content/noteNumber/value}'), support_user],
+                            'writers': [support_user],
+                            'transactionId': { 'param': { 'regex': '.*', 'optional': True } }
+                        }
+                    }
+                }
+            }
+        )
+
+        if country_fees:
+            invitation.content['country_fees'] = { 'value': country_fees }
+
+        invitation = self.save_invitation(invitation, replacement=True)
+
+        self.client.post_group_edit(
+            invitation=self.venue.get_meta_invitation_id(),
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            group=openreview.api.Group(
+                id=venue_id,
+                content={
+                    'submission_fee_payment_id': { 'value': fee_invitation_id }
+                }
+            )
+        )
+
+        if self.venue.is_template_related_workflow():
+            edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, venue_id)
+            edit_invitations_builder.set_edit_dates_invitation(fee_invitation_id, preprocess_file='workflow_process/edit_submission_fee_dates_pre_process.py')
+            edit_invitations_builder.set_edit_payment_amount_invitation(fee_invitation_id)
+            edit_invitations_builder.set_edit_payment_country_fees_invitation(fee_invitation_id, support_user)
 
         return invitation
 
