@@ -69,7 +69,7 @@ class TestNeurIPS2027Conference():
         assert submission_invitation.duedate == openreview.tools.datetime_millis(abstract_due_date)
 
         assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Submission_Fee_Payment') is None
-        assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Fee_Waiver') is None
+        assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Submission_Fee_Waiver') is None
 
     def test_submit_abstracts(self, openreview_client, helpers):
 
@@ -496,10 +496,10 @@ class TestNeurIPS2027Conference():
 
         submissions = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', sort='number:asc')
 
-        assert pc_client.get_all_notes(invitation=f'{venue_id}/-/Fee_Waiver') == []
+        assert pc_client.get_all_notes(invitation=f'{venue_id}/-/Submission_Fee_Waiver') == []
 
-        pc_client.post_note_edit(
-            invitation=f'{venue_id}/-/Fee_Waiver',
+        waiver_edit = pc_client.post_note_edit(
+            invitation=f'{venue_id}/-/Submission_Fee_Waiver',
             signatures=[venue_id],
             note=openreview.api.Note(
                 forum=submissions[3].id,
@@ -507,9 +507,9 @@ class TestNeurIPS2027Conference():
                 content={ 'comment': { 'value': 'Waived by the program chairs' } }
             )
         )
-        helpers.await_queue_edit(openreview_client, invitation=f'{venue_id}/-/Fee_Waiver', count=1)
+        helpers.await_queue_edit(openreview_client, edit_id=waiver_edit['id'])
 
-        waiver_notes = pc_client.get_all_notes(invitation=f'{venue_id}/-/Fee_Waiver')
+        waiver_notes = pc_client.get_all_notes(invitation=f'{venue_id}/-/Submission_Fee_Waiver')
         assert [(note.forum, note.signatures, note.content['comment']['value']) for note in waiver_notes] == [(submissions[3].id, [venue_id], 'Waived by the program chairs')]
         helpers.await_queue_edit(openreview_client, invitation=f'{venue_id}/Submission4/-/Submission_Fee_Payment', count=1)
 

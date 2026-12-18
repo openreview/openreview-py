@@ -302,9 +302,9 @@ class TestSubmissionFeeReversions():
             f'{venue_id}/Submission5/-/Submission_Fee_Payment',
             f'{venue_id}/Submission6/-/Submission_Fee_Payment'
         }
-        assert openreview_client.get_notes(invitation=f'{venue_id}/-/Fee_Waiver') == []
+        assert openreview_client.get_notes(invitation=f'{venue_id}/-/Submission_Fee_Waiver') == []
 
-        for number, amount in [(2, 2000), (3, 0)]:
+        for number in [2, 3]:
             pc_client.post_invitation_edit(
                 invitations=f'{venue_id}/-/Submission_Fee_Payment',
                 readers=[venue_id],
@@ -313,39 +313,47 @@ class TestSubmissionFeeReversions():
                 content={
                     'noteId': { 'value': submissions[number - 1].id },
                     'noteNumber': { 'value': number },
-                    'amount': { 'value': amount }
+                    'amount': { 'value': 2000 }
                 },
                 invitation=openreview.api.Invitation()
             )
 
-        waiver_edit = pc_client.post_note_edit(
-            invitation=f'{venue_id}/-/Fee_Waiver',
+        closing_date = openreview.tools.datetime_millis(datetime.datetime.now())
+        pc_client.post_invitation_edit(
+            invitations=f'{venue_id}/-/Edit',
+            readers=[venue_id],
+            writers=[venue_id],
             signatures=[venue_id],
-            note=openreview.api.Note(
-                forum=submissions[2].id,
-                replyto=submissions[2].id,
-                content={
-                    'qualifying_authors': { 'value': ['~AuthorThree_FeeReversion1'] },
-                    'countries': { 'value': ['ET'] }
-                }
+            invitation=openreview.api.Invitation(
+                id=f'{venue_id}/Submission3/-/Submission_Fee_Payment',
+                signatures=[venue_id],
+                duedate=closing_date,
+                expdate=closing_date,
+                content={ 'country_waiver': { 'value': ['ET'] } }
             )
         )
-        helpers.await_queue_edit(openreview_client, edit_id=waiver_edit['id'])
+
+        support_group_id = openreview_client.get_group('openreview.net/Support').id
+        openreview_client.post_invitation_edit(
+            invitations=f'{venue_id}/-/Edit',
+            signatures=[support_group_id],
+            invitation=openreview.api.Invitation(id=f'{venue_id}/-/Submission_Fee_Waiver', cdate=openreview.tools.datetime_millis(datetime.datetime.now()))
+        )
+        helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/-/Submission_Fee_Waiver-0-1', count=2)
         helpers.await_queue_edit(openreview_client, invitation=f'{venue_id}/Submission3/-/Submission_Fee_Payment', count=1)
 
         fee_step = pc_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment')
-        for number, amount, author_client in [(2, 2000, author_two_client), (3, 0, author_three_client)]:
-            fee_invitation = author_client.get_invitation(f'{venue_id}/Submission{number}/-/Submission_Fee_Payment')
-            assert fee_invitation.content['amount']['value'] == amount
-            assert fee_invitation.duedate == fee_step.edit['invitation']['duedate']
-            assert fee_invitation.expdate == fee_step.edit['invitation']['expdate']
+        fee_invitation = author_two_client.get_invitation(f'{venue_id}/Submission2/-/Submission_Fee_Payment')
+        assert (fee_invitation.content['amount']['value'], fee_invitation.duedate, fee_invitation.expdate) == (2000, fee_step.edit['invitation']['duedate'], fee_step.edit['invitation']['expdate'])
+        fee_invitation = pc_client.get_invitation(f'{venue_id}/Submission3/-/Submission_Fee_Payment')
+        assert (fee_invitation.content['amount']['value'], fee_invitation.duedate, fee_invitation.expdate) == (2000, closing_date, closing_date)
+        assert fee_invitation.content['country_waiver']['value'] == ['ET']
 
-        waivers = openreview_client.get_notes(invitation=f'{venue_id}/-/Fee_Waiver')
-        assert len(waivers) == 1
-        assert waivers[0].forum == submissions[2].id
-        assert waivers[0].content['countries']['value'] == ['ET']
-        assert waivers[0].content['qualifying_authors']['value'] == ['~AuthorThree_FeeReversion1']
+        assert openreview_client.get_notes(invitation=f'{venue_id}/-/Submission_Fee_Waiver') == []
 
+        payments = pc_client.get_payments(note=submissions[2].id)
+        assert [(payment.status, payment.amount) for payment in payments] == [('waived', 2000)]
+        assert payments[0].content['comment']['value'] == 'Every institution of every author is in a country with a fee of 0: ET.'
         assert [payment.status for payment in author_three_client.get_payments(note=submissions[2].id)] == ['waived']
         assert author_two_client.get_payments(note=submissions[1].id) == []
 
@@ -467,12 +475,18 @@ class TestSubmissionFeeReversions():
                 invitation=openreview.api.Invitation()
             )
 
-        fee_invitations = openreview_client.get_all_invitations(invitation=f'{venue_id}/-/Submission_Fee_Payment')
-        assert { invitation.id: (invitation.content['amount']['value'], invitation.duedate, invitation.expdate, invitation.ddate) for invitation in fee_invitations } == {
-            f'{venue_id}/Submission{number}/-/Submission_Fee_Payment': (0 if number == 3 else 2500, due_date, expiration_date, None) for number in range(1, 7)
+        now = openreview.tools.datetime_millis(datetime.datetime.now())
+        fee_invitations = openreview_client.get_all_invitations(invitation=f'{venue_id}/-/Submission_Fee_Payment', expired=True)
+        assert { invitation.id: (invitation.content['amount']['value'], invitation.duedate, invitation.expdate, invitation.ddate) for invitation in fee_invitations if invitation.id != f'{venue_id}/Submission3/-/Submission_Fee_Payment' } == {
+            f'{venue_id}/Submission{number}/-/Submission_Fee_Payment': (2500, due_date, expiration_date, None) for number in [1, 2, 4, 5, 6]
         }
+        fee_invitation = [invitation for invitation in fee_invitations if invitation.id == f'{venue_id}/Submission3/-/Submission_Fee_Payment'][0]
+        assert fee_invitation.content['amount']['value'] == 2500
+        assert fee_invitation.content['country_waiver']['value'] == ['ET']
+        assert fee_invitation.expdate <= now
+        assert not fee_invitation.ddate
 
-        assert len(openreview_client.get_notes(invitation=f'{venue_id}/-/Fee_Waiver')) == 1
+        assert openreview_client.get_notes(invitation=f'{venue_id}/-/Submission_Fee_Waiver') == []
 
     def test_extend_the_deadline_after_deleting_the_fee(self, openreview_client, helpers):
 
