@@ -28,6 +28,12 @@ def process(client, edit, invitation):
 
     journal.invitation_builder.expire_paper_invitations(submission)
 
+    ## papers submitted after the release_authors_on_rejection_start_date setting have their authors
+    ## released now; the authors and EICs of older papers can choose to release them, the
+    ## de-anonymization invitations are not created when the authors are already released
+    if journal.should_release_authors_on_rejection(submission):
+        journal.release_authors(submission)
+
     print('Enable Author deanonymize')
     journal.invitation_builder.set_note_authors_deanonymization_invitation(submission)
     journal.invitation_builder.set_note_eic_author_deanonymization_invitation(submission)

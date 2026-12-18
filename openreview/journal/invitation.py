@@ -6972,7 +6972,8 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
         self.save_super_invitation(self.journal.get_eic_author_deanonymization_id(), invitation_content, edit_content, invitation)
 
     def set_note_authors_deanonymization_invitation(self, note):
-        if self.journal.should_release_authors():
+        ## once the authors are released there is nothing left for the authors to choose
+        if self.journal.should_release_authors() and not self.journal.are_authors_released(note):
             return self.client.post_invitation_edit(invitations=self.journal.get_authors_deanonymization_id(),
                 content={ 
                     'noteId': { 'value': note.id }, 
@@ -6984,7 +6985,8 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             )
 
     def set_note_eic_author_deanonymization_invitation(self, note):
-        if self.journal.should_release_authors():
+        ## once the authors are released there is nothing left for the EICs to choose
+        if self.journal.should_release_authors() and not self.journal.are_authors_released(note):
             return self.client.post_invitation_edit(invitations=self.journal.get_eic_author_deanonymization_id(),
                     content={
                         'noteId': { 'value': note.id },
