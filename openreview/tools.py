@@ -2476,12 +2476,10 @@ def create_committee_member_invitations(client, submission, committee_id, anon_g
 
     The edit of each invitation gets ``noteId``, ``noteNumber`` and ``anonGroupId``, and each one of its other params,
     all of them required, gets the value of the content field of the super invitation with the same name, e.g. the
-    model of the chats. A super invitation without the value of one of its params is skipped. A member assigned
-    again to the same submission keeps their anonymous group, so their invitations exist already. The ones that are
-    not deleted are not posted again, so they keep what was changed in them, e.g. the model of a chat. The ones
-    deleted by :func:`delete_committee_member_invitations` are created again through their super invitation, whose
-    edits must be replacements, so they get what changed in it since they were deleted, e.g. the expiration date. Each of their params gets the value of their own content field with the same
-    name, if they have one, so they keep what was changed in them too.
+    model of the chats. A super invitation without the value of one of its params is skipped. The edits of the super
+    invitations must be replacements: a member assigned again to the same submission keeps their anonymous group, so
+    their invitations, e.g. the ones deleted by :func:`delete_committee_member_invitations`, are posted again with
+    what the super invitation has now, e.g. the expiration date and the model of a chat, not what they had.
 
     :param client: Client of the venue, that signs the edits
     :type client: openreview.api.OpenReviewClient
@@ -2513,35 +2511,19 @@ def create_committee_member_invitations(client, submission, committee_id, anon_g
         invitation for invitation in client.get_all_invitations(prefix=f'{committee_id}/-/', type='invitation', domain=venue_id)
         if invitation.is_active() and invitation.date_processes and has_member_params(invitation) and venue_can_sign(invitation)
     ]
-    if not invitations:
-        return
-
-    ## The invitations of the member, the expired and the deleted ones included, by super invitation
-    existing_invitations = {
-        invitation.invitations[0]: invitation
-        for invitation in client.get_all_invitations(prefix=f'{anon_group_id}/-/', expired=True, trash=True, domain=venue_id)
-        if invitation.invitations
-    }
-
     for invitation in invitations:
-        existing_invitation = existing_invitations.get(invitation.id)
-        if existing_invitation and not existing_invitation.ddate:
-            continue
-
         content = {
             'noteId': { 'value': submission.id },
             'noteNumber': { 'value': submission.number },
             'anonGroupId': { 'value': anon_group_id }
         }
-        ## The other params, all of them required, take the value of the content field with the same name of the
-        ## deleted invitation, if it has one, or else of the super invitation
+        ## The other params, all of them required, take the value of the content field with the same name of the super
+        ## invitation
         missing_params = []
         for name in invitation.edit.get('content', {}):
             if name in content:
                 continue
-            value = existing_invitation.get_content_value(name) if existing_invitation else None
-            if value is None:
-                value = invitation.get_content_value(name)
+            value = invitation.get_content_value(name)
             if value is None:
                 missing_params.append(name)
             content[name] = { 'value': value }

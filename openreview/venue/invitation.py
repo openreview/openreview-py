@@ -2456,7 +2456,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                             }
                         }
                     },
-                    # copied from this invitation by the date process, the chat keeps its own copy
+                    # copied from this invitation to every chat by the date process, which overrides a change of one chat
                     'llm_model': {
                         'value': {
                             'param': {
