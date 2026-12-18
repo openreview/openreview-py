@@ -185,10 +185,16 @@ class TestSubmissionFeeTruthTable():
             due_date=now + datetime.timedelta(weeks=2),
             exp_date=now + datetime.timedelta(weeks=2, minutes=30),
             amount=2000,
-            country_fees={}
+            country_fees={},
+            reminder_days=[]
         )
         venue.create_submission_fee_stage()
         helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/-/Submission_Fee_Payment-0-1', count=1)
+
+        fee_step = openreview_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment')
+        assert len(fee_step.date_processes) == 1
+        assert 'Authors are notified by email when the fee of their submission is paid or waived.' in fee_step.description
+        assert 'reminded' not in fee_step.description
 
         fee_invitations = openreview_client.get_all_invitations(invitation=f'{venue_id}/-/Submission_Fee_Payment')
         assert len(fee_invitations) == 18

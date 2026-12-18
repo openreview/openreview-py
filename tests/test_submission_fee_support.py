@@ -175,10 +175,15 @@ class TestSubmissionFeeSupport():
             due_date=now + datetime.timedelta(weeks=2),
             exp_date=now + datetime.timedelta(weeks=2, minutes=30),
             amount=2000,
-            country_fees={}
+            country_fees={},
+            reminder_days=[3, 10]
         )
         venue.create_submission_fee_stage()
         helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/-/Submission_Fee_Payment-0-1', count=1)
+
+        fee_step = openreview_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment')
+        assert fee_step.date_processes[1]['dates'] == ['#{4/edit/invitation/duedate} - 864000000', '#{4/edit/invitation/duedate} - 259200000']
+        assert 'Authors are reminded by email 10 days and 3 days before the due date while the fee of their submission is unpaid' in fee_step.description
 
         assert len(openreview_client.get_all_invitations(invitation=f'{venue_id}/-/Submission_Fee_Payment')) == 8
 

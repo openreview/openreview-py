@@ -221,6 +221,17 @@ class TestICML2027Conference():
         with pytest.raises(openreview.OpenReviewException, match=r'The fee of IN must be an integer from 0 to the full amount, 2000'):
             venue.create_submission_fee_stage()
 
+        venue.submission_fee_stage.country_fees = country_fees
+        venue.submission_fee_stage.reminder_days = [7, 0]
+        with pytest.raises(openreview.OpenReviewException, match=r'The reminder days must be a list of distinct positive integers'):
+            venue.create_submission_fee_stage()
+
+        venue.submission_fee_stage.reminder_days = [1, 1]
+        with pytest.raises(openreview.OpenReviewException, match=r'The reminder days must be a list of distinct positive integers'):
+            venue.create_submission_fee_stage()
+
+        venue.submission_fee_stage.reminder_days = [7, 1]
+
         assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Fee_Waiver') is None
         assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Payment_Revision') is None
         assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Submission_Fee_Payment') is None
@@ -257,6 +268,8 @@ class TestICML2027Conference():
         invitation = openreview_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment')
         assert invitation.domain == venue_id
         assert invitation.signatures == [venue_id]
+        assert invitation.date_processes[1]['dates'] == ['#{4/edit/invitation/duedate} - 604800000', '#{4/edit/invitation/duedate} - 86400000']
+        assert 'Authors are reminded by email 7 days and 1 day before the due date while the fee of their submission is unpaid' in invitation.description
         assert invitation.content['amount']['value'] == 2000
         assert invitation.content['currency']['value'] == 'USD'
         assert invitation.content['country_fees']['value'] == country_fees
