@@ -76,6 +76,7 @@ iso_639_1_languages = [
     "Welsh", "Western Frisian", "Wolof", "Xhosa", "Yiddish", "Yoruba", "Zhuang", "Zulu"
 ]
 
+
 arr_submission_content = {
     "title": {
         "order": 1,
@@ -99,7 +100,7 @@ arr_submission_content = {
     },
     "authorids": {
         "order": 3,
-        "description": "Search for the author profile by first, middle and last name or email address. If the profile is not found, you can add the author by completing first, middle, and last names as well as author email address.\n\n NEW IN OCTOBER 2026: ACL has adopted [sustainable reviewer policy](https://aclrollingreview.org/sustainable-reviewing-2026), which caps individual author submissions to 20 in a single ARR cycle (and no more than 5 as a first or joint-first author). All authors are also required to have complete and accurate OpenReview profiles. While it is possible to initially register a submission with email only, **all authors must have a valid and complete OpenReview account by day 8th after submission deadline at the latest, including ORCID and (for authors with prior publication history) DBLP / ACL Anthology links. Non-complying submissions will be desk rejected.** Malicious manipulation of account information is subject to publication ethics sanctions.",
+        "description": "Search for the author profile by first, middle and last name or email address. If the profile is not found, you can add the author by completing first, middle, and last names as well as author email address.\n\n NEW SINCE OCTOBER 2026: ACL has adopted [sustainable reviewer policy](https://aclrollingreview.org/sustainable-reviewing-2026), which caps individual author submissions to 20 in a single ARR cycle (and no more than 5 as a first or joint-first author). All authors are also required to have complete and accurate OpenReview profiles. While it is possible to initially register a submission with email only, **all authors must have a valid and complete OpenReview account within 48hours after submission deadline at the latest. The profiles must include ORCID and (for authors with prior publication history) DBLP / ACL Anthology links. Non-complying submissions will be desk rejected.** Malicious manipulation of account information is subject to publication ethics sanctions.",
         "value": {
             "param": {
                 "type": "profile{}",
@@ -109,7 +110,7 @@ arr_submission_content = {
     },
     "service_contributor": {
         "order": 4,
-        "description": "NEW IN OCTOBER 2026: ACL has adopted [sustainable reviewer policy](https://aclrollingreview.org/sustainable-reviewing-2026), which caps the submissions to the available reviewing capacity. Submissions without service capacity go into a lottery for whatever spare capacity remains. To be guaranteed reviewing, please provide the OpenReview ID of the designated service contributor, willing and qualified to review. Typically it is one of the authors, but other qualified individuals can also be nominated. See [here](https://aclrollingreview.org/qualifications) for qualification requirements for various service roles, as well as instructions for automated qualification checks and applying for manual verification. For the contributors auto-qualified via publication record, they must be qualified to review for the same track as at least one of the submissions they are vouching for. \n\n A single contributor can be nominated for at most 2 submissions (to reiterate, non-author qualified colleagues can be recruited when groups find themselves out of capacity). **The service contributors will receive a notification that they were nominated. They must confirm that they vouch for the quality of this submission, and file a registration form 48h after submission deadline at the latest, confirming that they will serve. By the same time, they must also have complete and accurate OpenReview profiles incl. ORCID, DBLP, Anthology links.** In case of any emergencies the designated service contributors must file an emergency declaration, providing a qualified and willing replacement. Otherwise any submissions they serve as contributors for, or are authors of, will be desk-rejected.\n\n Search for the contributor profile by first, middle and last name or email address.",
+        "description": "NEW SINCE OCTOBER 2026: ACL has adopted [sustainable reviewer policy](https://aclrollingreview.org/sustainable-reviewing-2026), which caps the submissions to the available reviewing capacity. Submissions without service capacity go into a lottery for whatever spare capacity remains. To be guaranteed reviewing, please provide the OpenReview ID of the designated service contributor, willing and qualified to review. Typically it is one of the authors, but other individuals can also be nominated, **as long as they are qualified for the track of the submission**. See [here](https://aclrollingreview.org/qualifications) for qualification requirements for various service roles, as well as instructions for automated qualification checks and applying for manual verification (by December 27 2026 at the latest for January 2027 review cycle). \n\n A single contributor can be nominated for at most 2 submissions. Within 48h after submission deadline at the latest, the contributors must (a) file a **registration form** at the latest, confirming the submissions for which they will serve, and that they vouch for the quality of submission, (b) have **complete and accurate OpenReview profiles**. This includes ORCID, DBLP, Anthology links. In case of any emergencies during review process, the designated service contributors must file an emergency declaration, providing a qualified and willing replacement (otherwise any submissions they serve as contributors for, or are authors of, will be **desk-rejected**).\n\n Search for the contributor profile by first, middle and last name or email address.",
         "value": {
             "param": { 
                 "type": "profile{}",
@@ -118,15 +119,16 @@ arr_submission_content = {
             }
         }
     },
-    "TLDR": {
+    "Scope": {
         "order": 5,
-        "description": "\"Too Long; Didn't Read\": a short sentence describing your paper",
+        "description": "Briefly summarize the **main** contribution of your paper, and how it advances NLP/CL (1-2 sentences). E.g.: new evidence for a theoretical problem X, new resource for a previously uncovered linguistic niche Y, advancing a NLP application such as QA/summarization. \n\n Out-of-scope submissions will be **desk rejected**, and this process wastes the time of both the authors and the service contributors. Please note that ACL is not a generic machine learning venue. Simply using LLMs for solving a non-NLP problem is not enough. Neither is proposing a method for computational methods, optimizations, security, etc., unless it is specifically shown to advance **computational processing of natural language**.",
         "value": {
             "param": {
-                "fieldName": "TL;DR",
+                "fieldName": "Scope",
                 "type": "string",
                 "minLength": 1,
-                "optional": True
+                "maxLength": 280,                
+                "optional": False
             }
         }
     },
@@ -155,6 +157,20 @@ arr_submission_content = {
             }
         }
     },
+    "source_files": {
+        "order": 8,
+        "description": "NEW: Please upload the source files for your submission as an archive file (including the main .tex, .sty, bibliography, and any media). These files will NOT be made visible to reviewers, but the chairs may use them for reference when they resolve cases flagged for desk rejection. The provided source files do *not* have to compile the way arxiv submissions do, but we will desk reject submissions where we find that the source files to not match the submissions in content. This field counts as part of metadata, and can be edited in the grace period of 48 hours after submission. The source files do not have to be anonymized (they will only be accessible to program chairs and editors). \\ We are aware that some community members prefer alternative markup systems such as typst. Unfortunately, we cannot officially support them, and in the future we will expect latex source submissions to support the automated checking pipeline. If you used an unofficial template in an alternative markup language, for January 2027 submissions please upload the source file in the markup language you used to prepare your submission, including bibliography. Note: the Word template has been officially discontinued in 2025.",
+        "value": {
+            "param": {
+                "type": "file",
+                "maxSize": 200,
+                "extensions": [
+                    "tgz",
+                    "zip"
+                ]               
+            }
+        }
+    },
     "paper_type": {
         "value": {
             "param": {
@@ -168,7 +184,7 @@ arr_submission_content = {
             }
         },
         "description": "Long or short. See the CFP for the requirements for long and short papers.",
-        "order": 8
+        "order": 9
     },
     "research_area": {
         "value": {
@@ -180,10 +196,10 @@ arr_submission_content = {
             }
         },
         "description": "Research Areas / Tracks. Select the most relevant research area / track for your paper. This will be used to inform the reviewer and area chair assignment.",
-        "order": 9
+        "order": 10
     },
     "research_area_keywords": {
-        "order": 10,
+        "order": 11,
         "description": "Area-specific keywords. Please provide a comma-separated list of keywords from this page: https://aclrollingreview.org/areas",
         "value": {
             "param": {
@@ -202,7 +218,7 @@ arr_submission_content = {
             }
         },
         "description": "Which of the following types of contributions does your paper make? This will inform the reviewers and meta-reviewer about what to look for in your work. If there are several, select the type of the primary contribution.",
-        "order": 11
+        "order": 12
     },
     "languages_studied": {
         "value": {
@@ -214,7 +230,7 @@ arr_submission_content = {
             }
         },
         "description": "Please select the **human languages** (not formal/programming languages!) studied in your submission. This form supports languages in the ISO 639-3 standard.",
-        "order": 12
+        "order": 13
     },
     "other_languages": {
         "value": {
@@ -223,8 +239,8 @@ arr_submission_content = {
                 "type": "string"
             }
         },
-        "description": "If a **human** language studied in your submission is not listed above, list it here. This does NOT refer to formal languages.",
-        "order": 13
+        "description": "If a **human** language studied in your submission is not listed above, list it here. This field does NOT refer to formal languages.",
+        "order": 14
     },
     "previous_URL": {
         "value": {
@@ -236,7 +252,7 @@ arr_submission_content = {
             }
         },
         "description": "[COMPULSORY IF THIS IS A RESUBMISSION]: Provide the URL of your previous submission to ACL Rolling Review (this URL will look like https://openreview.net/forum?id=<some string>). Make sure to only add the paper id and not other parameters after &. Submissions that do not acknowledge prior versions reviewed at ARR can be desk rejected (see ARR CFP: https://aclrollingreview.org/cfp#resubmission-policy).",
-        "order": 14
+        "order": 15
     },
     "explanation_of_revisions_PDF": {
         "value": {
@@ -250,7 +266,7 @@ arr_submission_content = {
             }
         },
         "description": "[COMPULSORY IF THIS IS A RESUBMISSION]: Upload a single PDF describing how you have changed your paper in response to your previous round of reviews. Note: this should NOT be a printout of your comments from the in-cycle author response period. This should be a new document that maintains anonymity and describes changes since your last submission. If any changes to the author list were made in the resubmission, do NOT include this information here. To facilitate the new automated format checking, it must only be submitted as a separate file (**not prepended to the main document**). See more details in the ARR CFP: https://aclrollingreview.org/cfp#resubmission-policy",
-        "order": 15
+        "order": 16
     },
     "justification_for_author_changes": {
         "value": {
@@ -261,7 +277,7 @@ arr_submission_content = {
             }
         },
         "description": "If there were any changes to the author list since the original submission, please justify it here. Do NOT include this information in the above explanation of revisions PDF, as this will be a breach of anonymity.",
-        "order": 16
+        "order": 17
     },
     "reassignment_request_area_chair": {
         "value": {
@@ -276,7 +292,7 @@ arr_submission_content = {
             }
         },
         "description": "Do you want your submission to go to a different area chair? If you want your submission to go to the same area chair and they are unavailable this cycle, you will be assigned a new area chair.",
-        "order": 17
+        "order": 18
     },
     "reassignment_request_reviewers": {
         "value": {
@@ -291,7 +307,7 @@ arr_submission_content = {
             }
         },
         "description": "Do you want your submission to go to a different set of reviewers? If you want your submission to go to the same set of reviewers and at least one are unavailable this cycle, you will be assigned new reviewers in their place.",
-        "order": 18
+        "order": 19
     },
     "justification_for_not_keeping_action_editor_or_reviewers": {
         "value": {
@@ -302,10 +318,10 @@ arr_submission_content = {
             }
         },
         "description": "Please specify reason for any reassignment request. Reasons may include clear lack of expertise in the area or dismissing the work without any concrete comments regarding correctness of the results or argumentation, limited perceived impact of the methods or findings, lack of clarity in exposition, or other valid criticisms. It is up to the discretion of the area chairs or editors in chief regarding whether to heed these requests.",
-        "order": 19
+        "order": 20
     },
     "concurrent_submissions": {
-        "order": 20,
+        "order": 21,
         "description": "If there are any related concurrent submissions from the same author(s) to the same ARR cycle or any other venue, you must disclose them. For each related submission, list its title, venue, and a brief description of how it is different from this submission. If the concurrent submission is to this ARR cycle, please also include its submission ID. Any concurrent submissions must also be discussed in the related work in the submission (see ARR cfp).",
         "value": {
             "param": {
@@ -331,7 +347,7 @@ arr_submission_content = {
             }
         },
         "description": "If you have any related concurrent submissions from the same author(s), please enclose **anonymized** pdf files here (as a.tgz or .zip archive).",
-        "order": 21
+        "order": 22
     },
     "software": {
         "value": {
@@ -346,7 +362,7 @@ arr_submission_content = {
             }
         },
         "description": "Each ARR submission can be accompanied by one .tgz or .zip archive containing software (max. 200MB).",
-        "order": 22
+        "order": 23
     },
     "data": {
         "value": {
@@ -361,7 +377,7 @@ arr_submission_content = {
             }
         },
         "description": "Each ARR submission can be accompanied by one .tgz or .zip archive containing data (max. 200MB).",
-        "order": 23
+        "order": 24
     },
     "preprint": {
         "value": {
@@ -376,7 +392,7 @@ arr_submission_content = {
             }
         },
         "description": "Would the authors like ARR to release a public anonymous pre-print of the submission?",
-        "order": 24
+        "order": 25
     },
     "preprint_status": {
         "value": {
@@ -392,7 +408,7 @@ arr_submission_content = {
             }
         },
         "description": "Is there are a publicly available non-anonymous preprints of this paper, or do you plan to release one? Note, all options for this question are permitted under the updated ACL preprint policy. We are collecting this information to help inform the review process. The last option is binding, i.e. you cannot change your mind later in the cycle. \n\n NB: this category is about the possibility of deanonymization, rather than any specific publication channel such as arXiv. So e.g. withdrawn publications from other conferences also count as preprints, as long as they reveal the authors' names.",
-        "order": 25
+        "order": 26
     },
     "existing_preprints": {
         "value": {
@@ -403,7 +419,7 @@ arr_submission_content = {
             }
         },
         "description": "If there are any publicly available non-anonymous preprints of this paper, please list them here (provide the URLs please).",
-        "order": 26
+        "order": 27
     },
     "preferred_venue": {
         "value": {
@@ -422,7 +438,7 @@ arr_submission_content = {
             }
         },
         "description": "If you have a venue that you are hoping to submit this paper to, please enter it here. You must enter the designated acronym from this list: https://aclrollingreview.org/dates. Note that entering a preferred venue is not a firm commitment to submit your paper to this venue, but it will help ARR and the venue chairs in planning, so we highly recommend filling in your current intentions. Please enter only your first choice.",
-        "order": 27
+        "order": 28
     },
     "visa_needs": {
         "value": {
@@ -437,7 +453,7 @@ arr_submission_content = {
             }
         },
         "description": "If this submission is successfully reviewed, committed and accepted to your target venue specified above, will the presenting author need a visa to attend the conference? This question is only to assist the program chairs with estimating the visa needs of the prospective participants.",
-        "order": 28
+        "order": 29
     },
     "country_of_origin": {
         "value": {
@@ -449,8 +465,23 @@ arr_submission_content = {
             }
         },
         "description": "If this submission is successfully reviewed, committed and accepted to your target venue specified above, and the presenting author would need a visa to attend, what is the country of their origin? This question is only to assist the program chairs with estimating the visa needs of the prospective participants. Please specify the country with the two-letter country code, e.g. 'CN' for China (https://en.wikipedia.org/wiki/List_of_ISO_3166_country_codes)",
-        "order": 29
+        "order": 30
     },
+    "REVAS_consent": {
+        "value": {
+            "param": {
+                "input": "radio",
+                "enum": [
+                    "Yes",
+                    "No"
+                    ],
+                    "optional": False,
+                    "type": "string"
+            }
+        },
+        "description": "Do you allow reviewers to upload your submission to REVAS tool, for the purpose of verifying the correctness of their review? This is experimental new functionality that supports checking that the criticisms are not addressed somewhere in the paper. No submission content will be stored by REVAS or any third parties after the end of review assistance session.",
+        "order": 31
+  },
     "consent_to_share_data": {
         "value": {
             "param": {
@@ -464,7 +495,7 @@ arr_submission_content = {
             }
         },
         "description": "I agree for the anonymized metadata associated with my submission to be included in a publicly available dataset. This dataset WILL include scores, anonymized paper and reviewer IDs that allow grouping the reviews by paper and by reviewer, as well as acceptance decisions and other numerical and categorical metadata. This dataset WILL NOT include any textual or uniquely attributable data like names, submission titles and texts, review texts, author responses, etc. Your decision to opt-in the data does not affect the reviewing of your submission in any way.",
-        "order": 30
+        "order": 32
     },
     "consent_to_share_submission_details": {
         "value": {
@@ -478,7 +509,7 @@ arr_submission_content = {
             }
         },
         "description": "Upon submitting this paper, authors agree to allow us to share their submission details (such as title, author names, and potentially abstract) with program committees from other conference venues for the purpose of verifying compliance with submission requirements.",
-        "order": 31
+        "order": 33
     },
     "author_submission_checklist": {
         "value": {
@@ -493,10 +524,10 @@ arr_submission_content = {
             }
         },
         "description": "On behalf of all authors, I confirm that this submission adheres to ARR requirements, and that **the responsible NLP checklist accompanying this submission will be completed 48h after submission deadline at the latest** (the checklist task is now separate, and it will appear in the author console after making a submission). I further confirm that **all authors are aware of the duty to have complete and accurate OpenReview profiles**, under penalty of desk rejection. The named **service contributor, if any, is aware of their duties and will complete the registration form 48h after submission deadline at the latest**. The form becomes available after a submission, so it is possible to fill it as soon as a submission is made, even if the submission file is not yet final.\n\n Note: to help the authors avoid desk rejections, we prepared a list of common submission problems to check for: https://aclrollingreview.org/authorchecklist",
-        "order": 32
+        "order": 34
     },
     "Association_for_Computational_Linguistics_-_Blind_Submission_License_Agreement": {
-        "order": 33,
+        "order": 35,
         "description": "Please read and decide whether to transfer the license to your blind submission draft and its associated peer reviewing data in the current and/or previous iterations of ARR.\n*** DISCLAIMER ***\nYour participation is strictly voluntary. By transferring this license you grant ACL the right to distribute your draft and associated peer reviews. In particular, we may include your draft with donated review texts and scores in research datasets. Please note, to attribute authors for their draft, the author names are explicitly listed along with the draft and its associated peer reviews. Only reviews for accepted papers will be eventually made publicly available. The reviewers have to agree to the release of the textual review data associated with your submission.\n\nThis Blind Submission License Agreement (\"Agreement\") is entered into between the Association for Computational Linguistics (\"ACL\") and the Authors listed in connection with Authors’ blind submission paper listed above (referred as \"Blind Submission Content\").\nIn exchange of adequate consideration, ACL and the Authors agree as follows:\n\nSection 1: Grant of License\nAfter the peer review process is concluded and upon acceptance of the paper, Authors grant ACL a worldwide, irrevocable, and royalty-free license to use the blind submission paper version and, if applicable, the associated amendment notes and author responses to reviewers’ inquiries  (referred as \"Content\"). The foregoing license grants ACL the right to reproduce, publish, distribute, prepare derivative work, and otherwise make use of the Content, and to sub-license the Content to the public according to terms of the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License.\nNotwithstanding the foregoing, the Parties acknowledge and agree that this Agreement does not transfer to ACL the ownership of any proprietary rights pertaining to the Content, and that the Authors retain their respective ownership in and to the Content.\n\nSection 2: Permission to Publish Peer Reviewers Content\nAfter the peer review process is concluded and upon acceptance of the paper, Authors have the option to grant ACL permission to publish peer reviewers content associated with the Content, which may include text, review form\nscores and metadata, charts, graphics, spreadsheets, and any other materials developed by peer reviewers in connection with the peer review process.\n\nSection 3: Attribution and Public Access License\nA. The Parties agree that for purpose of administering the public access license, ACL will be\nidentified as the licensor of the Content with the following copyright notice:\n\nCopyright © 2023 administered by the Association for Computational Linguistics (ACL) on behalf of the authors and content contributors. Content displayed on this webpage is made available under a Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License.\n\nB. The Parties understand and acknowledge that the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License is irrevocable once granted unless the licensee breaches the public access license terms.\n\nSection 4: Effective Date\nThe grant of license pursuant to Section 1 and permission to publish peer reviewers content pursuant to Section 2 becomes effective in the event Authors’ blind submission paper has passed through this ACL Rolling Review cycle's peer review process and the cycle has ended; the end of a cycle is marked by the fact that authors received both the assigned peer review reports and the final meta-review report for this submission.\n\nSection 5: Warranty\nAuthors represent and warrant that the Content is Authors’ original work and does not infringe on the proprietary rights of others. Authors further warrant that they have\nobtained all necessary permissions from any persons or organizations whose materials are included in the Content, and that the Content includes appropriate citations that give credit to the original sources.\n\nSection 6: Legal Relationship\nThe Parties agree that this Agreement is not intended to create any joint venture, partnership, or agency relationship of any kind; and both agree not to contract any obligations in the name of the other.\n\nBy selecting 'On behalf of all authors, I agree' below, I confirm that all Authors have agreed to the above terms and that I am authorized to execute this Agreement on their behalf. Optionally, if you wish to transfer the license to the peer reviewing and blind submission data of all previous versions of this paper submitted to ARR, please select 'On behalf of all authors, I agree for all previous versions of this submission'.",
         "value": {
             "param": {
@@ -513,6 +544,7 @@ arr_submission_content = {
         }
     }
 }
+
 
 responsible_nlp_checklist = {
    "A1_potential_risks": {
@@ -1079,7 +1111,9 @@ hide_fields = [
     "service_contributor"
     "Association_for_Computational_Linguistics_-_Blind_Submission_License_Agreement",
     "concurrent_submissions",
-    "concurrent_submissions_files"
+    "concurrent_submissions_files",
+    "REVAS_consent",
+    "source_files"
 ]
 
 hide_fields_from_public = [
@@ -1104,7 +1138,9 @@ hide_fields_from_public = [
     "preprint_status",
     "service_contributor",
     "concurrent_submissions",
-    "concurrent_submissions_files"    
+    "concurrent_submissions_files",
+    "REVAS_consent"    
+    "source_files"
     # "A1_potential_risks",
     # "A1_elaboration",
     # "B_use_or_create_scientific_artifacts",
