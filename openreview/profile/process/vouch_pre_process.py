@@ -36,8 +36,11 @@ def process(client, tag, invitation):
         raise openreview.OpenReviewException('You are not allowed to vouch for another user: your profile must be active.')
 
     ## The voucher must not have been activated through a vouch themselves
+    support_group_id = invitation.id.split('/-/')[0]
     voucher_vouched_tags = client.get_tags(invitation=invitation.id, profile=voucher_id)
-    if voucher_vouched_tags:
+    voucher_states = client.get_profile_assertions(profile_id=voucher_profile.id, invitation=f'{support_group_id}/-/Profile_State')
+    activated_by_vouch = any(((state.content or {}).get('reason') or {}).get('value', '').startswith('Activated by a vouch from ') for state in voucher_states)
+    if voucher_vouched_tags or activated_by_vouch:
         raise openreview.OpenReviewException('You are not allowed to vouch for another user: your profile was activated by a vouch.')
 
     ## The voucher must have a confirmed institutional email
@@ -77,17 +80,20 @@ def process(client, tag, invitation):
     month_limit = invitation_content.get('monthLimit', {}).get('value', 5)
     lifetime_limit = invitation_content.get('lifetimeLimit', {}).get('value', 20)
 
-    ## Fetch the voucher's existing vouches once (capped just above the lifetime limit) and
-    ## count against both quotas in memory. We count by tcdate (true creation date) rather
+    ## Fetch the voucher's existing vouches once, tags and vouch assertions alike, and count
+    ## against both quotas in memory. We count by tcdate (true creation date) rather
     ## than tmdate so a vouch that is edited later — e.g. re-posted by a profile name-removal
     ## cascade — still counts toward the month it was originally created in, not the month of
     ## the edit.
     voucher_vouches = client.get_tags(invitation=invitation.id, signature=voucher_id, limit=lifetime_limit + 1)
+    vouch_dates = [tag.tcdate for tag in voucher_vouches]
+    signed_assertions = client.get_profile_assertions(domain=invitation.domain, signatures=[voucher_id])
+    vouch_dates += [assertion.tcdate for assertion in signed_assertions if assertion.invitation.startswith(f'{support_group_id}/Vouch_Request') and assertion.invitation.endswith('/-/Vouch_Verification')]
 
-    if len(voucher_vouches) >= lifetime_limit:
+    if len(vouch_dates) >= lifetime_limit:
         raise openreview.OpenReviewException(f'You are not allowed to vouch for more than {lifetime_limit} users.')
 
     one_month_ago = openreview.tools.datetime_millis(datetime.datetime.now() - datetime.timedelta(days=30))
-    recent_vouches = [tag for tag in voucher_vouches if tag.tcdate and tag.tcdate >= one_month_ago]
+    recent_vouches = [date for date in vouch_dates if date and date >= one_month_ago]
     if len(recent_vouches) >= month_limit:
         raise openreview.OpenReviewException(f'You are not allowed to vouch for more than {month_limit} users per month.')
