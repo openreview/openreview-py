@@ -323,17 +323,17 @@ class TestICML2027Conference():
                 assert payment_invitation.duedate == payment_due_date
                 assert payment_invitation.expdate == payment_expiration_date
                 assert 'country_waiver' not in payment_invitation.content
-            assert payment_invitation.content['currency']['value'] == 'USD'
+            assert 'amount' not in payment_invitation.content and 'currency' not in payment_invitation.content
             assert payment_invitation.content['terms']['value'] == 'I agree to the [OpenReview Terms of Use](https://openreview.net/legal/terms) and understand that submission fees are non-refundable.'
             assert payment_invitation.edit['signature'] == { 'param': { 'const': support_group_id } }
             assert payment_invitation.edit['payment']['note'] == submission.id
-            assert payment_invitation.edit['payment']['amount'] == { 'param': { 'minimum': 0 } }
+            assert payment_invitation.edit['payment']['amount'] == [2000, 2000, 1000][submission.number - 1]
             assert payment_invitation.edit['payment']['currency'] == 'USD'
             assert payment_invitation.edit['payment']['readers'] == [venue_id, f'{venue_id}/Submission{submission.number}/Authors', support_group_id]
             assert list(payment_invitation.edit['payment']['content'].keys()) == ['comment']
             assert payment_invitation.edit['payment']['content']['comment']['readers'] == [venue_id, support_group_id]
 
-        assert [openreview_client.get_invitation(f'{venue_id}/Submission{number}/-/Submission_Fee_Payment').content['amount']['value'] for number in [1, 2, 3]] == [2000, 2000, 1000]
+        assert [openreview_client.get_invitation(f'{venue_id}/Submission{number}/-/Submission_Fee_Payment').edit['payment']['amount'] for number in [1, 2, 3]] == [2000, 2000, 1000]
 
         assert [message['content']['subject'] for message in openreview_client.get_messages(to='authorone@icml2027.cc') if message['content']['subject'].startswith('[ICML 2027]') and 'submission fee' in message['content']['subject']] == []
 
@@ -343,7 +343,7 @@ class TestICML2027Conference():
 
         ## authors can see the fee of their submission only
         author_one_client = openreview.api.OpenReviewClient(username='authorone@icml2027.cc', password=helpers.strong_password)
-        assert author_one_client.get_invitation(f'{venue_id}/Submission1/-/Submission_Fee_Payment').content['amount']['value'] == 2000
+        assert author_one_client.get_invitation(f'{venue_id}/Submission1/-/Submission_Fee_Payment').edit['payment']['amount'] == 2000
         with pytest.raises(openreview.OpenReviewException, match=r'Forbidden|NotFound|cannot read'):
             author_one_client.get_invitation(f'{venue_id}/Submission3/-/Submission_Fee_Payment')
 
@@ -772,7 +772,7 @@ Please note that responding to this email will direct your reply to icml2027.pro
                 assert payment_invitation.expdate == new_expiration_date
             assert payment_invitation.edit['signature'] == { 'param': { 'const': support_group_id } }
 
-        assert [openreview_client.get_invitation(f'{venue_id}/Submission{number}/-/Submission_Fee_Payment').content['amount']['value'] for number in [1, 2, 3]] == [2000, 2000, 1000]
+        assert [openreview_client.get_invitation(f'{venue_id}/Submission{number}/-/Submission_Fee_Payment').edit['payment']['amount'] for number in [1, 2, 3]] == [2000, 2000, 1000]
         assert len(pc_client.get_all_notes(invitation=f'{venue_id}/-/Submission_Fee_Waiver')) == 1
 
         with pytest.raises(openreview.OpenReviewException, match=r'already settled'):
@@ -849,7 +849,7 @@ Please note that responding to this email will direct your reply to icml2027.pro
         helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/-/Submission_Fee_Payment-0-1', count=5)
 
         assert openreview_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment').content['country_fees']['value'] == { 'ET': 0, 'IN': 500 }
-        assert [openreview_client.get_invitation(f'{venue_id}/Submission{number}/-/Submission_Fee_Payment').content['amount']['value'] for number in [1, 2, 3]] == [2000, 2000, 500]
+        assert [openreview_client.get_invitation(f'{venue_id}/Submission{number}/-/Submission_Fee_Payment').edit['payment']['amount'] for number in [1, 2, 3]] == [2000, 2000, 500]
 
         assert sorted([(p.status, p.amount) for p in pc_client.get_payments(note=submissions[2].id)]) == [('expired', 1000), ('waived', 1000)]
         assert len(pc_client.get_all_notes(invitation=f'{venue_id}/-/Submission_Fee_Waiver')) == 1
@@ -869,7 +869,7 @@ Please note that responding to this email will direct your reply to icml2027.pro
         helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/-/Submission_Fee_Payment-0-1', count=6)
 
         assert openreview_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment').get_content_value('country_fees') is None
-        assert [openreview_client.get_invitation(f'{venue_id}/Submission{number}/-/Submission_Fee_Payment').content['amount']['value'] for number in [1, 2, 3]] == [2000, 2000, 2000]
+        assert [openreview_client.get_invitation(f'{venue_id}/Submission{number}/-/Submission_Fee_Payment').edit['payment']['amount'] for number in [1, 2, 3]] == [2000, 2000, 2000]
         assert [(p.status, p.amount) for p in pc_client.get_payments(note=submissions[1].id)] == [('waived', 2000)]
 
     def test_committee_cannot_see_payments(self, openreview_client, helpers):

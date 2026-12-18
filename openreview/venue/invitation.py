@@ -1170,12 +1170,6 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
     exec(script, funcs)
     funcs['process_update'](client, payment, invitation, existing_payment)''',
                     'content': {
-                        'amount': {
-                            'value': '${4/content/amount/value}'
-                        },
-                        'currency': {
-                            'value': currency
-                        },
                         'terms': {
                             'value': 'I agree to the [OpenReview Terms of Use](https://openreview.net/legal/terms) and understand that submission fees are non-refundable.'
                         }
@@ -1186,7 +1180,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                         'writers': [support_user],
                         'payment': {
                             'note': '${4/content/noteId/value}',
-                            'amount': { 'param': { 'minimum': 0 } },
+                            'amount': '${4/content/amount/value}',
                             'currency': currency,
                             'status': { 'param': { 'enum': ['pending', 'waived'] } },
                             'signature': { 'param': { 'regex': f'~.*|{support_user}' } },

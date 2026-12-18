@@ -28,8 +28,8 @@ def process(client, edit, invitation):
         signature=support_group_id,
         payment=openreview.api.Payment(
             note=submission_id,
-            amount=fee_invitation.get_content_value('amount'),
-            currency=fee_invitation.get_content_value('currency'),
+            amount=fee_invitation.edit['payment']['amount'],
+            currency=fee_invitation.edit['payment']['currency'],
             status='waived',
             signature=support_group_id,
             content={

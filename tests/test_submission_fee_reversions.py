@@ -253,7 +253,7 @@ class TestSubmissionFeeReversions():
         helpers.await_queue_edit(openreview_client, edit_id=f'{venue_id}/-/Submission_Fee_Payment-0-1', count=2)
 
         fee_invitations = openreview_client.get_all_invitations(invitation=f'{venue_id}/-/Submission_Fee_Payment')
-        assert { invitation.id: invitation.content['amount']['value'] for invitation in fee_invitations } == {
+        assert { invitation.id: invitation.edit['payment']['amount'] for invitation in fee_invitations } == {
             f'{venue_id}/Submission1/-/Submission_Fee_Payment': 2000,
             f'{venue_id}/Submission4/-/Submission_Fee_Payment': 2000,
             f'{venue_id}/Submission5/-/Submission_Fee_Payment': 2000,
@@ -344,9 +344,9 @@ class TestSubmissionFeeReversions():
 
         fee_step = pc_client.get_invitation(f'{venue_id}/-/Submission_Fee_Payment')
         fee_invitation = author_two_client.get_invitation(f'{venue_id}/Submission2/-/Submission_Fee_Payment')
-        assert (fee_invitation.content['amount']['value'], fee_invitation.duedate, fee_invitation.expdate) == (2000, fee_step.edit['invitation']['duedate'], fee_step.edit['invitation']['expdate'])
+        assert (fee_invitation.edit['payment']['amount'], fee_invitation.duedate, fee_invitation.expdate) == (2000, fee_step.edit['invitation']['duedate'], fee_step.edit['invitation']['expdate'])
         fee_invitation = pc_client.get_invitation(f'{venue_id}/Submission3/-/Submission_Fee_Payment')
-        assert (fee_invitation.content['amount']['value'], fee_invitation.duedate, fee_invitation.expdate) == (2000, closing_date, closing_date)
+        assert (fee_invitation.edit['payment']['amount'], fee_invitation.duedate, fee_invitation.expdate) == (2000, closing_date, closing_date)
         assert fee_invitation.content['country_waiver']['value'] == ['ET']
 
         assert openreview_client.get_notes(invitation=f'{venue_id}/-/Submission_Fee_Waiver') == []
@@ -455,7 +455,7 @@ class TestSubmissionFeeReversions():
         helpers.await_queue_edit(openreview_client, invitation=f'{venue_id}/Submission5/-/Desk_Rejection_Reversion')
 
         withdrawn_fee_invitation = openreview_client.get_invitation(f'{venue_id}/Submission4/-/Submission_Fee_Payment')
-        assert (withdrawn_fee_invitation.content['amount']['value'], withdrawn_fee_invitation.duedate, withdrawn_fee_invitation.expdate, withdrawn_fee_invitation.ddate) == (2000, fee_step.edit['invitation']['duedate'], fee_step.edit['invitation']['expdate'], None)
+        assert (withdrawn_fee_invitation.edit['payment']['amount'], withdrawn_fee_invitation.duedate, withdrawn_fee_invitation.expdate, withdrawn_fee_invitation.ddate) == (2000, fee_step.edit['invitation']['duedate'], fee_step.edit['invitation']['expdate'], None)
         desk_rejected_fee_invitation = openreview_client.get_invitation(f'{venue_id}/Submission5/-/Submission_Fee_Payment')
         assert desk_rejected_fee_invitation.ddate
         assert desk_rejected_fee_invitation.expdate == closing_date
@@ -477,11 +477,11 @@ class TestSubmissionFeeReversions():
 
         now = openreview.tools.datetime_millis(datetime.datetime.now())
         fee_invitations = openreview_client.get_all_invitations(invitation=f'{venue_id}/-/Submission_Fee_Payment', expired=True)
-        assert { invitation.id: (invitation.content['amount']['value'], invitation.duedate, invitation.expdate, invitation.ddate) for invitation in fee_invitations if invitation.id != f'{venue_id}/Submission3/-/Submission_Fee_Payment' } == {
+        assert { invitation.id: (invitation.edit['payment']['amount'], invitation.duedate, invitation.expdate, invitation.ddate) for invitation in fee_invitations if invitation.id != f'{venue_id}/Submission3/-/Submission_Fee_Payment' } == {
             f'{venue_id}/Submission{number}/-/Submission_Fee_Payment': (2500, due_date, expiration_date, None) for number in [1, 2, 4, 5, 6]
         }
         fee_invitation = [invitation for invitation in fee_invitations if invitation.id == f'{venue_id}/Submission3/-/Submission_Fee_Payment'][0]
-        assert fee_invitation.content['amount']['value'] == 2500
+        assert fee_invitation.edit['payment']['amount'] == 2500
         assert fee_invitation.content['country_waiver']['value'] == ['ET']
         assert fee_invitation.expdate <= now
         assert not fee_invitation.ddate

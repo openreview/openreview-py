@@ -347,8 +347,8 @@ class TestSubmissionFeeSupport():
                 signature=support_group_id,
                 payment=Payment(
                     note=submissions[number - 1].id,
-                    amount=fee_invitation.content['amount']['value'],
-                    currency=fee_invitation.content['currency']['value'],
+                    amount=fee_invitation.edit['payment']['amount'],
+                    currency=fee_invitation.edit['payment']['currency'],
                     status='waived',
                     signature=support_group_id,
                     content={

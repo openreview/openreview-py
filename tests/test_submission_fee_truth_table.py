@@ -198,7 +198,7 @@ class TestSubmissionFeeTruthTable():
 
         fee_invitations = openreview_client.get_all_invitations(invitation=f'{venue_id}/-/Submission_Fee_Payment')
         assert len(fee_invitations) == 18
-        assert all(fee_invitation.content['amount']['value'] == 2000 for fee_invitation in fee_invitations)
+        assert all(fee_invitation.edit['payment']['amount'] == 2000 for fee_invitation in fee_invitations)
 
         withdrawal_invitation = pc_client.get_invitation(f'{venue_id}/-/Withdrawal')
         edit = pc_client.post_invitation_edit(
