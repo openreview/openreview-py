@@ -2756,7 +2756,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                             }
                         }
                     },
-                    # copied from this invitation by the date process, the chat keeps its own copy
+                    # copied from this invitation to every chat by the date process, which overrides a change of one chat
                     'llm_model': {
                         'value': {
                             'param': {
@@ -3466,7 +3466,11 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         else:
             expdate = submission_stage.exp_date
         cdate = tools.datetime_millis(expdate) if expdate else None
-        exp_date = tools.datetime_millis(self.venue.submission_stage.due_date + datetime.timedelta(days = 90)) if self.venue.submission_stage.due_date else None
+        # Desk rejection opens after the last submission deadline (the full submission deadline when there is one), so the
+        # 90-day window has to start from that same deadline: counting from the abstract deadline would give an error 
+        # whenever the full submission deadline is more than 90 days after the abstract deadline.
+        last_due_date = submission_stage.second_due_date or submission_stage.due_date
+        exp_date = tools.datetime_millis(last_due_date + datetime.timedelta(days = 90)) if last_due_date else None
 
         content = deepcopy(default_content.desk_reject_v2)
 
