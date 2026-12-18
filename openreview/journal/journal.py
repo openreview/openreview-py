@@ -560,6 +560,12 @@ class Journal(object):
         if self.are_reviews_released_on_decision() and not self.should_skip_official_recommendation():
             raise openreview.OpenReviewException('The review_release setting decision_posted requires skip_official_recommendation, the official recommendation stage needs the reviews to be released')
 
+        ## the fields can be default or additional submission fields, but the setting must be a list: a single
+        ## field name given as a string would otherwise be read one character at a time and remove nothing
+        revision_fields_only_if_submitted = self.get_revision_fields_only_if_submitted()
+        if not isinstance(revision_fields_only_if_submitted, list):
+            raise openreview.OpenReviewException(f'Invalid revision_fields_only_if_submitted setting: {revision_fields_only_if_submitted}. It must be a list of field names.')
+
         if not self.secret_key:
             ## create the secret key the first time the journal is set up; it is stored
             ## in the venue group content by the group builder, never edited and only
@@ -936,6 +942,9 @@ class Journal(object):
 
     def get_submission_additional_fields(self):
         return self.settings.get('submission_additional_fields', {})
+
+    def get_revision_fields_only_if_submitted(self):
+        return self.settings.get('revision_fields_only_if_submitted', [])
 
     def get_review_additional_fields(self):
         return self.settings.get('review_additional_fields', {})

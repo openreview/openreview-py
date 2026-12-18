@@ -5335,15 +5335,39 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
 
     def set_note_revision_invitation(self, note):
 
-        return self.client.post_invitation_edit(invitations=self.journal.get_revision_id(),
-            content={ 
-                'noteId': { 'value': note.id }, 
+        edit = self.client.post_invitation_edit(invitations=self.journal.get_revision_id(),
+            content={
+                'noteId': { 'value': note.id },
                 'noteNumber': { 'value': note.number }
             },
             readers=[self.journal.venue_id],
             writers=[self.journal.venue_id],
             signatures=[self.journal.venue_id]
-        )        
+        )
+        self.remove_unsubmitted_revision_fields(self.journal.get_revision_id(number=note.number), note)
+        return edit
+
+    def remove_unsubmitted_revision_fields(self, invitation_id, note):
+        ## Fields added to the submission form after a paper was submitted are only asked again in its
+        ## revision forms when the submission has them, so authors of older papers are not asked to add them.
+        missing_fields = [field for field in self.journal.get_revision_fields_only_if_submitted() if field not in note.content]
+        if not missing_fields:
+            return
+
+        venue_id = self.journal.venue_id
+        return self.client.post_invitation_edit(invitations=self.journal.get_meta_invitation_id(),
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            invitation=Invitation(
+                id=invitation_id,
+                edit={
+                    'note': {
+                        'content': { field: { 'delete': True } for field in missing_fields }
+                    }
+                }
+            )
+        )
 
     def release_submission_history(self, note):
 
@@ -6477,9 +6501,9 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
         self.save_super_invitation(self.journal.get_camera_ready_revision_id(), invitation_content, edit_content, invitation)
 
     def set_note_camera_ready_revision_invitation(self, note, duedate):
-        return self.client.post_invitation_edit(invitations=self.journal.get_camera_ready_revision_id(),
-            content={ 
-                'noteId': { 'value': note.id }, 
+        edit = self.client.post_invitation_edit(invitations=self.journal.get_camera_ready_revision_id(),
+            content={
+                'noteId': { 'value': note.id },
                 'noteNumber': { 'value': note.number },
                 'duedate': { 'value': openreview.tools.datetime_millis(duedate)}
             },
@@ -6487,6 +6511,8 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             writers=[self.journal.venue_id],
             signatures=[self.journal.venue_id]
         )
+        self.remove_unsubmitted_revision_fields(self.journal.get_camera_ready_revision_id(number=note.number), note)
+        return edit
 
     def set_camera_ready_verification_invitation(self):
         venue_id = self.journal.venue_id
@@ -6800,15 +6826,17 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
         self.save_super_invitation(self.journal.get_eic_revision_id(), invitation_content, edit_content, invitation)
 
     def set_note_eic_revision_invitation(self, note):
-        return self.client.post_invitation_edit(invitations=self.journal.get_eic_revision_id(),
-            content={ 
-                'noteId': { 'value': note.id }, 
+        edit = self.client.post_invitation_edit(invitations=self.journal.get_eic_revision_id(),
+            content={
+                'noteId': { 'value': note.id },
                 'noteNumber': { 'value': note.number }
             },
             readers=[self.journal.venue_id],
             writers=[self.journal.venue_id],
             signatures=[self.journal.venue_id]
         )
+        self.remove_unsubmitted_revision_fields(self.journal.get_eic_revision_id(number=note.number), note)
+        return edit
 
     def set_authors_deanonymization_invitation(self):
         venue_id = self.journal.venue_id
