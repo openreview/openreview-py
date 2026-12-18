@@ -348,7 +348,7 @@ class TestWebConfTracks():
             header = selenium.find_element(By.ID, 'header')
             assert 'Reviewer Assignment Browser:' in header.text
 
-            href = header.find_element(By.ID, 'edge_browser_url').get_attribute('href')
+            href = header.find_element(By.PARTIAL_LINK_TEXT, 'Reviewer Assignments').get_attribute('href')
             assert f'start={VENUE_ID}/{ac_role}/-/Assignment,tail:~{track}AC_WebConf1' in href
             assert f'traverse={VENUE_ID}/{track}_Reviewers/-/Assignment' in href
 

@@ -379,7 +379,7 @@ Do not include images, HTML or links in your answers, they are shown as plain te
     if not api_key or not base_url or not prompt:
         raise openreview.OpenReviewException('The LLM key, URL or prompt is missing, set them with the LLM_Interaction/Settings invitation')
 
-    # the chat's own model and token limit, copied from the super invitation when the chat was created
+    # the model and the token limit of the chat, copied from the super invitation by its date process
     model = invitation.get_content_value('llm_model') or super_invitation.get_content_value('llm_model', 'claude-sonnet-4-6')
     token_limit = invitation.get_content_value('llm_token_limit')
     if token_limit is None:
