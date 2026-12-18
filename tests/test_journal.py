@@ -9,6 +9,7 @@ import re
 from string import ascii_lowercase as alc
 from openreview.api import OpenReviewClient
 from openreview.api import Note
+from openreview.api import Payment
 from openreview.journal import Journal
 from openreview.journal import JournalRequest
 from selenium.webdriver.common.by import By
@@ -377,7 +378,8 @@ class TestJournal():
                                 'Weakly Recommend': 3,
                                 'Weakly Oppose': 2,
                                 'Strongly Oppose': 1
-                            }
+                            },
+                            'submission_fee': 2000
                         }
                     }
                 }
@@ -686,6 +688,122 @@ class TestJournal():
         messages = openreview_client.get_messages(to = 'test@mail.com', subject = '[TMLR] New submission to TMLR: Paper title')
         assert len(messages) == 0
 
+        ## TMLR charges a submission fee, so the submission gets a payment invitation for its authors, signed by support
+        support_group_id = 'openreview.net/Support'
+        payment_invitation_id = f'{venue_id}/Paper1/-/Submission_Fee_Payment'
+
+        payment_invitation = openreview_client.get_invitation(payment_invitation_id)
+        assert payment_invitation.invitations == [f'{venue_id}/-/Submission_Fee_Payment']
+        assert payment_invitation.readers == [venue_id, f'{venue_id}/Paper1/Authors', support_group_id]
+        assert payment_invitation.invitees == [venue_id, f'{venue_id}/Paper1/Authors', support_group_id]
+        assert payment_invitation.duedate
+        assert not payment_invitation.expdate
+        assert payment_invitation.content['amount']['value'] == 2000
+        assert payment_invitation.content['currency']['value'] == 'USD'
+
+        ## only the authors of the submission can pay its fee, nobody else can even see it
+        with pytest.raises(openreview.OpenReviewException, match=r'does not have permission to see Invitation'):
+            peter_client.checkout_payment(invitation=payment_invitation_id, payment=Payment(note=note_id_1))
+
+        ## authors never post a payment directly, they pay through checkout
+        with pytest.raises(openreview.OpenReviewException, match=r'does not have permission'):
+            test_client.post_payment_edit(
+                invitation=payment_invitation_id,
+                signature='~SomeFirstName_User1',
+                payment=Payment(note=note_id_1, amount=2000, currency='USD', status='paid', signature='~SomeFirstName_User1')
+            )
+
+        ## the author starts a checkout: the payment is pending until the gateway confirms it, and the amount comes from the invitation
+        checkout = test_client.checkout_payment(invitation=payment_invitation_id, payment=Payment(note=note_id_1))
+        assert 'fake-gateway.test' in checkout['url']
+        assert checkout['paymentId']
+        helpers.await_queue_edit(openreview_client, edit_id=checkout['paymentId'], count=1)
+
+        payments = test_client.get_payments(note=note_id_1)
+        assert len(payments) == 1
+        assert payments[0].id == checkout['paymentId']
+        assert payments[0].status == 'pending'
+        assert payments[0].amount == 2000
+        assert payments[0].currency == 'USD'
+        assert payments[0].signature == '~SomeFirstName_User1'
+        assert payments[0].invitations[0] == payment_invitation_id
+        assert payments[0].readers == [venue_id, f'{venue_id}/Paper1/Authors', support_group_id]
+
+        ## a pending payment does not run the paid steps yet
+        assert not openreview_client.get_messages(subject='[TMLR] The submission fee has been paid for submission number 1')
+
+        ## the gateway confirms the payment: support records it as paid through the venue meta invitation
+        gateway_confirmation = openreview_client.post_payment_edit(
+            invitation=f'{venue_id}/-/Edit',
+            signature=support_group_id,
+            readers=payments[0].readers,
+            payment=Payment(id=payments[0].id, status='paid')
+        )
+        assert gateway_confirmation['payment']['status'] == 'paid'
+        helpers.await_queue_edit(openreview_client, edit_id=payments[0].id, count=2)
+
+        ## the process ran twice for this payment, once when it was pending and once when it was paid:
+        ## only the paid run requests the expertise that was held back at submission time
+        process_logs = openreview_client.get_process_logs(id=payments[0].id)
+        assert len(process_logs) == 2
+        assert all(process_log['status'] == 'ok' for process_log in process_logs)
+        expertise_logs = [process_log for process_log in process_logs if 'Requested expertise for submission 1' in '\n'.join(process_log['log'])]
+        assert len(expertise_logs) == 1
+
+        payment = test_client.get_payments(id=payments[0].id)[0]
+        assert payment.status == 'paid'
+        assert payment.amount == 2000
+        assert payment.signature == '~SomeFirstName_User1'
+        assert payment.invitations == [payment_invitation_id, f'{venue_id}/-/Edit']
+
+        messages = openreview_client.get_messages(to='test@mail.com', subject='[TMLR] The submission fee has been paid for submission number 1')
+        assert len(messages) == 1
+        assert messages[0]['content']['text'] == f'''Hi SomeFirstName User,
+
+The submission fee of your submission to TMLR has been paid. No further payment is due for this submission.
+
+Submission Number: 1
+
+Title: Paper title
+
+Amount: 20.00 USD
+
+Paid by: SomeFirstName User
+
+Submission fees are non-refundable.
+
+To view your submission, click here: https://openreview.net/forum?id={note_id_1}
+
+Please note that responding to this email will direct your reply to tmlr@jmlr.org.
+'''
+        ## every author of the submission is told, not only the one who paid
+        assert len(openreview_client.get_messages(to='melissa@maileight.com', subject='[TMLR] The submission fee has been paid for submission number 1')) == 1
+
+        ## a paid fee can not be paid again
+        with pytest.raises(openreview.OpenReviewException, match=r'already settled'):
+            test_client.checkout_payment(invitation=payment_invitation_id, payment=Payment(note=note_id_1))
+
+        ## the payment is disputed and then settled again as paid: the process runs for both edits, but a payment
+        ## that was already paid once must not email the authors or request the expertise a second time
+        for status, process_count in [('disputed', 3), ('paid', 4)]:
+            openreview_client.post_payment_edit(
+                invitation=f'{venue_id}/-/Edit',
+                signature=support_group_id,
+                readers=payment.readers,
+                payment=Payment(id=payment.id, status=status)
+            )
+            helpers.await_queue_edit(openreview_client, edit_id=payment.id, count=process_count)
+
+        assert test_client.get_payments(id=payment.id)[0].status == 'paid'
+
+        process_logs = openreview_client.get_process_logs(id=payment.id)
+        assert len(process_logs) == 4
+        assert all(process_log['status'] == 'ok' for process_log in process_logs)
+        expertise_logs = [process_log for process_log in process_logs if 'Requested expertise for submission 1' in '\n'.join(process_log['log'])]
+        assert len(expertise_logs) == 1
+
+        assert len(openreview_client.get_messages(to='test@mail.com', subject='[TMLR] The submission fee has been paid for submission number 1')) == 1
+
         Journal.update_affinity_scores(openreview.api.OpenReviewClient(username='openreview.net', password=helpers.strong_password), support_group_id='openreview.net/Support')
 
         edges = []
@@ -751,10 +869,10 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
         ]
 
         invitations = openreview_client.get_invitations(replyForum=note_id_1)
-        assert len(invitations) == 10, ", ".join([i.id for i in invitations])
+        assert len(invitations) == 11, ", ".join([i.id for i in invitations])
         assert f"{venue_id}/-/Submission" not in [i.id for i in invitations]
         assert f"{venue_id}/Paper1/-/Review_Approval" not in [i.id for i in invitations]
-        assert f"{venue_id}/Paper1/-/Withdrawal"  in [i.id for i in invitations]
+        assert f"{venue_id}/Paper1/-/Withdrawal" in [i.id for i in invitations]
         assert f"{venue_id}/Paper1/-/Desk_Rejection"  in [i.id for i in invitations]
         assert f"{venue_id}/Paper1/-/Revision" in [i.id for i in invitations]
         assert f"{venue_id}/Paper1/-/Official_Comment" in [i.id for i in invitations]
@@ -764,7 +882,7 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
         assert f"{venue_id}/-/Withdrawn" in [i.id for i in invitations]
         assert f"{venue_id}/-/Retracted" in [i.id for i in invitations]
         assert f"{venue_id}/-/Authors_Release" in [i.id for i in invitations]
-
+        assert f"{venue_id}/Paper1/-/Submission_Fee_Payment" in [i.id for i in invitations]
 
         ## Check author reminders
         raia_client.post_invitation_edit(
@@ -4849,6 +4967,17 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
         assert f"{venue_id}/Paper6/-/Public_Comment" in [i.id for i in invitations]
         assert f"{venue_id}/Paper6/-/Moderation" in [i.id for i in invitations]
         assert f"{venue_id}/Paper6/-/Authors_De-Anonymization_By_EICs" in [i.id for i in invitations]
+
+        ## the fee of submission 6 was never paid: withdrawing it expires the payment invitation with the other paper invitations,
+        ## so it leaves the forum and the author tasks, and the fee of a withdrawn submission can no longer be paid
+        assert f"{venue_id}/Paper6/-/Submission_Fee_Payment" not in [i.id for i in invitations]
+        assert openreview_client.get_payments(note=note_id_6) == []
+
+        payment_invitation = openreview_client.get_invitation(f'{venue_id}/Paper6/-/Submission_Fee_Payment')
+        assert payment_invitation.expdate and payment_invitation.expdate < openreview.tools.datetime_millis(datetime.datetime.now())
+
+        with pytest.raises(openreview.OpenReviewException, match=r'has expired'):
+            test_client.checkout_payment(invitation=f'{venue_id}/Paper6/-/Submission_Fee_Payment', payment=Payment(note=note_id_6))
 
         messages = journal.client.get_messages(subject = '[TMLR] Authors have withdrawn TMLR submission 6: Paper title 6')
         assert len(messages) == 4

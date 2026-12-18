@@ -128,6 +128,8 @@ class InvitationBuilder(object):
         if self.journal.should_enable_ai_review():
             self.set_ai_review_invitation()
             self.set_survey_invitation()
+        if self.journal.get_submission_fee():
+            self.set_submission_fee_invitation()
     
     def get_super_process_content(self, field_name):
         return '''def process(client, edit, invitation):
@@ -7863,6 +7865,100 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                 'cdate': { 'value': openreview.tools.datetime_millis(cdate) },
                 'duedate': { 'value': openreview.tools.datetime_millis(duedate) },
                 'content': { 'value': content }
+            },
+            readers=[self.journal.venue_id],
+            writers=[self.journal.venue_id],
+            signatures=[self.journal.venue_id]
+        )
+
+    def set_submission_fee_invitation(self):
+
+        venue_id = self.journal.venue_id
+        submission_fee_invitation_id = self.journal.get_submission_fee_invitation_id()
+        support_group_id = self.journal.get_support_group()
+
+        invitation_content = {
+            'process_script': {
+                'value': self.get_process_content('process/submission_fee_payment_process.py')
+            }
+        }
+
+        edit_content = {
+            'noteId': {
+                'value': {
+                    'param': {
+                        'type': 'string'
+                    }
+                }
+            },
+            'noteNumber': {
+                'value': {
+                    'param': {
+                        'type': 'integer'
+                    }
+                }
+            },
+            'duedate': {
+                'value': {
+                    'param': {
+                        'type': 'integer'
+                    }
+                }
+            }
+        }
+
+        invitation = {
+            'id': self.journal.get_submission_fee_invitation_id(number='${2/content/noteNumber/value}'),
+            'signatures': [venue_id],
+            'readers': [venue_id, self.journal.get_authors_id(number='${3/content/noteNumber/value}'), support_group_id],
+            'writers': [venue_id, support_group_id],
+            'invitees': [venue_id, self.journal.get_authors_id(number='${3/content/noteNumber/value}'), support_group_id],
+            'duedate': '${2/content/duedate/value}',
+            'process': '''def process_update(client, payment, invitation, existing_payment):
+    meta_invitation = client.get_invitation(invitation.invitations[0])
+    script = meta_invitation.content['process_script']['value']
+    funcs = {
+        'openreview': openreview
+    }
+    exec(script, funcs)
+    funcs['process_update'](client, payment, invitation, existing_payment)''',
+            'content': {
+                'amount': {
+                    'value': self.journal.get_submission_fee()
+                },
+                'currency': {
+                    'value': 'USD'
+                },
+                'terms': {
+                    'value': 'I agree to the [OpenReview Terms of Use](https://openreview.net/legal/terms) and understand that submission fees are non-refundable.'
+                }
+            },
+            'edit': {
+                'signature': { 'param': { 'const': support_group_id } },
+                'readers': [venue_id, self.journal.get_authors_id(number='${4/content/noteNumber/value}'), support_group_id],
+                'writers': [support_group_id],
+                'payment':{
+                    'note': '${4/content/noteId/value}',
+                    'amount': self.journal.get_submission_fee(),
+                    'currency': 'USD',
+                    'status': { 'param': { 'enum': ['pending', 'paid', 'waived', 'refunded', 'disputed', 'expired'] } },
+                    'signature': { 'param': { 'regex': f'~.*|{support_group_id}' } },
+                    'readers': [venue_id, self.journal.get_authors_id(number='${5/content/noteNumber/value}'), support_group_id],
+                    'writers': [support_group_id],
+                    'transactionId': { 'param': { 'regex': '.*', 'optional': True } }
+                }
+            }
+        }
+
+        self.save_super_invitation(submission_fee_invitation_id, invitation_content, edit_content, invitation)
+
+    def set_note_submission_fee_invitation(self, note, duedate):
+
+        return self.client.post_invitation_edit(invitations=self.journal.get_submission_fee_invitation_id(),
+            content={
+                'noteId': { 'value': note.id },
+                'noteNumber': { 'value': note.number },
+                'duedate': { 'value': openreview.tools.datetime_millis(duedate) }
             },
             readers=[self.journal.venue_id],
             writers=[self.journal.venue_id],
