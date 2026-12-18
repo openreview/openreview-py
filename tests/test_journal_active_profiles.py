@@ -271,82 +271,20 @@ class TestJournalActiveProfiles():
 
     def test_inactive_profiles(self, openreview_client, journal, helpers):
 
-        pc_client = OpenReviewClient(username='lucia@mail.com', password=helpers.strong_password)
-        request_form = pc_client.get_notes(invitation='openreview.net/Support/-/Journal_Request', content={ 'venue_id': 'JAPR' })[0]
-
-        request_form = openreview_client.post_note_edit(invitation= f'openreview.net/Support/Journal_Request{request_form.number}/-/Revision',
-            signatures = ['openreview.net/Support'],
-            note = Note(
-                signatures = ['openreview.net/Support'],
-                id = request_form.id,
-                content = {
-                    'official_venue_name': {'value': 'Journal of Active Profiles Research'},
-                    'abbreviated_venue_name' : {'value': 'JAPR'},
-                    'contact_info': {'value': 'tmlr@jmlr.org'},
-                    'support_role': {'value': '~Marco_Support1' },
-                    'editors': {'value': ['~Lucia_EIC1', '~Tomoko_EIC1'] },
-                    'website': {'value': 'jmlr.org/tmlr' },
-                    'settings': {
-                        'value': {
-                            'submission_public': True,
-                            'assignment_delay': 5,
-                            'submission_name': 'Submission',
-                            'submission_license': 'CC BY-SA 4.0',
-                            'eic_submission_notification': False,
-                            'certifications': [
-                                'Featured Certification',
-                                'Reproducibility Certification',
-                                'Survey Certification'
-                            ],
-                            'eic_certifications': [
-                                'Outstanding Certification'
-                            ],
-                            'event_certifications': [
-                                'lifelong-ml.cc/CoLLAs/2023/Journal_Track'
-                            ],
-                            'submission_length': [
-                                'Regular submission (no more than 12 pages of main content)',
-                                'Long submission (more than 12 pages of main content)',
-                                'Beyond PDF submission (pageless, webpage-style content)'
-                            ],
-                            'issn': '2835-8856',
-                            'website_urls': {
-                                'editorial_board': 'https://jmlr.org/tmlr/editorial-board.html',
-                                'evaluation_criteria': 'https://jmlr.org/tmlr/editorial-policies.html#evaluation',
-                                'reviewer_guide': 'https://jmlr.org/tmlr/reviewer-guide.html',
-                                'editorial_policies': 'https://jmlr.org/tmlr/editorial-policies.html',
-                                'faq': 'https://jmlr.org/tmlr/contact.html',
-                                'videos': 'https://tmlr.infinite-conf.org',
-                                'certifications_criteria': 'https://jmlr.org/tmlr/editorial-policies.html#certifications'
-                            },
-                            'editors_email': 'tmlr-editors@jmlr.org',
-                            'skip_ac_recommendation': False,
-                            'number_of_reviewers': 3,
-                            'reviewers_max_papers': 6,
-                            'ae_recommendation_period': 1,
-                            'under_review_approval_period': 1,
-                            'reviewer_assignment_period': 1,
-                            'review_period': 2,
-                            'discussion_period' : 2,
-                            'recommendation_period': 2,
-                            'decision_period': 1,
-                            'camera_ready_period': 4,
-                            'camera_ready_verification_period': 1,
-                            'archived_action_editors': True,
-                            'archived_reviewers': True,
-                            'expert_reviewers': True,
-                            'external_reviewers': True,
-                            'expertise_model': 'specter2+scincl',
-                            'assignment_delay_after_submitted_review': 0.0001,   # ~ 1 minute
-                            'max_solicit_review_per_month': 3,
-                            'enable_blocked_authors': True,
-                            'min_profile_valid_state': 'Inactive'
-                        }
+        ## The submission form is set up at deployment, the EICs change the minimum profile state on the form
+        authorids = openreview_client.get_invitation('JAPR/-/Submission').edit['note']['content']['authorids']
+        authorids['value']['param']['minValidState'] = 'Inactive'
+        openreview_client.post_invitation_edit(
+            invitations='JAPR/-/Submission/Form_Fields',
+            signatures=['JAPR'],
+            content={
+                'content': {
+                    'value': {
+                        'authorids': authorids
                     }
                 }
-            ))
-
-        helpers.await_queue_edit(openreview_client, request_form['id'])
+            }
+        )
 
         invitation = openreview_client.get_invitation('JAPR/-/Submission')
         assert invitation.edit['note']['content']['authorids']['value']['param']['minValidState'] == 'Inactive'

@@ -26,6 +26,8 @@ class Journal(object):
         self.website = website
         self.submission_name = submission_name
         self.settings = settings
+        ## loaded on first use by get_venue_group_content, then kept for the life of this object
+        self.venue_group_content = None
         self.request_form_id = None
         self.editors_in_chief_name = 'Editors_In_Chief'
         self.action_editors_name = 'Action_Editors'
@@ -396,28 +398,28 @@ class Journal(object):
             return forum_note.invitations[0].split('/-/')[0]
 
     def get_expertise_model(self):
-        return self.settings.get('expertise_model', 'specter2+scincl')
+        return self.get_venue_setting('expertise_model', 'specter2+scincl')
 
     def get_ae_recommendation_period_length(self):
-        return self.settings.get('ae_recommendation_period', 1)
+        return self.get_venue_setting('ae_recommendation_period', 1)
 
     def get_under_review_approval_period_length(self):
-        return self.settings.get('under_review_approval_period', 1)
+        return self.get_venue_setting('under_review_approval_period', 1)
 
     def get_reviewer_assignment_period_length(self):
-        return self.settings.get('reviewer_assignment_period', 1)
+        return self.get_venue_setting('reviewer_assignment_period', 1)
 
     def get_camera_ready_period_length(self):
-        return self.settings.get('camera_ready_period', 4)
+        return self.get_venue_setting('camera_ready_period', 4)
 
     def get_camera_ready_verification_period_length(self):
-        return self.settings.get('camera_ready_verification_period', 1)
+        return self.get_venue_setting('camera_ready_verification_period', 1)
 
     def get_recommendation_period_length(self):
         return self.settings.get('recommendation_period', 2)
 
     def get_decision_period_length(self):
-        return self.settings.get('decision_period', 1)
+        return self.get_venue_setting('decision_period', 1)
 
     def get_discussion_period_length(self):
         return self.settings.get('discussion_period', 2)
@@ -459,7 +461,7 @@ class Journal(object):
         return self.settings.get('archive_previous_year_assignments', False)
 
     def should_notify_eics_for_decisions(self):
-        return self.settings.get('eic_decision_notification', False)
+        return self.get_venue_setting('eic_decision_notification', False)
 
     def is_active_submission(self, submission):
         venue_id = submission.content.get('venueid', {}).get('value')
@@ -811,8 +813,27 @@ class Journal(object):
             return self.get_action_editors_id(number=number)
         return self.get_action_editors_id()
 
+    def get_venue_group_content(self):
+        ## read the venue group once per Journal object: process functions build a new one every time they run, so
+        ## they see the latest settings, while a Journal kept for longer (a script, a test fixture) doesn't see later edits
+        if self.venue_group_content is None:
+            venue_group = openreview.tools.get_group(self.client, self.venue_id)
+            ## before the first setup posts the venue group there is nothing to keep, look again on the next call
+            if not venue_group:
+                return {}
+            self.venue_group_content = venue_group.content or {}
+        return self.venue_group_content
+
+    def get_venue_setting(self, key, default=None):
+        ## settings the Editors-in-Chief edit after deployment live in the venue group content; journals
+        ## deployed before a setting moved to the group still have it only in the request settings
+        venue_group_content = self.get_venue_group_content()
+        if key in venue_group_content:
+            return venue_group_content[key]['value']
+        return self.settings.get(key, default)
+
     def get_issn(self):
-        return self.settings.get('issn', None)
+        return self.get_venue_setting('issn')
 
     def get_submission_license(self):
         return self.settings.get('submission_license', 'CC BY-SA 4.0')
@@ -845,7 +866,7 @@ class Journal(object):
         return self.settings.get('release_submission_after_acceptance', True)
 
     def should_eic_submission_notification(self):
-        return self.settings.get('eic_submission_notification', False)
+        return self.get_venue_setting('eic_submission_notification', False)
 
     def should_skip_ac_recommendation(self):
         return self.settings.get('skip_ac_recommendation', False)
@@ -934,23 +955,8 @@ class Journal(object):
     def get_tracks(self):
         return self.settings.get('tracks', [])
 
-    def get_submission_additional_fields(self):
-        return self.settings.get('submission_additional_fields', {})
-
-    def get_review_additional_fields(self):
-        return self.settings.get('review_additional_fields', {})
-
-    def get_official_recommendation_additional_fields(self):
-        return self.settings.get('official_recommendation_additional_fields', {})
-
     def get_official_recommendation_additional_validation(self):
         return self.settings.get('official_recommendation_additional_validation', {})
-
-    def get_official_recommendation_description(self):
-        return self.settings.get('official_recommendation_description', '')
-
-    def get_decision_additional_fields(self):
-        return self.settings.get('decision_additional_fields', {})
 
     def should_disable_comments_after_decision_approval(self):
         return self.settings.get('disable_comments_after_decision_approval', False)

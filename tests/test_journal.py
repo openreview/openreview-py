@@ -127,250 +127,9 @@ class TestJournal():
                             'expert_reviewers': True,
                             'external_reviewers': True,
                             'expertise_model': 'specter2+scincl',
-                            'submission_additional_fields': {
-                                'beyond_pdf': {
-                                    'order': 6,
-                                    'value': {
-                                        'param': {
-                                            'type': 'file',
-                                            'extensions': ['zip'],
-                                            'maxSize': 100,
-                                            'optional': True
-                                        }
-                                    },
-                                    "description": "Upload a ZIP archive for a \"Beyond PDF\" submission (see https://tmlr-beyond-pdf.org for details).",
-                                    "order": 5
-                                }
-                            },
-                            'review_additional_fields': {
-                                'strengths_and_weaknesses': False,
-                                'summary_of_contributions': {
-                                    'order': 1,
-                                    'description': 'Please summarize the contributions of the paper in your own words. Please also list any key strengths and/or weaknesses, but please be mindful that this is NOT a substitute for the next two text boxes. Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.',
-                                    'value': {
-                                        'param': {
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'type': 'string',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                                'claims_and_evidence': {
-                                    'order': 2,
-                                    'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
-                                    'value': {
-                                        'param': {
-                                            'fieldName': f'Are the claims made in the submission supported by accurate, convincing and clear evidence?',
-                                            'type': 'string',
-                                            'enum': ['Yes', 'No'],
-                                            'input': 'radio'
-                                        }
-                                    }
-                                },
-                                'claims_explanation': {
-                                    'order': 3,
-                                    'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
-                                    'value': {
-                                        'param': {
-                                            'fieldName': 'Explain your answer above',
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                                'audience': {
-                                    'order': 4,
-                                    'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
-                                    'value': {
-                                        'param': {
-                                            'fieldName': 'Would at least some individuals in TMLR\'s audience be interested in knowing the findings of this paper?',
-                                            'type': 'string',
-                                            'enum': ['Yes', 'No'],
-                                            'input': 'radio'
-                                        }
-                                    }
-                                },
-                                'audience_explanation': {
-                                    'order': 5,
-                                    'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
-                                    'value': {
-                                        'param': {
-                                            'fieldName': 'Explain your answer above',
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                                'requested_changes': {
-                                    'order': 6,
-                                    'description': 'List of proposed adjustments to the submission, specifying for each whether they are critical to securing your recommendation for acceptance or would simply strengthen the work in your view (max 200000 characters). Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.',
-                                    'value': {
-                                        'param': {
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'type': 'string',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                                'broader_impact_concerns': {
-                                    'order': 7,
-                                    'description': 'Brief description of any concerns on the ethical implications of the work that would require adding a Broader Impact Statement (if one is not present) or that are not sufficiently addressed in the Broader Impact Statement section (if one is present) (max 200000 characters). Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.',
-                                    'value': {
-                                        'param': {
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'type': 'string',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                                'additional_comments': {
-                                    'order': 10,
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True,
-                                            'optional': True
-                                        }
-                                    }
-                                }
-                            },
-                            'official_recommendation_additional_fields': {
-                                'pilot_recommendation_to_conference_track': False,
-                                'pilot_explain_recommendation_to_conference_track': False,
-                                'recommendation_to_conference_track': {
-                                    'order': 98,
-                                    'description': 'Would you recommend this work be invited for presentation at the NeurIPS/ICLR/ICML Journal-to-Conference Track? Recall that TMLR\'s acceptance criteria are that a work must be sound and of interest to the TMLR audience. Above these requirements, a paper in the NeurIPS/ICLR/ICML Journal-to-Conference Track should also stand out in novelty or predicted significance for the field (i.e., comparable to the level of a paper in NeurIPS/ICLR/ICML\'s regular conference track).',
-                                    'value': {
-                                        'param': {
-                                            'fieldName': 'Recommendation to NeurIPS/ICLR/ICML Journal-to-Conference Track',
-                                            'type': 'string',
-                                            'enum': ['Strongly Recommend', 'Weakly Recommend', 'Weakly Oppose', 'Strongly Oppose'],
-                                            'input': 'radio',
-                                        }
-                                    },
-                                    'readers': ['TMLR', 'TMLR/Paper${7/content/noteNumber/value}/Action_Editors', '${5/signatures}']
-                                },
-                                'explain_recommendation_to_conference_track': {
-                                    'order': 98,
-                                    'value': {
-                                        'param': {
-                                            'fieldName': 'Explain your recommendation to the NeurIPS/ICLR/ICML Journal-to-Conference Track',
-                                            'type': 'string',
-                                            'maxLength': 50000,
-                                            'markdown': True,
-                                            'input': 'textarea'
-                                        }
-                                    },
-                                    'readers': ['TMLR', 'TMLR/Paper${7/content/noteNumber/value}/Action_Editors', '${5/signatures}']
-                                }                                
-                            },
-                            'official_recommendation_additional_validation': "print('Running extra validation code!')\n\nif edit.note.content.get('claims_and_evidence', {}).get('value') == 'Yes' and edit.note.content.get('audience', {}).get('value') == 'Yes':\n    if 'Reject' in edit.note.content.get('decision_recommendation', {}).get('value', ''):\n        raise openreview.OpenReviewException('Decision recommendation should be \"Accept\" or \"Leaning Accept\" if you answered \"Yes\" to both TMLR criteria. Please see the TMLR Acceptance Criteria: https://jmlr.org/tmlr/acceptance-criteria.html.')\n\nif edit.note.content.get('claims_and_evidence', {}).get('value') == 'No' or edit.note.content.get('audience', {}).get('value') == 'No':\n    if 'Accept' in edit.note.content.get('decision_recommendation', {}).get('value', ''):\n        raise openreview.OpenReviewException('Decision recommendation should not be \"Accept\" nor \"Leaning Accept\" if you answered \"No\" to either of the two TMLR criteria. Please see the TMLR Acceptance Criteria: https://jmlr.org/tmlr/acceptance-criteria.html.')",
-                            'official_recommendation_description': "Please see the TMLR Acceptance Criteria: https://jmlr.org/tmlr/acceptance-criteria.html.\n\nAcceptance is based on the paper satisfying the two criteria of:\n1. whether the claims made in the submission are supported by accurate, convincing and clear evidence, and\n2. whether some individuals in TMLR's audience would be interested in the findings of this paper.\n\nAcceptance should be recommended if and only if the answer to both criteria questions is \"yes.\"",
-                            'decision_additional_fields': {
-                                'claims_and_evidence': {
-                                    'order': 2,
-                                    'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
-                                    'value': {
-                                        'param': {
-                                            'fieldName': f'Are the claims made in the submission supported by accurate, convincing and clear evidence?',
-                                            'type': 'string',
-                                            'enum': ['Yes', 'No'],
-                                            'input': 'radio'
-                                        }
-                                    }
-                                },
-                                'claims_explanation': {
-                                    'order': 3,
-                                    'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
-                                    'value': {
-                                        'param': {
-                                            'fieldName': 'Explain your answer above',
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                                'audience': {
-                                    'order': 4,
-                                    'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
-                                    'value': {
-                                        'param': {
-                                            'fieldName': 'Would at least some individuals in TMLR\'s audience be interested in knowing the findings of this paper?',
-                                            'type': 'string',
-                                            'enum': ['Yes', 'No'],
-                                            'input': 'radio'
-                                        }
-                                    }
-                                },
-                                'audience_explanation': {
-                                    'order': 5,
-                                    'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
-                                    'value': {
-                                        'param': {
-                                            'fieldName': 'Explain your answer above',
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                                'comment': False,
-                                'additional_comments': {
-                                    'order': 10,
-                                    'description': 'If you request revisions, provide details on the expected changes. If you recommend a certification, explain the reasons for why the submission deserves this recognition.',
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True,
-                                            'optional': True
-                                        }
-                                    }
-                                },
-                                'pilot_recommendation_to_conference_track': False,
-                                'pilot_explain_recommendation_to_conference_track': False,
-                                'recommendation_to_conference_track': {
-                                    'order': 98,
-                                    'description': 'Would you recommend this work be invited for presentation at the NeurIPS/ICLR/ICML Journal-to-Conference Track? Recall that TMLR\'s acceptance criteria are that a work must be sound and of interest to the TMLR audience. Above these requirements, a paper in the NeurIPS/ICLR/ICML Journal-to-Conference Track should also stand out in novelty or predicted significance for the field (i.e., comparable to the level of a paper in NeurIPS/ICLR/ICML\'s regular conference track.',
-                                    'value': {
-                                        'param': {
-                                            'fieldName': 'Recommendation to NeurIPS/ICLR/ICML Journal-to-Conference Track',
-                                            'type': 'string',
-                                            'enum': ['Strongly Recommend', 'Weakly Recommend', 'Weakly Oppose', 'Strongly Oppose'],
-                                            'input': 'radio',
-                                        }
-                                    },
-                                    'readers': ['TMLR', 'TMLR/Paper${7/content/noteNumber/value}/Action_Editors']
-                                },
-                                'explain_recommendation_to_conference_track': {
-                                    'order': 98,
-                                    'value': {
-                                        'param': {
-                                            'fieldName': 'Explain your recommendation to the NeurIPS/ICLR/ICML Journal-to-Conference Track',
-                                            'type': 'string',
-                                            'maxLength': 50000,
-                                            'markdown': True,
-                                            'input': 'textarea'
-                                        }
-                                    },
-                                    'readers': ['TMLR', 'TMLR/Paper${7/content/noteNumber/value}/Action_Editors']
-                                }                                
-                            },
                             'assignment_delay_after_submitted_review': 0.0001,   # ~ 1 minute
                             'max_solicit_review_per_month': 3,
+                            'ae_max_active_submissions': 3,
                             'enable_blocked_authors': True,
                             'journal_to_conference_certification': {
                                 'Strongly Recommend': 4,
@@ -395,6 +154,306 @@ class TestJournal():
             ))
 
         helpers.await_queue_edit(openreview_client, deployment_edit['id'])
+
+        eic_web = openreview_client.get_group('TMLR/Editors_In_Chief').web
+        assert 'Journal Configuration' in eic_web
+        assert "var SKIP_OFFICIAL_RECOMMENDATION = false;" in eic_web
+
+        openreview_client.post_invitation_edit(
+            invitations='TMLR/-/Submission/Form_Fields',
+            signatures=['TMLR'],
+            content={
+                'content': {
+                    'value': {
+                        'beyond_pdf': {
+                            'order': 6,
+                            'value': {
+                                'param': {
+                                    'type': 'file',
+                                    'extensions': ['zip'],
+                                    'maxSize': 100,
+                                    'optional': True
+                                }
+                            },
+                            "description": "Upload a ZIP archive for a \"Beyond PDF\" submission (see https://tmlr-beyond-pdf.org for details).",
+                            "order": 5
+                        }
+                    }
+                }
+            }
+        )
+
+        openreview_client.post_invitation_edit(
+            invitations='TMLR/-/Review/Form_Fields',
+            signatures=['TMLR'],
+            content={
+                'content': {
+                    'value': {
+                        'strengths_and_weaknesses': { 'delete': True },
+                        'summary_of_contributions': {
+                            'order': 1,
+                            'description': 'Please summarize the contributions of the paper in your own words. Please also list any key strengths and/or weaknesses, but please be mindful that this is NOT a substitute for the next two text boxes. Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.',
+                            'value': {
+                                'param': {
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'type': 'string',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                        'claims_and_evidence': {
+                            'order': 2,
+                            'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
+                            'value': {
+                                'param': {
+                                    'fieldName': f'Are the claims made in the submission supported by accurate, convincing and clear evidence?',
+                                    'type': 'string',
+                                    'enum': ['Yes', 'No'],
+                                    'input': 'radio'
+                                }
+                            }
+                        },
+                        'claims_explanation': {
+                            'order': 3,
+                            'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
+                            'value': {
+                                'param': {
+                                    'fieldName': 'Explain your answer above',
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                        'audience': {
+                            'order': 4,
+                            'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
+                            'value': {
+                                'param': {
+                                    'fieldName': 'Would at least some individuals in TMLR\'s audience be interested in knowing the findings of this paper?',
+                                    'type': 'string',
+                                    'enum': ['Yes', 'No'],
+                                    'input': 'radio'
+                                }
+                            }
+                        },
+                        'audience_explanation': {
+                            'order': 5,
+                            'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
+                            'value': {
+                                'param': {
+                                    'fieldName': 'Explain your answer above',
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                        'requested_changes': {
+                            'order': 6,
+                            'description': 'List of proposed adjustments to the submission, specifying for each whether they are critical to securing your recommendation for acceptance or would simply strengthen the work in your view (max 200000 characters). Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.',
+                            'value': {
+                                'param': {
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'type': 'string',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                        'broader_impact_concerns': {
+                            'order': 7,
+                            'description': 'Brief description of any concerns on the ethical implications of the work that would require adding a Broader Impact Statement (if one is not present) or that are not sufficiently addressed in the Broader Impact Statement section (if one is present) (max 200000 characters). Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.',
+                            'value': {
+                                'param': {
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'type': 'string',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                        'additional_comments': {
+                            'order': 10,
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True,
+                                    'optional': True
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        openreview_client.post_invitation_edit(
+            invitations='TMLR/-/Official_Recommendation/Form_Fields',
+            signatures=['TMLR'],
+            content={
+                'content': {
+                    'value': {
+                        'pilot_recommendation_to_conference_track': { 'delete': True },
+                        'pilot_explain_recommendation_to_conference_track': { 'delete': True },
+                        'recommendation_to_conference_track': {
+                            'order': 98,
+                            'description': 'Would you recommend this work be invited for presentation at the NeurIPS/ICLR/ICML Journal-to-Conference Track? Recall that TMLR\'s acceptance criteria are that a work must be sound and of interest to the TMLR audience. Above these requirements, a paper in the NeurIPS/ICLR/ICML Journal-to-Conference Track should also stand out in novelty or predicted significance for the field (i.e., comparable to the level of a paper in NeurIPS/ICLR/ICML\'s regular conference track).',
+                            'value': {
+                                'param': {
+                                    'fieldName': 'Recommendation to NeurIPS/ICLR/ICML Journal-to-Conference Track',
+                                    'type': 'string',
+                                    'enum': ['Strongly Recommend', 'Weakly Recommend', 'Weakly Oppose', 'Strongly Oppose'],
+                                    'input': 'radio',
+                                }
+                            },
+                            'readers': ['TMLR', 'TMLR/Paper${7/content/noteNumber/value}/Action_Editors', '${5/signatures}']
+                        },
+                        'explain_recommendation_to_conference_track': {
+                            'order': 98,
+                            'value': {
+                                'param': {
+                                    'fieldName': 'Explain your recommendation to the NeurIPS/ICLR/ICML Journal-to-Conference Track',
+                                    'type': 'string',
+                                    'maxLength': 50000,
+                                    'markdown': True,
+                                    'input': 'textarea'
+                                }
+                            },
+                            'readers': ['TMLR', 'TMLR/Paper${7/content/noteNumber/value}/Action_Editors', '${5/signatures}']
+                        }
+                    }
+                }
+            }
+        )
+
+        recommendation_description = "Please see the TMLR Acceptance Criteria: https://jmlr.org/tmlr/acceptance-criteria.html.\n\nAcceptance is based on the paper satisfying the two criteria of:\n1. whether the claims made in the submission are supported by accurate, convincing and clear evidence, and\n2. whether some individuals in TMLR's audience would be interested in the findings of this paper.\n\nAcceptance should be recommended if and only if the answer to both criteria questions is \"yes.\""
+        openreview_client.post_invitation_edit(
+            invitations='TMLR/-/Official_Recommendation/Description',
+            signatures=['TMLR'],
+            content={
+                'description': { 'value': recommendation_description }
+            }
+        )
+
+        recommendation_validation = "print('Running extra validation code!')\n\nif edit.note.content.get('claims_and_evidence', {}).get('value') == 'Yes' and edit.note.content.get('audience', {}).get('value') == 'Yes':\n    if 'Reject' in edit.note.content.get('decision_recommendation', {}).get('value', ''):\n        raise openreview.OpenReviewException('Decision recommendation should be \"Accept\" or \"Leaning Accept\" if you answered \"Yes\" to both TMLR criteria. Please see the TMLR Acceptance Criteria: https://jmlr.org/tmlr/acceptance-criteria.html.')\n\nif edit.note.content.get('claims_and_evidence', {}).get('value') == 'No' or edit.note.content.get('audience', {}).get('value') == 'No':\n    if 'Accept' in edit.note.content.get('decision_recommendation', {}).get('value', ''):\n        raise openreview.OpenReviewException('Decision recommendation should not be \"Accept\" nor \"Leaning Accept\" if you answered \"No\" to either of the two TMLR criteria. Please see the TMLR Acceptance Criteria: https://jmlr.org/tmlr/acceptance-criteria.html.')"
+        recommendation_invitation = openreview_client.get_invitation('TMLR/-/Official_Recommendation')
+        indented_validation = '\n'.join(f'    {line}' if line else line for line in recommendation_validation.split('\n'))
+        openreview_client.post_invitation_edit(
+            invitations='TMLR/-/Official_Recommendation/Preprocess',
+            signatures=['TMLR'],
+            content={
+                'preprocess_script': { 'value': recommendation_invitation.content['preprocess_script']['value'].rstrip('\n') + '\n\n' + indented_validation + '\n' }
+            }
+        )
+
+        openreview_client.post_invitation_edit(
+            invitations='TMLR/-/Decision/Form_Fields',
+            signatures=['TMLR'],
+            content={
+                'content': {
+                    'value': {
+                        'claims_and_evidence': {
+                            'order': 2,
+                            'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
+                            'value': {
+                                'param': {
+                                    'fieldName': f'Are the claims made in the submission supported by accurate, convincing and clear evidence?',
+                                    'type': 'string',
+                                    'enum': ['Yes', 'No'],
+                                    'input': 'radio'
+                                }
+                            }
+                        },
+                        'claims_explanation': {
+                            'order': 3,
+                            'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
+                            'value': {
+                                'param': {
+                                    'fieldName': 'Explain your answer above',
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                        'audience': {
+                            'order': 4,
+                            'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
+                            'value': {
+                                'param': {
+                                    'fieldName': 'Would at least some individuals in TMLR\'s audience be interested in knowing the findings of this paper?',
+                                    'type': 'string',
+                                    'enum': ['Yes', 'No'],
+                                    'input': 'radio'
+                                }
+                            }
+                        },
+                        'audience_explanation': {
+                            'order': 5,
+                            'description': 'Learn more about TMLR\'s evaluation criteria at https://jmlr.org/tmlr/editorial-policies.html#evaluation.',
+                            'value': {
+                                'param': {
+                                    'fieldName': 'Explain your answer above',
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                        'comment': { 'delete': True },
+                        'additional_comments': {
+                            'order': 10,
+                            'description': 'If you request revisions, provide details on the expected changes. If you recommend a certification, explain the reasons for why the submission deserves this recognition.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True,
+                                    'optional': True
+                                }
+                            }
+                        },
+                        'pilot_recommendation_to_conference_track': { 'delete': True },
+                        'pilot_explain_recommendation_to_conference_track': { 'delete': True },
+                        'recommendation_to_conference_track': {
+                            'order': 98,
+                            'description': 'Would you recommend this work be invited for presentation at the NeurIPS/ICLR/ICML Journal-to-Conference Track? Recall that TMLR\'s acceptance criteria are that a work must be sound and of interest to the TMLR audience. Above these requirements, a paper in the NeurIPS/ICLR/ICML Journal-to-Conference Track should also stand out in novelty or predicted significance for the field (i.e., comparable to the level of a paper in NeurIPS/ICLR/ICML\'s regular conference track.',
+                            'value': {
+                                'param': {
+                                    'fieldName': 'Recommendation to NeurIPS/ICLR/ICML Journal-to-Conference Track',
+                                    'type': 'string',
+                                    'enum': ['Strongly Recommend', 'Weakly Recommend', 'Weakly Oppose', 'Strongly Oppose'],
+                                    'input': 'radio',
+                                }
+                            },
+                            'readers': ['TMLR', 'TMLR/Paper${7/content/noteNumber/value}/Action_Editors']
+                        },
+                        'explain_recommendation_to_conference_track': {
+                            'order': 98,
+                            'value': {
+                                'param': {
+                                    'fieldName': 'Explain your recommendation to the NeurIPS/ICLR/ICML Journal-to-Conference Track',
+                                    'type': 'string',
+                                    'maxLength': 50000,
+                                    'markdown': True,
+                                    'input': 'textarea'
+                                }
+                            },
+                            'readers': ['TMLR', 'TMLR/Paper${7/content/noteNumber/value}/Action_Editors']
+                        }
+                    }
+                }
+            }
+        )
 
         under_review_invitation = openreview_client.get_invitation('TMLR/-/Under_Review')
         assert 'assigned_action_editor' in under_review_invitation.edit['note']['content']
@@ -461,32 +520,10 @@ class TestJournal():
 
         openreview_client.add_members_to_group('TMLR/Submission_Banned_Users', ['celeste@mail.com'])
 
-        journal_request = openreview_client.get_note(id=request_form['note']['id'])
-        settings = journal_request.content['settings']['value']
-        settings['ae_max_active_submissions'] = 3
-
-        # edit journal request to update the settings, the preprocess is set again
-        request_form = openreview_client.post_note_edit(invitation=f'openreview.net/Support/Journal_Request{journal_request.number}/-/Revision',
-            signatures = ['openreview.net/Support'],
-            note = Note(
-                id=journal_request.id,
-                signatures = ['openreview.net/Support'],
-                content = {
-                    'official_venue_name': journal_request.content['official_venue_name'],
-                    'abbreviated_venue_name' : journal_request.content['abbreviated_venue_name'],
-                    'contact_info': journal_request.content['contact_info'],
-                    'support_role': journal_request.content['support_role'],
-                    'editors': journal_request.content['editors'],
-                    'website': journal_request.content['website'],
-                    'settings': { 'value': settings }
-                    }
-            ))
-        helpers.await_queue_edit(openreview_client, request_form['id'])
-
         assert openreview_client.get_invitation('TMLR/-/Submission').preprocess
 
         recommendation_inv = openreview_client.get_invitation('TMLR/-/Official_Recommendation')
-        assert 'description' in recommendation_inv.edit['invitation']
+        assert recommendation_inv.edit['invitation']['description'] == recommendation_description
 
     def test_is_over_18_visible_to_the_venue_account(self, openreview_client, helpers):
 
@@ -1101,6 +1138,45 @@ note={Under review}
 
         edits = openreview_client.get_note_edits(note.id, invitation='TMLR/-/Under_Review')
         helpers.await_queue_edit(openreview_client, edit_id=edits[0].id)
+
+        ## A Review form edit changes the Review template, not the review invitations that already exist
+        openreview_client.post_invitation_edit(
+            invitations='TMLR/-/Review/Form_Fields',
+            signatures=['TMLR'],
+            content={
+                'content': {
+                    'value': {
+                        'post_assignment_note': {
+                            'order': 11,
+                            'description': 'Field added after the paper review invitation was created.',
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'optional': True
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        assert 'post_assignment_note' not in openreview_client.get_invitation('TMLR/Paper1/-/Review').edit['note']['content']
+        assert 'post_assignment_note' in openreview_client.get_invitation('TMLR/-/Review').edit['invitation']['edit']['note']['content']
+
+        openreview_client.post_invitation_edit(
+            invitations='TMLR/-/Review/Form_Fields',
+            signatures=['TMLR'],
+            content={
+                'content': {
+                    'value': {
+                        'post_assignment_note': { 'delete': True }
+                    }
+                }
+            }
+        )
+
+        assert 'post_assignment_note' not in openreview_client.get_invitation('TMLR/-/Review').edit['invitation']['edit']['note']['content']
 
         ## Check the edit history is public
         #edits = openreview_client.get_note_edits(note.id, invitation='TMLR/Paper1/-/Revision', sort='tcdate:asc')

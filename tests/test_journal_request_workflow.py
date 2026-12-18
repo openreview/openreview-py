@@ -1,3 +1,4 @@
+import datetime
 import openreview
 import pytest
 from openreview.api import OpenReviewClient
@@ -134,9 +135,9 @@ class TestJournalRequestWorkflow():
         assert openreview_client.get_invitation(f'openreview.net/Support/Journal_Request{request.number}/-/Reviewer_Recruitment')
         assert openreview_client.get_invitation(f'openreview.net/Support/Journal_Request{request.number}/-/Reviewer_Recruitment_by_AE')
 
-        # the Revision invitation now belongs to the venue groups
+        # the request is closed once the journal is deployed
         revision_invitation = openreview_client.get_invitation(f'openreview.net/Support/Journal_Request{request.number}/-/Revision')
-        assert revision_invitation.invitees == ['IJCV', support_group_id]
+        assert revision_invitation.expdate < openreview.tools.datetime_millis(datetime.datetime.now())
         assert 'secret_key' not in revision_invitation.edit['note']['content']
 
         # add a field to the submission invitation content
@@ -176,42 +177,26 @@ class TestJournalRequestWorkflow():
                     }
                 ))
 
-        # the EICs edit the settings after deployment through the Revision invitation
-        edit = eic_client.post_note_edit(invitation=f'openreview.net/Support/Journal_Request{request.number}/-/Revision',
-            signatures=['~EICFirst_IJCV1'],
-            note=Note(
-                id=request.id,
-                content={
-                    'official_venue_name': { 'value': 'International Journal of Computer Vision' },
-                    'abbreviated_venue_name': { 'value': 'IJCV' },
-                    'contact_info': { 'value': 'eic@ijcv.org' },
-                    'support_role': { 'value': 'eic@ijcv.org' },
-                    'editors': { 'value': ['eic@ijcv.org'] },
-                    'website': { 'value': 'https://ijcv.org' },
-                    'settings': {
-                        'value': {
-                            'assignment_delay': 5
+        # the EICs can't edit the request after deployment
+        with pytest.raises(openreview.OpenReviewException, match=r'has expired'):
+            eic_client.post_note_edit(invitation=f'openreview.net/Support/Journal_Request{request.number}/-/Revision',
+                signatures=['~EICFirst_IJCV1'],
+                note=Note(
+                    id=request.id,
+                    content={
+                        'official_venue_name': { 'value': 'International Journal of Computer Vision' },
+                        'abbreviated_venue_name': { 'value': 'IJCV' },
+                        'contact_info': { 'value': 'eic@ijcv.org' },
+                        'support_role': { 'value': 'eic@ijcv.org' },
+                        'editors': { 'value': ['eic@ijcv.org'] },
+                        'website': { 'value': 'https://ijcv.org' },
+                        'settings': {
+                            'value': {
+                                'assignment_delay': 5
+                            }
                         }
                     }
-                }
-            ))
-
-        helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
-
-        assert openreview_client.get_invitation('IJCV/-/Submission')
-
-        # the secret key is preserved and the journal groups keep access to the forum
-        updated_group = openreview_client.get_group('IJCV')
-        assert updated_group.content['secret_key']['value'] == journal_group.content['secret_key']['value']
-        updated_request = openreview_client.get_note(request.id)
-        assert set(updated_request.readers) == { support_group_id, 'IJCV', 'IJCV/Action_Editors' }
-        assert set(updated_request.writers) == { support_group_id, 'IJCV' }
-
-        # check the experiment_api_key in the submission invitation was not removed
-        submission_inv = openreview_client.get_invitation('IJCV/-/Submission')
-        assert 'experiment_api_key' in submission_inv.content
-        assert submission_inv.content['experiment_api_key']['value'] == 'xyz'
-        assert submission_inv.content['experiment_api_key']['readers'] == ['IJCV']
+                ))
 
     def test_deployment_with_used_venue_id(self, openreview_client, journal_request, helpers):
 

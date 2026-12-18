@@ -128,6 +128,8 @@ class InvitationBuilder(object):
         if self.journal.should_enable_ai_review():
             self.set_ai_review_invitation()
             self.set_survey_invitation()
+        self.set_form_edit_invitations()
+        self.set_journal_settings_invitation()
     
     def get_super_process_content(self, field_name):
         return '''def process(client, edit, invitation):
@@ -1116,25 +1118,6 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                 'description': "Check if this is a regular length submission, i.e. the main content (all pages before references and appendices) is 12 pages or less. Note that the review process may take significantly longer for papers longer than 12 pages.",
                 'order': 6                
             }
-
-        tracks = self.journal.get_tracks()
-        if tracks:
-            invitation.edit['note']['content']['track'] = {
-                'value': {
-                    'param': {
-                        'type': 'string',
-                        'enum': tracks,
-                        'default': tracks[0],
-                        'input': 'select'
-                    }
-                },
-                'description': 'Select the track of your submission.',
-                'order': 6
-            }
-
-        if self.journal.get_submission_additional_fields():
-            for key, value in self.journal.get_submission_additional_fields().items():
-                invitation.edit['note']['content'][key] = value if value else { "delete": True }
 
         submission_license = self.journal.get_submission_license()
         if isinstance(submission_license, str):
@@ -4422,10 +4405,6 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             }
         }
 
-        if self.journal.get_review_additional_fields():
-            for key, value in self.journal.get_review_additional_fields().items():
-                invitation['edit']['note']['content'][key] = value if value else { "delete": True }
-
         if self.journal.should_release_reviews_to_authors_when_posted():
             invitation['edit']['note']['readers'].append(self.journal.get_authors_id(number='${5/content/noteNumber/value}'))
         else:
@@ -4689,15 +4668,6 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                 }
             }
 
-        if self.journal.get_official_recommendation_additional_fields():
-            for key, value in self.journal.get_official_recommendation_additional_fields().items():
-                invitation['edit']['note']['content'][key] = value if value else { "delete": True }
-
-        if self.journal.get_official_recommendation_description():
-            invitation['description'] = self.journal.get_official_recommendation_description()
-        else:
-            invitation['description'] = { 'param': { 'const': { 'delete': True } } }
-
         self.save_super_invitation(self.journal.get_reviewer_recommendation_id(), invitation_content, edit_content, invitation)
 
     def set_note_official_recommendation_invitation(self, note, cdate, duedate):
@@ -4789,6 +4759,338 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             writers=[self.venue_id],
             signatures=[self.venue_id]
         )
+
+    def set_form_edit_invitations(self):
+        self.set_form_fields_invitation(self.journal.get_author_submission_id())
+        self.set_submission_dates_invitation()
+        self.set_submission_license_invitation()
+        self.set_form_fields_invitation(self.journal.get_review_id())
+        self.set_form_fields_invitation(self.journal.get_ae_decision_id())
+        self.set_form_fields_invitation(self.journal.get_revision_id())
+        self.set_form_fields_invitation(self.journal.get_eic_revision_id())
+
+        if not self.journal.should_skip_camera_ready_revision():
+            self.set_form_fields_invitation(self.journal.get_camera_ready_revision_id())
+
+        if not self.journal.should_skip_official_recommendation():
+            self.set_form_fields_invitation(self.journal.get_reviewer_recommendation_id())
+            self.set_official_recommendation_description_invitation()
+            self.set_official_recommendation_preprocess_invitation()
+
+    def set_form_fields_invitation(self, target_invitation_id):
+        venue_id = self.journal.venue_id
+
+        invitation = Invitation(id=f'{target_invitation_id}/Form_Fields',
+            invitees=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'content': {
+                    'content': {
+                        'value': {
+                            'param': {
+                                'type': 'content'
+                            }
+                        }
+                    }
+                },
+                'invitation': {
+                    'id': target_invitation_id,
+                    'signatures': [venue_id],
+                    'edit': {
+                        'invitation': {
+                            'edit': {
+                                'note': {
+                                    'content': '${6/content/content/value}'
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        ## The submission form is not a super invitation, so its content is one level up
+        if target_invitation_id == self.journal.get_author_submission_id():
+            invitation.edit['invitation']['edit'] = {
+                'note': {
+                    'content': '${4/content/content/value}'
+                }
+            }
+
+        self.save_invitation(invitation)
+
+    def set_submission_dates_invitation(self):
+        venue_id = self.journal.venue_id
+        submission_invitation_id = self.journal.get_author_submission_id()
+
+        invitation = Invitation(id=f'{submission_invitation_id}/Dates',
+            invitees=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'content': {
+                    'activation_date': {
+                        'value': {
+                            'param': {
+                                'type': 'date',
+                                'range': [ 0, 9999999999999 ]
+                            }
+                        },
+                        'description': 'Date and time when the submission form opens and authors can start submitting.'
+                    },
+                    'expiration_date': {
+                        'value': {
+                            'param': {
+                                'type': 'date',
+                                'range': [ 0, 9999999999999 ]
+                            }
+                        },
+                        'description': 'Date and time when the submission form closes. To reopen submissions, set a later date.'
+                    }
+                },
+                'invitation': {
+                    'id': submission_invitation_id,
+                    'signatures': [venue_id],
+                    'cdate': '${2/content/activation_date/value}',
+                    'expdate': '${2/content/expiration_date/value}'
+                }
+            }
+        )
+
+        self.save_invitation(invitation)
+
+    def set_submission_license_invitation(self):
+        venue_id = self.journal.venue_id
+        submission_invitation_id = self.journal.get_author_submission_id()
+
+        invitation = Invitation(id=f'{submission_invitation_id}/License',
+            invitees=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'content': {
+                    'license': {
+                        'value': {
+                            'param': {
+                                'type': 'object[]',
+                                'input': 'select',
+                                'items':  [
+                                    {'value': {'value': 'CC BY 4.0', 'description': 'CC BY 4.0'}, 'optional': True, 'description': 'CC BY 4.0'},
+                                    {'value': {'value': 'CC BY-SA 4.0', 'description': 'CC BY-SA 4.0'}, 'optional': True, 'description': 'CC BY-SA 4.0'},
+                                    {'value': {'value': 'CC BY-NC 4.0', 'description': 'CC BY-NC 4.0'}, 'optional': True, 'description': 'CC BY-NC 4.0'},
+                                    {'value': {'value': 'CC BY-ND 4.0', 'description': 'CC BY-ND 4.0'}, 'optional': True, 'description': 'CC BY-ND 4.0'},
+                                    {'value': {'value': 'CC BY-NC-SA 4.0', 'description': 'CC BY-NC-SA 4.0'}, 'optional': True, 'description': 'CC BY-NC-SA 4.0'},
+                                    {'value': {'value': 'CC BY-NC-ND 4.0', 'description': 'CC BY-NC-ND 4.0'}, 'optional': True, 'description': 'CC BY-NC-ND 4.0'},
+                                    {'value': {'value': 'CC0 1.0', 'description': 'CC0 1.0'}, 'optional': True, 'description': 'CC0 1.0'}
+                                ]
+                            }
+                        },
+                        'description': 'Which license should be applied to each submission? If you select multiple licenses, you allow authors to choose their license upon submission.'
+                    }
+                },
+                'invitation': {
+                    'id': submission_invitation_id,
+                    'signatures': [venue_id],
+                    'edit': {
+                        'note': {
+                            'license': {
+                                'param': {
+                                    'enum': ['${7/content/license/value}']
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        self.save_invitation(invitation)
+
+    def set_official_recommendation_description_invitation(self):
+        venue_id = self.journal.venue_id
+        recommendation_invitation_id = self.journal.get_reviewer_recommendation_id()
+
+        invitation = Invitation(id=f'{recommendation_invitation_id}/Description',
+            invitees=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'content': {
+                    'description': {
+                        'value': {
+                            'param': {
+                                'type': 'string',
+                                'input': 'textarea',
+                                'markdown': True,
+                                'maxLength': 50000
+                            }
+                        }
+                    }
+                },
+                'invitation': {
+                    'id': recommendation_invitation_id,
+                    'signatures': [venue_id],
+                    'edit': {
+                        'invitation': {
+                            'description': '${4/content/description/value}'
+                        }
+                    }
+                }
+            }
+        )
+
+        self.save_invitation(invitation)
+
+    def set_official_recommendation_preprocess_invitation(self):
+        venue_id = self.journal.venue_id
+        recommendation_invitation_id = self.journal.get_reviewer_recommendation_id()
+
+        invitation = Invitation(id=f'{recommendation_invitation_id}/Preprocess',
+            invitees=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'content': {
+                    'preprocess_script': {
+                        'value': {
+                            'param': {
+                                'type': 'script'
+                            }
+                        }
+                    }
+                },
+                'invitation': {
+                    'id': recommendation_invitation_id,
+                    'signatures': [venue_id],
+                    'content': {
+                        'preprocess_script': {
+                            'value': '${4/content/preprocess_script/value}'
+                        }
+                    }
+                }
+            }
+        )
+
+        self.save_invitation(invitation)
+
+    def set_journal_settings_invitation(self):
+
+        venue_id = self.journal.venue_id
+
+        edit_content = {
+            'issn': {
+                'value': {
+                    'param': {
+                        'type': 'string',
+                        'optional': True,
+                        'deletable': True
+                    }
+                },
+                'description': 'ISSN of the journal, included in the BibTeX of accepted submissions. Leave it empty if the journal has no ISSN.'
+            },
+            'expertise_model': {
+                'value': {
+                    'param': {
+                        'type': 'string',
+                        'enum': ['specter2+scincl', 'specter2', 'scincl', 'specter+mfr'],
+                        'input': 'select',
+                        'optional': True
+                    }
+                },
+                'description': 'Model used to compute the affinity scores between submissions and the Action Editors or reviewers. Changes only apply to scores computed afterwards.'
+            },
+            'eic_submission_notification': {
+                'value': {
+                    'param': {
+                        'type': 'boolean',
+                        'enum': [
+                            { 'value': True, 'description': 'Yes, email the Editors-in-Chief about every new submission.' },
+                            { 'value': False, 'description': 'No, the Editors-in-Chief don\'t get an email for new submissions.' }
+                        ],
+                        'input': 'radio',
+                        'optional': True
+                    }
+                },
+                'description': 'Whether the Editors-in-Chief get an email when a new submission is posted.'
+            },
+            'eic_decision_notification': {
+                'value': {
+                    'param': {
+                        'type': 'boolean',
+                        'enum': [
+                            { 'value': True, 'description': 'Yes, email the Editors-in-Chief about every decision.' },
+                            { 'value': False, 'description': 'No, the Editors-in-Chief don\'t get an email for decisions.' }
+                        ],
+                        'input': 'radio',
+                        'optional': True
+                    }
+                },
+                'description': 'Whether the Editors-in-Chief get an email when an Action Editor posts a decision.'
+            }
+        }
+
+        ## periods are in weeks and set the due date of a paper's task when the paper reaches that stage, so a new
+        ## value only applies to papers that reach the stage afterwards: due dates already set stay as they are
+        periods = {
+            'ae_recommendation_period': 'Number of weeks the authors have to recommend Action Editors for their submission.',
+            'under_review_approval_period': 'Number of weeks the assigned Action Editor has to approve a submission for review or desk reject it.',
+            'reviewer_assignment_period': 'Number of weeks the Action Editor has to assign reviewers once a submission is under review.',
+            'decision_period': 'Number of weeks the Action Editor has to rate the reviews and submit a decision once all the official recommendations are posted.',
+            'camera_ready_period': 'Number of weeks the authors have to submit the camera ready revision of an accepted submission.',
+            'camera_ready_verification_period': 'Number of weeks the Action Editor has to verify the camera ready revision.'
+        }
+        for name, description in periods.items():
+            edit_content[name] = {
+                'value': {
+                    'param': {
+                        'type': 'integer',
+                        'minimum': 1,
+                        'optional': True
+                    }
+                },
+                'description': f'{description} Changes only apply to submissions that reach this stage afterwards.'
+            }
+
+        invitation = Invitation(
+            id=f'{venue_id}/-/Journal_Settings',
+            invitees=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'content': edit_content,
+                'group': {
+                    'id': venue_id,
+                    'content': { name: { 'value': '${4/content/' + name + '/value?}' } for name in edit_content }
+                }
+            }
+        )
+
+        self.save_invitation(invitation)
 
     def set_solicit_review_invitation(self):
         venue_id = self.journal.venue_id
@@ -5326,10 +5628,6 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                 'description': "Check if this is a regular length submission, i.e. the main content (all pages before references and appendices) is 12 pages or less. Note that the review process may take significantly longer for papers longer than 12 pages.",
                 'order': 6                
             }
-
-        if self.journal.get_submission_additional_fields():
-            for key, value in self.journal.get_submission_additional_fields().items():
-                invitation['edit']['note']['content'][key] = value if value else { "delete": True }
 
         self.save_super_invitation(self.journal.get_revision_id(), invitation_content, edit_content, invitation)
 
@@ -5878,10 +6176,6 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                     }
                 }
             }
-
-        if self.journal.get_decision_additional_fields():
-            for key, value in self.journal.get_decision_additional_fields().items():
-                invitation['edit']['note']['content'][key] = value if value else { "delete": True }             
 
         self.save_super_invitation(self.journal.get_ae_decision_id(), invitation_content, edit_content, invitation)
 
@@ -6459,10 +6753,6 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             'process': self.process_script
         }
 
-        if self.journal.get_submission_additional_fields():
-            for key, value in self.journal.get_submission_additional_fields().items():
-                invitation['edit']['note']['content'][key] = value if value else { "delete": True }
-
         ## Authors are still anonymous at camera ready time, keep the author fields restricted like the submission
         author_submission_readers = self.journal.get_author_submission_readers('${7/content/noteNumber/value}')
         if author_submission_readers:
@@ -6784,10 +7074,6 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                     }
                 }
             }
-
-        if self.journal.get_submission_additional_fields():
-            for key, value in self.journal.get_submission_additional_fields().items():
-                invitation['edit']['note']['content'][key] = value if value else { "delete": True }                        
 
         ## The Accepted edit releases the authors before this invitation exists, so only keep them
         ## restricted when the journal never releases them

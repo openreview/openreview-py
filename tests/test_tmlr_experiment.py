@@ -93,155 +93,6 @@ class TestTMLRExperiment():
                             'expert_reviewers': True,
                             'external_reviewers': True,
                             'expertise_model': 'specter2+scincl',
-                            'review_additional_fields': {
-                                'strengths_and_weaknesses': False,
-                                'summary_of_contributions': {
-                                    'order': 1,
-                                    'value': {
-                                        'param': {
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'type': 'string',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                                'claims_and_evidence': {
-                                    'order': 2,
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'enum': ['Yes', 'No'],
-                                            'input': 'radio'
-                                        }
-                                    }
-                                },
-                                'claims_explanation': {
-                                    'order': 3,
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                                'audience': {
-                                    'order': 4,
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'enum': ['Yes', 'No'],
-                                            'input': 'radio'
-                                        }
-                                    }
-                                },
-                                'audience_explanation': {
-                                    'order': 5,
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                                'requested_changes': {
-                                    'order': 6,
-                                    'value': {
-                                        'param': {
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'type': 'string',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                                'broader_impact_concerns': {
-                                    'order': 7,
-                                    'value': {
-                                        'param': {
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'type': 'string',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                            },
-                            'official_recommendation_additional_validation': (
-                                "if edit.note.content.get('claims_and_evidence', {}).get('value') == 'Yes'"
-                                " and edit.note.content.get('audience', {}).get('value') == 'Yes':\n"
-                                "    if 'Reject' in edit.note.content.get('decision_recommendation', {}).get('value', ''):\n"
-                                "        raise openreview.OpenReviewException("
-                                "'Decision recommendation should be \"Accept\" or \"Leaning Accept\" if you answered"
-                                " \"Yes\" to both TMLR criteria.')\n"
-                                "if edit.note.content.get('claims_and_evidence', {}).get('value') == 'No'"
-                                " or edit.note.content.get('audience', {}).get('value') == 'No':\n"
-                                "    if 'Accept' in edit.note.content.get('decision_recommendation', {}).get('value', ''):\n"
-                                "        raise openreview.OpenReviewException("
-                                "'Decision recommendation should not be \"Accept\" nor \"Leaning Accept\" if you answered"
-                                " \"No\" to either of the two TMLR criteria.')"
-                            ),
-                            'decision_additional_fields': {
-                                'claims_and_evidence': {
-                                    'order': 2,
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'enum': ['Yes', 'No'],
-                                            'input': 'radio'
-                                        }
-                                    }
-                                },
-                                'claims_explanation': {
-                                    'order': 3,
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                                'audience': {
-                                    'order': 4,
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'enum': ['Yes', 'No'],
-                                            'input': 'radio'
-                                        }
-                                    }
-                                },
-                                'audience_explanation': {
-                                    'order': 5,
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True
-                                        }
-                                    }
-                                },
-                                'comment': False,
-                                'additional_comments': {
-                                    'order': 10,
-                                    'value': {
-                                        'param': {
-                                            'type': 'string',
-                                            'maxLength': 200000,
-                                            'input': 'textarea',
-                                            'markdown': True,
-                                            'optional': True
-                                        }
-                                    }
-                                },
-                            },
                             'assignment_delay_after_submitted_review': 0.0001,
                             'max_solicit_review_per_month': 3,
                             'enable_blocked_authors': True,
@@ -263,6 +114,183 @@ class TestTMLRExperiment():
             ))
 
         helpers.await_queue_edit(openreview_client, deployment_edit['id'])
+
+        openreview_client.post_invitation_edit(
+            invitations='TMLRE/-/Review/Form_Fields',
+            signatures=['TMLRE'],
+            content={
+                'content': {
+                    'value': {
+                        'strengths_and_weaknesses': { 'delete': True },
+                        'summary_of_contributions': {
+                            'order': 1,
+                            'value': {
+                                'param': {
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'type': 'string',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                        'claims_and_evidence': {
+                            'order': 2,
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'enum': ['Yes', 'No'],
+                                    'input': 'radio'
+                                }
+                            }
+                        },
+                        'claims_explanation': {
+                            'order': 3,
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                        'audience': {
+                            'order': 4,
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'enum': ['Yes', 'No'],
+                                    'input': 'radio'
+                                }
+                            }
+                        },
+                        'audience_explanation': {
+                            'order': 5,
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                        'requested_changes': {
+                            'order': 6,
+                            'value': {
+                                'param': {
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'type': 'string',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                        'broader_impact_concerns': {
+                            'order': 7,
+                            'value': {
+                                'param': {
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'type': 'string',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                    }
+                }
+            }
+        )
+
+        recommendation_validation = (
+            "if edit.note.content.get('claims_and_evidence', {}).get('value') == 'Yes'"
+            " and edit.note.content.get('audience', {}).get('value') == 'Yes':\n"
+            "    if 'Reject' in edit.note.content.get('decision_recommendation', {}).get('value', ''):\n"
+            "        raise openreview.OpenReviewException("
+            "'Decision recommendation should be \"Accept\" or \"Leaning Accept\" if you answered"
+            " \"Yes\" to both TMLR criteria.')\n"
+            "if edit.note.content.get('claims_and_evidence', {}).get('value') == 'No'"
+            " or edit.note.content.get('audience', {}).get('value') == 'No':\n"
+            "    if 'Accept' in edit.note.content.get('decision_recommendation', {}).get('value', ''):\n"
+            "        raise openreview.OpenReviewException("
+            "'Decision recommendation should not be \"Accept\" nor \"Leaning Accept\" if you answered"
+            " \"No\" to either of the two TMLR criteria.')"
+        )
+        recommendation_invitation = openreview_client.get_invitation('TMLRE/-/Official_Recommendation')
+        indented_validation = '\n'.join(f'    {line}' if line else line for line in recommendation_validation.split('\n'))
+        openreview_client.post_invitation_edit(
+            invitations='TMLRE/-/Official_Recommendation/Preprocess',
+            signatures=['TMLRE'],
+            content={
+                'preprocess_script': { 'value': recommendation_invitation.content['preprocess_script']['value'].rstrip('\n') + '\n\n' + indented_validation + '\n' }
+            }
+        )
+
+        openreview_client.post_invitation_edit(
+            invitations='TMLRE/-/Decision/Form_Fields',
+            signatures=['TMLRE'],
+            content={
+                'content': {
+                    'value': {
+                        'claims_and_evidence': {
+                            'order': 2,
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'enum': ['Yes', 'No'],
+                                    'input': 'radio'
+                                }
+                            }
+                        },
+                        'claims_explanation': {
+                            'order': 3,
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                        'audience': {
+                            'order': 4,
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'enum': ['Yes', 'No'],
+                                    'input': 'radio'
+                                }
+                            }
+                        },
+                        'audience_explanation': {
+                            'order': 5,
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True
+                                }
+                            }
+                        },
+                        'comment': { 'delete': True },
+                        'additional_comments': {
+                            'order': 10,
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 200000,
+                                    'input': 'textarea',
+                                    'markdown': True,
+                                    'optional': True
+                                }
+                            }
+                        },
+                    }
+                }
+            }
+        )
 
         tmlre = openreview_client.get_group('TMLRE')
         assert tmlre

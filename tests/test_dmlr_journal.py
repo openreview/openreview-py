@@ -81,141 +81,6 @@ class TestDMLRJournal():
                             "camera_ready_verification_period": 1,
                             "archived_action_editors": True,
                             "expert_reviewers": True,
-                            "submission_additional_fields": {
-                                "keywords": {
-                                "value": {
-                                    "param": {
-                                    "type": "string",
-                                    "regex": "(^$)|[^;,\\n]+(,[^,\\n]+)*",
-                                    "optional": True,
-                                    "deletable": True
-                                    }
-                                },
-                                "description": "Comma separated list of keywords.",
-                                "order": 6
-                                }
-                            },
-                            "review_additional_fields": {
-                                "summary_of_contributions": {
-                                "order": 1,
-                                "description": "Brief description, in the reviewer's words, of the contributions and new knowledge presented by the submission. Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.",
-                                "value": {
-                                    "param": {
-                                    "maxLength": 200000,
-                                    "input": "textarea",
-                                    "type": "string",
-                                    "markdown": True
-                                    }
-                                }
-                                },
-                                "strengths_and_weaknesses": {
-                                "order": 2,
-                                "description": "Describe the strengths of the submission, considering significance of the contribution, relation to prior work, relevance to the broader research community, quality of the research, clarity of paper, and ethical and social implications. Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.",
-                                "value": {
-                                    "param": {
-                                    "maxLength": 200000,
-                                    "input": "textarea",
-                                    "type": "string",
-                                    "markdown": True,
-                                    "fieldName": "Strengths"
-                                    }
-                                }
-                                },
-                                "limitations": {
-                                "order": 3,
-                                "description": "List of weaknesses and limitations (if any) that you think require attention from the authors. Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.",
-                                "value": {
-                                    "param": {
-                                    "maxLength": 200000,
-                                    "input": "textarea",
-                                    "type": "string",
-                                    "markdown": True
-                                    }
-                                }
-                                },
-                                "claims_and_evidence": {
-                                "order": 4,
-                                "description": "Are the claims made in the submission supported by accurate, convincing and clear evidence? (see DMLR's acceptance criteria at https://data.mlr.press/acceptance-criteria)",
-                                "value": {
-                                    "param": {
-                                    "maxLength": 200000,
-                                    "input": "textarea",
-                                    "type": "string",
-                                    "markdown": True
-                                    }
-                                }
-                                },
-                                "extended_submissions": {
-                                "order": 5,
-                                "description": "If the submission is extended version of a previously published work, comment whether it meets the eligibility criteria at https://data.mlr.press/acceptance-criteria.",
-                                "value": {
-                                    "param": {
-                                    "maxLength": 200000,
-                                    "input": "textarea",
-                                    "type": "string",
-                                    "markdown": True
-                                    }
-                                }
-                                },
-                                "datasets_and_benchmarks": {
-                                "order": 7,
-                                "description": "For datasets, is there sufficient detail on data collection and organization, availability and maintenance, and ethical and responsible use? Note that dataset submissions should include documentation and intended uses; a URL for reviewer access to the dataset; and a hosting, licensing and maintenance plan. For benchmarks, is there sufficient detail to support reproducibility?",
-                                "value": {
-                                    "param": {
-                                    "maxLength": 200000,
-                                    "input": "textarea",
-                                    "type": "string",
-                                    "markdown": True
-                                    }
-                                }
-                                },
-                                "recommendation": {
-                                "order": 9,
-                                "value": {
-                                    "param": {
-                                    "type": "string",
-                                    "enum": [
-                                        "4: Accept.",
-                                        "3: Leaning to Accept.",
-                                        "2: Leaning to Reject",
-                                        "1: Reject."
-                                    ],
-                                    "input": "radio"
-                                    }
-                                }
-                                },
-                                "confidence": {
-                                "order": 10,
-                                "value": {
-                                    "param": {
-                                    "type": "string",
-                                    "enum": [
-                                        "3: You are very confident in your assessment.",
-                                        "2: You are fairly confident in your assessment.",
-                                        "1: You are willing to defend your assessment, but it is quite likely that you did not understand central parts of the submission or that you are unfamiliar with some pieces of related work."
-                                    ],
-                                    "input": "radio"
-                                    }
-                                }
-                                }
-                            },
-                            "official_recommendation_additional_fields": {
-                                "claims_and_evidence": None,
-                                "audience": None,
-                                "decision_recommendation": None,
-                                "certification_recommendations": None,
-                                "recommendation_confirmation": {
-                                    "order": 1,
-                                    "description": "Confirm you updated your review after rebuttal",
-                                    "value": {
-                                        "param": {
-                                            "type": "string",
-                                            "enum": ["Yes"],
-                                            "input": "checkbox"
-                                        }
-                                    }
-                                }
-                            }
                         }
                     }
                 }
@@ -233,6 +98,174 @@ class TestDMLRJournal():
             ))
 
         helpers.await_queue_edit(openreview_client, deployment_edit['id'])
+
+        for form_id in ['DMLR/-/Submission', 'DMLR/-/Revision']:
+            openreview_client.post_invitation_edit(
+                invitations=f'{form_id}/Form_Fields',
+                signatures=['DMLR'],
+                content={
+                    'content': {
+                        'value': {
+                            "keywords": {
+                            "value": {
+                                "param": {
+                                "type": "string",
+                                "regex": "(^$)|[^;,\\n]+(,[^,\\n]+)*",
+                                "optional": True,
+                                "deletable": True
+                                }
+                            },
+                            "description": "Comma separated list of keywords.",
+                            "order": 6
+                            }
+                        }
+                    }
+                }
+            )
+
+        assert 'keywords' in openreview_client.get_invitation('DMLR/-/Submission').edit['note']['content']
+        assert 'keywords' in openreview_client.get_invitation('DMLR/-/Revision').edit['invitation']['edit']['note']['content']
+        assert openreview.tools.get_invitation(openreview_client, 'DMLR/-/Camera_Ready_Revision') is None
+        assert openreview.tools.get_invitation(openreview_client, 'DMLR/-/Camera_Ready_Revision/Form_Fields') is None
+
+        openreview_client.post_invitation_edit(
+            invitations='DMLR/-/Review/Form_Fields',
+            signatures=['DMLR'],
+            content={
+                'content': {
+                    'value': {
+                        "summary_of_contributions": {
+                        "order": 1,
+                        "description": "Brief description, in the reviewer's words, of the contributions and new knowledge presented by the submission. Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.",
+                        "value": {
+                            "param": {
+                            "maxLength": 200000,
+                            "input": "textarea",
+                            "type": "string",
+                            "markdown": True
+                            }
+                        }
+                        },
+                        "strengths_and_weaknesses": {
+                        "order": 2,
+                        "description": "Describe the strengths of the submission, considering significance of the contribution, relation to prior work, relevance to the broader research community, quality of the research, clarity of paper, and ethical and social implications. Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.",
+                        "value": {
+                            "param": {
+                            "maxLength": 200000,
+                            "input": "textarea",
+                            "type": "string",
+                            "markdown": True,
+                            "fieldName": "Strengths"
+                            }
+                        }
+                        },
+                        "limitations": {
+                        "order": 3,
+                        "description": "List of weaknesses and limitations (if any) that you think require attention from the authors. Add formatting using Markdown and formulas using LaTeX. For more information see https://openreview.net/faq.",
+                        "value": {
+                            "param": {
+                            "maxLength": 200000,
+                            "input": "textarea",
+                            "type": "string",
+                            "markdown": True
+                            }
+                        }
+                        },
+                        "claims_and_evidence": {
+                        "order": 4,
+                        "description": "Are the claims made in the submission supported by accurate, convincing and clear evidence? (see DMLR's acceptance criteria at https://data.mlr.press/acceptance-criteria)",
+                        "value": {
+                            "param": {
+                            "maxLength": 200000,
+                            "input": "textarea",
+                            "type": "string",
+                            "markdown": True
+                            }
+                        }
+                        },
+                        "extended_submissions": {
+                        "order": 5,
+                        "description": "If the submission is extended version of a previously published work, comment whether it meets the eligibility criteria at https://data.mlr.press/acceptance-criteria.",
+                        "value": {
+                            "param": {
+                            "maxLength": 200000,
+                            "input": "textarea",
+                            "type": "string",
+                            "markdown": True
+                            }
+                        }
+                        },
+                        "datasets_and_benchmarks": {
+                        "order": 7,
+                        "description": "For datasets, is there sufficient detail on data collection and organization, availability and maintenance, and ethical and responsible use? Note that dataset submissions should include documentation and intended uses; a URL for reviewer access to the dataset; and a hosting, licensing and maintenance plan. For benchmarks, is there sufficient detail to support reproducibility?",
+                        "value": {
+                            "param": {
+                            "maxLength": 200000,
+                            "input": "textarea",
+                            "type": "string",
+                            "markdown": True
+                            }
+                        }
+                        },
+                        "recommendation": {
+                        "order": 9,
+                        "value": {
+                            "param": {
+                            "type": "string",
+                            "enum": [
+                                "4: Accept.",
+                                "3: Leaning to Accept.",
+                                "2: Leaning to Reject",
+                                "1: Reject."
+                            ],
+                            "input": "radio"
+                            }
+                        }
+                        },
+                        "confidence": {
+                        "order": 10,
+                        "value": {
+                            "param": {
+                            "type": "string",
+                            "enum": [
+                                "3: You are very confident in your assessment.",
+                                "2: You are fairly confident in your assessment.",
+                                "1: You are willing to defend your assessment, but it is quite likely that you did not understand central parts of the submission or that you are unfamiliar with some pieces of related work."
+                            ],
+                            "input": "radio"
+                            }
+                        }
+                        }
+                    }
+                }
+            }
+        )
+
+        openreview_client.post_invitation_edit(
+            invitations='DMLR/-/Official_Recommendation/Form_Fields',
+            signatures=['DMLR'],
+            content={
+                'content': {
+                    'value': {
+                        "claims_and_evidence": { 'delete': True },
+                        "audience": { 'delete': True },
+                        "decision_recommendation": { 'delete': True },
+                        "certification_recommendations": { 'delete': True },
+                        "recommendation_confirmation": {
+                            "order": 1,
+                            "description": "Confirm you updated your review after rebuttal",
+                            "value": {
+                                "param": {
+                                    "type": "string",
+                                    "enum": ["Yes"],
+                                    "input": "checkbox"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
 
 
         ## Action Editors
@@ -869,4 +902,229 @@ note={Featured Certification, Reproducibility Certification}
 
         journal.invitation_builder.expire_paper_invitations(note)
         journal.invitation_builder.expire_reviewer_responsibility_invitations()
-        journal.invitation_builder.expire_assignment_availability_invitations()            
+
+    def test_journal_settings_issn(self, journal, openreview_client, helpers):
+
+        ## the deployment copies the ISSN from the request settings to the venue group, where the EICs edit it with Journal_Settings
+        assert openreview_client.get_group('DMLR').content['issn']['value'] == 'XXXX-XXXX'
+        assert openreview_client.get_invitation('DMLR/-/Journal_Settings')
+        assert '<li><a href="/group/edit?id=\' + VENUE_ID + \'">Journal Settings</a></li>' in openreview_client.get_group('DMLR/Editors_In_Chief').web
+
+        merve_client = OpenReviewClient(username='merve@mail.com', password=helpers.strong_password)
+        merve_client.post_group_edit(
+            invitation='DMLR/-/Journal_Settings',
+            content={
+                'issn': { 'value': '2789-1234' }
+            }
+        )
+
+        ## the fixture's Journal read the venue group before the edit and keeps it; a process function builds
+        ## a new Journal each time it runs, so build one the same way to see the edit
+        assert journal.get_issn() == 'XXXX-XXXX'
+        journal = JournalRequest.get_journal(journal.client, journal.request_form_id)
+
+        ## the ISSN is read from the venue group, the request settings still have the value used at deployment
+        assert openreview_client.get_group('DMLR').content['issn']['value'] == '2789-1234'
+        assert journal.settings['issn'] == 'XXXX-XXXX'
+        assert journal.get_issn() == '2789-1234'
+
+        ## the BibTeX of the accepted submission uses the edited ISSN
+        note = openreview_client.get_notes(invitation='DMLR/-/Submission', number=1)[0]
+        assert journal.get_bibtex(note, journal.accepted_venue_id, certifications=note.content['certifications']['value']) == '''@article{
+user''' + str(datetime.datetime.fromtimestamp(note.cdate/1000).year) + '''paper,
+title={Paper title},
+author={SomeFirstName User and Melisa Ane},
+journal={Journal of Data-centric Machine Learning Research},
+issn={2789-1234},
+year={''' + str(datetime.datetime.today().year) + '''},
+url={https://openreview.net/forum?id=''' + note.id + '''},
+note={Featured Certification, Reproducibility Certification}
+}'''
+        journal.invitation_builder.expire_assignment_availability_invitations()
+
+    def test_journal_settings_periods(self, journal, openreview_client, helpers):
+
+        ## the deployment copies the periods from the request settings to the venue group
+        venue_group_content = openreview_client.get_group('DMLR').content
+        assert venue_group_content['ae_recommendation_period']['value'] == 1
+        assert venue_group_content['under_review_approval_period']['value'] == 2
+        assert venue_group_content['reviewer_assignment_period']['value'] == 2
+        assert venue_group_content['decision_period']['value'] == 2
+        assert venue_group_content['camera_ready_period']['value'] == 2
+        assert venue_group_content['camera_ready_verification_period']['value'] == 1
+
+        ## an edit that only gives one setting changes that setting and keeps the others, the ISSN included
+        merve_client = OpenReviewClient(username='merve@mail.com', password=helpers.strong_password)
+        merve_client.post_group_edit(
+            invitation='DMLR/-/Journal_Settings',
+            content={
+                'decision_period': { 'value': 3 }
+            }
+        )
+
+        venue_group_content = openreview_client.get_group('DMLR').content
+        assert venue_group_content['decision_period']['value'] == 3
+        assert venue_group_content['ae_recommendation_period']['value'] == 1
+        assert venue_group_content['under_review_approval_period']['value'] == 2
+        assert venue_group_content['reviewer_assignment_period']['value'] == 2
+        assert venue_group_content['camera_ready_period']['value'] == 2
+        assert venue_group_content['camera_ready_verification_period']['value'] == 1
+        assert venue_group_content['issn']['value'] == '2789-1234'
+
+        ## a period has to be at least one week
+        with pytest.raises(openreview.OpenReviewException):
+            merve_client.post_group_edit(
+                invitation='DMLR/-/Journal_Settings',
+                content={
+                    'camera_ready_period': { 'value': 0 }
+                }
+            )
+
+        ## a Journal built the way process functions build it reads the edited period from the venue group,
+        ## the request settings still have the value used at deployment
+        journal = JournalRequest.get_journal(journal.client, journal.request_form_id)
+        assert journal.settings['decision_period'] == 2
+        assert journal.get_decision_period_length() == 3
+        assert journal.get_camera_ready_period_length() == 2
+
+    def test_journal_settings_expertise_model(self, journal, openreview_client, helpers):
+
+        ## the journal doesn't set expertise_model, so the deployment copies the default to the venue group
+        assert openreview_client.get_group('DMLR').content['expertise_model']['value'] == 'specter2+scincl'
+
+        merve_client = OpenReviewClient(username='merve@mail.com', password=helpers.strong_password)
+        merve_client.post_group_edit(
+            invitation='DMLR/-/Journal_Settings',
+            content={
+                'expertise_model': { 'value': 'specter2' }
+            }
+        )
+
+        ## the edit keeps the periods edited before
+        venue_group_content = openreview_client.get_group('DMLR').content
+        assert venue_group_content['expertise_model']['value'] == 'specter2'
+        assert venue_group_content['decision_period']['value'] == 3
+
+        ## only the models the expertise API supports can be selected
+        with pytest.raises(openreview.OpenReviewException):
+            merve_client.post_group_edit(
+                invitation='DMLR/-/Journal_Settings',
+                content={
+                    'expertise_model': { 'value': 'unknown_model' }
+                }
+            )
+
+        ## a Journal built the way process functions build it requests expertise with the edited model,
+        ## the request settings still give the default used at deployment
+        journal = JournalRequest.get_journal(journal.client, journal.request_form_id)
+        assert journal.settings.get('expertise_model', 'specter2+scincl') == 'specter2+scincl'
+        assert journal.get_expertise_model() == 'specter2'
+
+    def test_journal_settings_eic_notifications(self, journal, openreview_client, helpers):
+
+        ## the journal turns on the submission notification and leaves the decision notification off by default
+        venue_group_content = openreview_client.get_group('DMLR').content
+        assert venue_group_content['eic_submission_notification']['value'] == True
+        assert venue_group_content['eic_decision_notification']['value'] == False
+
+        ## one edit can change several settings
+        merve_client = OpenReviewClient(username='merve@mail.com', password=helpers.strong_password)
+        merve_client.post_group_edit(
+            invitation='DMLR/-/Journal_Settings',
+            content={
+                'eic_submission_notification': { 'value': False },
+                'eic_decision_notification': { 'value': True }
+            }
+        )
+
+        ## False is stored as a value, the ? only leaves out settings the edit doesn't give
+        venue_group_content = openreview_client.get_group('DMLR').content
+        assert venue_group_content['eic_submission_notification']['value'] == False
+        assert venue_group_content['eic_decision_notification']['value'] == True
+        assert venue_group_content['expertise_model']['value'] == 'specter2'
+
+        ## a Journal built the way process functions build it reads the edited notifications
+        journal = JournalRequest.get_journal(journal.client, journal.request_form_id)
+        assert journal.settings['eic_submission_notification'] == True
+        assert journal.should_eic_submission_notification() == False
+        assert journal.should_notify_eics_for_decisions() == True
+
+    def test_submission_license(self, journal, openreview_client, helpers):
+
+        ## the journal doesn't set submission_license, so every submission gets the default license
+        assert openreview_client.get_invitation('DMLR/-/Submission').edit['note']['license'] == 'CC BY-SA 4.0'
+
+        merve_client = OpenReviewClient(username='merve@mail.com', password=helpers.strong_password)
+
+        ## the selected licenses are the options the authors choose from when they submit
+        merve_client.post_invitation_edit(
+            invitations='DMLR/-/Submission/License',
+            signatures=['DMLR'],
+            content={
+                'license': {
+                    'value': [
+                        {'value': 'CC BY 4.0', 'description': 'CC BY 4.0'},
+                        {'value': 'CC BY-NC 4.0', 'description': 'CC BY-NC 4.0'}
+                    ]
+                }
+            }
+        )
+
+        assert openreview_client.get_invitation('DMLR/-/Submission').edit['note']['license'] == {
+            'param': {
+                'enum': [
+                    {'value': 'CC BY 4.0', 'description': 'CC BY 4.0'},
+                    {'value': 'CC BY-NC 4.0', 'description': 'CC BY-NC 4.0'}
+                ]
+            }
+        }
+
+        ## editing the form fields keeps the license
+        merve_client.post_invitation_edit(
+            invitations='DMLR/-/Submission/Form_Fields',
+            signatures=['DMLR'],
+            content={
+                'content': {
+                    'value': {
+                        'keywords': {
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'regex': '(^$)|[^;,\\n]+(,[^,\\n]+)*',
+                                    'optional': True,
+                                    'deletable': True
+                                }
+                            },
+                            'description': 'Comma separated list of keywords.',
+                            'order': 6
+                        }
+                    }
+                }
+            }
+        )
+
+        assert openreview_client.get_invitation('DMLR/-/Submission').edit['note']['license']['param']['enum'] == [
+            {'value': 'CC BY 4.0', 'description': 'CC BY 4.0'},
+            {'value': 'CC BY-NC 4.0', 'description': 'CC BY-NC 4.0'}
+        ]
+
+        ## a single license is still a choice, with one option
+        merve_client.post_invitation_edit(
+            invitations='DMLR/-/Submission/License',
+            signatures=['DMLR'],
+            content={
+                'license': {
+                    'value': [
+                        {'value': 'CC BY 4.0', 'description': 'CC BY 4.0'}
+                    ]
+                }
+            }
+        )
+
+        assert openreview_client.get_invitation('DMLR/-/Submission').edit['note']['license'] == {
+            'param': {
+                'enum': [
+                    {'value': 'CC BY 4.0', 'description': 'CC BY 4.0'}
+                ]
+            }
+        }

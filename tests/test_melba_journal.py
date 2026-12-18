@@ -71,37 +71,6 @@ class TestJournal():
                             'show_conflict_details': True,
                             'has_publication_chairs': True,
                             'expert_reviewers': False,
-                            'submission_additional_fields': {
-                                'additional_field': {
-                                    'order': 98,
-                                    'description': 'this is an additional field',
-                                    'value': {
-                                        'param': {
-                                            'fieldName': 'Enter your comments',
-                                            'type': 'string',
-                                            'maxLength': 50000,
-                                            'markdown': True,
-                                            'input': 'textarea'
-                                        }
-                                    }
-                                }                                
-                            },
-                            'review_additional_fields': {
-                                'confidential_comment': {
-                                    'order': 98,
-                                    'description': 'confidential comment',
-                                    'value': {
-                                        'param': {
-                                            'fieldName': 'confidential comment',
-                                            'type': 'string',
-                                            'maxLength': 50000,
-                                            'markdown': True,
-                                            'input': 'textarea'
-                                        }
-                                    },
-                                    'readers': ['MELBA', 'MELBA/Paper${7/content/noteNumber/value}/Action_Editors', '${5/signatures}']
-                                }                             
-                            }
                         }
                     }
                 }
@@ -119,6 +88,56 @@ class TestJournal():
             ))
 
         helpers.await_queue_edit(openreview_client, deployment_edit['id'])
+
+        for form_id in ['MELBA/-/Submission', 'MELBA/-/Revision', 'MELBA/-/Camera_Ready_Revision', 'MELBA/-/EIC_Revision']:
+            openreview_client.post_invitation_edit(
+                invitations=f'{form_id}/Form_Fields',
+                signatures=['MELBA'],
+                content={
+                    'content': {
+                        'value': {
+                            'additional_field': {
+                                'order': 98,
+                                'description': 'this is an additional field',
+                                'value': {
+                                    'param': {
+                                        'fieldName': 'Enter your comments',
+                                        'type': 'string',
+                                        'maxLength': 50000,
+                                        'markdown': True,
+                                        'input': 'textarea'
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+
+        openreview_client.post_invitation_edit(
+            invitations='MELBA/-/Review/Form_Fields',
+            signatures=['MELBA'],
+            content={
+                'content': {
+                    'value': {
+                        'confidential_comment': {
+                            'order': 98,
+                            'description': 'confidential comment',
+                            'value': {
+                                'param': {
+                                    'fieldName': 'confidential comment',
+                                    'type': 'string',
+                                    'maxLength': 50000,
+                                    'markdown': True,
+                                    'input': 'textarea'
+                                }
+                            },
+                            'readers': ['MELBA', 'MELBA/Paper${7/content/noteNumber/value}/Action_Editors', '${5/signatures}']
+                        }
+                    }
+                }
+            }
+        )
 
         request_page(selenium, 'http://localhost:3030/group?id=MELBA', client=adrian_client, wait_for_element='tabs-container')
         tabs = selenium.find_element(By.CLASS_NAME, 'nav-tabs').find_elements(By.TAG_NAME, 'li')

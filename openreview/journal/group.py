@@ -97,6 +97,20 @@ class GroupBuilder(object):
                 'value': self.journal.secret_key,
                 'readers': [venue_id]
             }
+        if self.journal.settings.get('issn'):
+            content['issn'] = { 'value': self.journal.settings['issn'] }
+        ## the Editors-in-Chief edit these periods through the Journal_Settings invitation, write them all (defaults
+        ## included) so the venue group shows the values in use from deployment on
+        content['ae_recommendation_period'] = { 'value': self.journal.get_ae_recommendation_period_length() }
+        content['under_review_approval_period'] = { 'value': self.journal.get_under_review_approval_period_length() }
+        content['reviewer_assignment_period'] = { 'value': self.journal.get_reviewer_assignment_period_length() }
+        content['decision_period'] = { 'value': self.journal.get_decision_period_length() }
+        content['camera_ready_period'] = { 'value': self.journal.get_camera_ready_period_length() }
+        content['camera_ready_verification_period'] = { 'value': self.journal.get_camera_ready_verification_period_length() }
+        ## the Editors-in-Chief also edit the expertise model through Journal_Settings, written with its default like the periods
+        content['expertise_model'] = { 'value': self.journal.get_expertise_model() }
+        content['eic_submission_notification'] = { 'value': self.journal.should_eic_submission_notification() }
+        content['eic_decision_notification'] = { 'value': self.journal.should_notify_eics_for_decisions() }
 
         update_content = self.get_update_content(venue_group.content, content)
         if update_content:
@@ -143,6 +157,10 @@ class GroupBuilder(object):
                 content = content.replace("var ACTION_EDITORS_TRACK_ID = '';", "var ACTION_EDITORS_TRACK_ID = '" + self.journal.get_ae_track_id() + "';")
             if self.journal.get_reviewer_roles():
                 content = content.replace("var REVIEWERS_ROLE_ID = '';", "var REVIEWERS_ROLE_ID = '" + self.journal.get_reviewer_role_id() + "';")
+            if self.journal.should_skip_official_recommendation():
+                content = content.replace("var SKIP_OFFICIAL_RECOMMENDATION = false;", "var SKIP_OFFICIAL_RECOMMENDATION = true;")
+            if self.journal.should_skip_camera_ready_revision():
+                content = content.replace("var SKIP_CAMERA_READY_REVISION = false;", "var SKIP_CAMERA_READY_REVISION = true;")
 
             editor_in_chief_group.web = content
             self.post_group(editor_in_chief_group)
