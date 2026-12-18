@@ -6720,6 +6720,11 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
             ))
         helpers.await_queue_edit(openreview_client, request_form['id'])
 
+        ## the authors group was created before the released authors template existed, setup adds it
+        authors_group = openreview_client.get_group('TMLR/Authors')
+        assert 'decision_reject_released_authors_email_template_script' in authors_group.content
+        assert 'decision_reject_email_template_script' in authors_group.content
+
         submission_note = test_client.post_note_edit(invitation='TMLR/-/Submission',
             signatures=['~SomeFirstName_User1'],
             note=Note(
@@ -6752,6 +6757,27 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
             ))
 
         helpers.await_queue_edit(openreview_client, edit_id=rejected_edit['id'])
+
+        ## the authors are told their names are now visible instead of being invited to reveal them
+        messages = journal.client.get_messages(to = 'test@mail.com', subject = f'[TMLR] Decision for your TMLR submission {note.number}: Paper title released on rejection')
+        assert len(messages) == 1
+        assert messages[0]['content']['text'] == f'''Hi SomeFirstName User,
+
+We are sorry to inform you that, based on the evaluation of the reviewers and the recommendation of the assigned Action Editor, your TMLR submission "{note.number}: Paper title released on rejection" is rejected.
+
+To know more about the decision, please follow this link: https://openreview.net/forum?id={note_id}
+
+The action editor might have indicated that they would be willing to consider a significantly revised version of the manuscript. If so, a revised submission will need to be entered as a new submission, that must also provide a link to this previously rejected submission as well as a description of the changes made since.
+
+Your submission will remain publicly available on OpenReview and, following the TMLR policy for rejected submissions, the names of its authors are now visible on its OpenReview page.
+
+For more details and guidelines on the TMLR review process, visit jmlr.org/tmlr.
+
+The TMLR Editors-in-Chief
+
+
+Please note that responding to this email will direct your reply to tmlr@jmlr.org.
+'''
 
         note = openreview_client.get_note(note_id)
         assert note.invitations[-2:] == ['TMLR/-/Rejected', 'TMLR/-/Authors_Release']
