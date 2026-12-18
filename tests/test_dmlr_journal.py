@@ -81,6 +81,7 @@ class TestDMLRJournal():
                             "camera_ready_verification_period": 1,
                             "archived_action_editors": True,
                             "expert_reviewers": True,
+                            "revision_fields_only_if_submitted": ["keywords"],
                             "submission_additional_fields": {
                                 "keywords": {
                                 "value": {
@@ -338,6 +339,12 @@ note: replies to this email will go to the AE, {assigned_action_editor}.
         assert note.content['authorids']['value'] == ['~SomeFirstName_User1', '~Melisa_Ane1']
         assert note.content['venue']['value'] == 'Submitted to DMLR'
         assert note.content['venueid']['value'] == 'DMLR/Submitted'
+
+        ## keywords is in revision_fields_only_if_submitted and the submission has none, so the revision form doesn't ask for them
+        assert 'keywords' not in note.content
+        revision_invitation = openreview_client.get_invitation('DMLR/Paper1/-/Revision')
+        assert 'keywords' not in revision_invitation.edit['note']['content']
+        assert 'title' in revision_invitation.edit['note']['content']
 
 
     def test_review_approval(self, journal, openreview_client, helpers):
@@ -793,6 +800,11 @@ Please note that responding to this email will direct your reply to andrew@dmlrz
 
         helpers.await_queue_edit(openreview_client, invitation='DMLR/-/Accepted')
 
+        ## the EIC revision form is created at acceptance, it doesn't ask for keywords either since the submission has none
+        eic_revision_invitation = openreview_client.get_invitation('DMLR/Paper1/-/EIC_Revision')
+        assert 'keywords' not in eic_revision_invitation.edit['note']['content']
+        assert 'title' in eic_revision_invitation.edit['note']['content']
+
         note = openreview_client.get_note(note_id_1)
         assert note
         assert note.forum == note_id_1
@@ -869,4 +881,52 @@ note={Featured Certification, Reproducibility Certification}
 
         journal.invitation_builder.expire_paper_invitations(note)
         journal.invitation_builder.expire_reviewer_responsibility_invitations()
-        journal.invitation_builder.expire_assignment_availability_invitations()            
+        journal.invitation_builder.expire_assignment_availability_invitations()
+
+    def test_revision_fields_only_if_submitted(self, journal, openreview_client, helpers):
+
+        test_client = OpenReviewClient(username='test@mail.com', password=helpers.strong_password)
+
+        ## a submission with keywords keeps them in its revision form
+        submission_note_2 = test_client.post_note_edit(invitation='DMLR/-/Submission',
+            signatures=['~SomeFirstName_User1'],
+            note=Note(
+                content={
+                    'title': { 'value': 'Paper title with keywords' },
+                    'abstract': { 'value': 'Paper abstract' },
+                    'authors': { 'value': ['SomeFirstName User', 'Melisa Ane']},
+                    'authorids': { 'value': ['~SomeFirstName_User1', '~Melisa_Ane1']},
+                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'keywords': { 'value': 'data, benchmarks' },
+                    'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
+                    'human_subjects_reporting': { 'value': 'Not applicable'}
+                }
+            ))
+
+        helpers.await_queue_edit(openreview_client, edit_id=submission_note_2['id'])
+
+        note = openreview_client.get_note(submission_note_2['note']['id'])
+        assert note.number == 2
+        assert note.content['keywords']['value'] == 'data, benchmarks'
+
+        revision_invitation = openreview_client.get_invitation('DMLR/Paper2/-/Revision')
+        assert 'keywords' in revision_invitation.edit['note']['content']
+        assert revision_invitation.edit['note']['content']['keywords']['description'] == 'Comma separated list of keywords.'
+
+        ## the form only lists the field; the author can revise the keywords
+        revision_note = test_client.post_note_edit(invitation='DMLR/Paper2/-/Revision',
+            signatures=['DMLR/Paper2/Authors'],
+            note=Note(
+                content={
+                    'title': { 'value': 'Paper title with keywords' },
+                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'keywords': { 'value': 'data, benchmarks, datasets' },
+                    'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
+                    'human_subjects_reporting': { 'value': 'Not applicable'}
+                }
+            ))
+
+        helpers.await_queue_edit(openreview_client, edit_id=revision_note['id'])
+
+        note = openreview_client.get_note(submission_note_2['note']['id'])
+        assert note.content['keywords']['value'] == 'data, benchmarks, datasets'

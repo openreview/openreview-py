@@ -6692,3 +6692,109 @@ Link: https://openreview.net/forum?id={submission_id}
 
 Please note that responding to this email will direct your reply to tmlr@jmlr.org.
 '''
+
+    def test_release_authors_on_rejection(self, journal, openreview_client, helpers):
+
+        test_client = OpenReviewClient(username='test@mail.com', password=helpers.strong_password)
+
+        ## Paper4 was submitted before the release_authors_on_rejection_start_date setting existed, so its authors
+        ## chose to release their names in test_rejected_submission; papers submitted from now on release them on rejection
+        journal_request = openreview_client.get_note(journal.request_form_id)
+        settings = journal_request.content['settings']['value']
+        settings['release_authors_on_rejection_start_date'] = openreview.tools.datetime_millis(datetime.datetime.now())
+
+        request_form = openreview_client.post_note_edit(invitation=f'openreview.net/Support/Journal_Request{journal_request.number}/-/Revision',
+            signatures = ['openreview.net/Support'],
+            note = Note(
+                id=journal_request.id,
+                signatures = ['openreview.net/Support'],
+                content = {
+                    'official_venue_name': journal_request.content['official_venue_name'],
+                    'abbreviated_venue_name' : journal_request.content['abbreviated_venue_name'],
+                    'contact_info': journal_request.content['contact_info'],
+                    'support_role': journal_request.content['support_role'],
+                    'editors': journal_request.content['editors'],
+                    'website': journal_request.content['website'],
+                    'settings': { 'value': settings }
+                    }
+            ))
+        helpers.await_queue_edit(openreview_client, request_form['id'])
+
+        ## the authors group was created before the released authors template existed, setup adds it
+        authors_group = openreview_client.get_group('TMLR/Authors')
+        assert 'decision_reject_released_authors_email_template_script' in authors_group.content
+        assert 'decision_reject_email_template_script' in authors_group.content
+
+        submission_note = test_client.post_note_edit(invitation='TMLR/-/Submission',
+            signatures=['~SomeFirstName_User1'],
+            note=Note(
+                content={
+                    'title': { 'value': 'Paper title released on rejection' },
+                    'abstract': { 'value': 'Paper abstract' },
+                    'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
+                    'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
+                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
+                    'human_subjects_reporting': { 'value': 'Not applicable'},
+                    'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
+                }
+            ))
+
+        helpers.await_queue_edit(openreview_client, edit_id=submission_note['id'])
+        note_id = submission_note['note']['id']
+        note = openreview_client.get_note(note_id)
+        assert note.cdate >= settings['release_authors_on_rejection_start_date']
+        assert note.content['authors']['readers'] == ['TMLR', f'TMLR/Paper{note.number}/Action_Editors', f'TMLR/Paper{note.number}/Authors']
+
+        ## the decision process posts this edit when the EICs approve a reject decision
+        rejected_edit = openreview_client.post_note_edit(invitation='TMLR/-/Rejected',
+            signatures=['TMLR'],
+            note=Note(
+                id=note_id,
+                content={
+                    '_bibtex': { 'value': journal.get_bibtex(note, journal.rejected_venue_id, anonymous=True) }
+                }
+            ))
+
+        helpers.await_queue_edit(openreview_client, edit_id=rejected_edit['id'])
+
+        ## the authors are told their names are now visible instead of being invited to reveal them
+        messages = journal.client.get_messages(to = 'test@mail.com', subject = f'[TMLR] Decision for your TMLR submission {note.number}: Paper title released on rejection')
+        assert len(messages) == 1
+        assert messages[0]['content']['text'] == f'''Hi SomeFirstName User,
+
+We are sorry to inform you that, based on the evaluation of the reviewers and the recommendation of the assigned Action Editor, your TMLR submission "{note.number}: Paper title released on rejection" is rejected.
+
+To know more about the decision, please follow this link: https://openreview.net/forum?id={note_id}
+
+The action editor might have indicated that they would be willing to consider a significantly revised version of the manuscript. If so, a revised submission will need to be entered as a new submission, that must also provide a link to this previously rejected submission as well as a description of the changes made since.
+
+Your submission will remain publicly available on OpenReview and, following the TMLR policy for rejected submissions, the names of its authors are now visible on its OpenReview page.
+
+For more details and guidelines on the TMLR review process, visit jmlr.org/tmlr.
+
+The TMLR Editors-in-Chief
+
+
+Please note that responding to this email will direct your reply to tmlr@jmlr.org.
+'''
+
+        note = openreview_client.get_note(note_id)
+        assert note.invitations[-2:] == ['TMLR/-/Rejected', 'TMLR/-/Authors_Release']
+        assert len(openreview_client.get_note_edits(note_id=note_id, invitation='TMLR/-/Authors_Release')) == 1
+        assert note.content['venueid']['value'] == 'TMLR/Rejected'
+        assert note.content['authors'].get('readers') == ['everyone']
+        assert note.content['authorids'].get('readers') == ['everyone']
+        assert note.content['_bibtex']['value'] == '''@article{
+user''' + str(datetime.datetime.fromtimestamp(note.cdate/1000).year) + '''paper,
+title={Paper title released on rejection},
+author={SomeFirstName User and Melissa Eight},
+journal={Submitted to Transactions on Machine Learning Research},
+year={''' + str(datetime.datetime.today().year) + '''},
+url={https://openreview.net/forum?id=''' + note_id + '''},
+note={Rejected}
+}'''
+
+        ## the authors are already released, so there is nothing left for the authors or the EICs to choose
+        assert not openreview.tools.get_invitation(openreview_client, f'TMLR/Paper{note.number}/-/Authors_De-Anonymization')
+        assert not openreview.tools.get_invitation(openreview_client, f'TMLR/Paper{note.number}/-/Authors_De-Anonymization_By_EICs')
