@@ -31,7 +31,7 @@ class TestSubmissionFeeTruthTable():
         'Deleted fee, desk rejected without payment'
     ]
 
-    payment_labels = ['Pay Submission Fee', 'Fee paid', 'Fee waived', 'Continue Payment', 'Cancel Payment', 'Payment in Progress', 'Payment Disputed', 'Payment Reversed']
+    payment_labels = ['Pay Submission Fee', 'Submission Fee Paid', 'Submission Fee Waived', 'Continue Payment', 'Cancel Payment', 'Payment in Progress', 'Payment Disputed', 'Payment Reversed']
 
     def test_setup(self, openreview_client, helpers):
 
@@ -151,7 +151,7 @@ class TestSubmissionFeeTruthTable():
         assert author_one_client.get_invitations(replyForum=submission.id, type='payment', expired=True) == []
 
         request_page(selenium, f'http://localhost:3030/forum?id={submission.id}', author_one_client, by=By.CLASS_NAME, wait_for_element='forum-note')
-        actions = selenium.find_element(By.CLASS_NAME, 'top-level-actions').text
+        actions = selenium.find_element(By.CSS_SELECTOR, '.forum-note .invitation-buttons').text
         assert [label for label in self.payment_labels if label in actions] == []
 
         request_page(selenium, 'http://localhost:3030/payments', author_one_client, by=By.TAG_NAME, wait_for_element='h1')
@@ -523,15 +523,15 @@ class TestSubmissionFeeTruthTable():
         submissions = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', sort='number:asc')
 
         expected_labels = {
-            1: 'Fee paid',
-            2: 'Fee waived',
+            1: 'Submission Fee Paid',
+            2: 'Submission Fee Waived',
             3: 'Payment Disputed',
             4: 'Payment Reversed',
             5: 'Continue Payment',
             6: 'Pay Submission Fee',
             7: None,
-            8: 'Fee paid',
-            9: 'Fee waived',
+            8: 'Submission Fee Paid',
+            9: 'Submission Fee Waived',
             10: 'Payment Reversed',
             11: 'Payment in Progress',
             12: None,
@@ -547,8 +547,8 @@ class TestSubmissionFeeTruthTable():
         for submission in submissions:
             request_page(selenium, f'http://localhost:3030/forum?id={submission.id}', author_one_client, by=By.CLASS_NAME, wait_for_element='forum-note')
             if expected_labels[submission.number]:
-                WebDriverWait(selenium, 10).until(EC.text_to_be_present_in_element((By.CLASS_NAME, 'top-level-actions'), expected_labels[submission.number]))
-            actions = selenium.find_element(By.CLASS_NAME, 'top-level-actions').text
+                WebDriverWait(selenium, 10).until(EC.text_to_be_present_in_element((By.CSS_SELECTOR, '.forum-note .invitation-buttons'), expected_labels[submission.number]))
+            actions = selenium.find_element(By.CSS_SELECTOR, '.forum-note .invitation-buttons').text
             shown_labels[submission.number] = [label for label in self.payment_labels if label in actions]
             if submission.number == 6:
                 assert 'Pay Submission Fee ($20.00)' in actions
@@ -563,8 +563,8 @@ class TestSubmissionFeeTruthTable():
         shown_co_author_labels = {}
         for number, label in expected_co_author_labels.items():
             request_page(selenium, f'http://localhost:3030/forum?id={submissions[number - 1].id}', author_two_client, by=By.CLASS_NAME, wait_for_element='forum-note')
-            WebDriverWait(selenium, 10).until(EC.text_to_be_present_in_element((By.CLASS_NAME, 'top-level-actions'), label))
-            actions = selenium.find_element(By.CLASS_NAME, 'top-level-actions').text
+            WebDriverWait(selenium, 10).until(EC.text_to_be_present_in_element((By.CSS_SELECTOR, '.forum-note .invitation-buttons'), label))
+            actions = selenium.find_element(By.CSS_SELECTOR, '.forum-note .invitation-buttons').text
             shown_co_author_labels[number] = [label for label in self.payment_labels if label in actions]
 
         assert shown_co_author_labels == { number: [label] for number, label in expected_co_author_labels.items() }

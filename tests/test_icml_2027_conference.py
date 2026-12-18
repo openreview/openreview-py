@@ -273,6 +273,8 @@ class TestICML2027Conference():
         assert invitation.content['amount']['value'] == 2000
         assert invitation.content['currency']['value'] == 'USD'
         assert invitation.content['country_fees']['value'] == country_fees
+        assert invitation.content['waiver_name']['value'] == 'Fee_Waiver'
+        assert invitation.content['revision_name']['value'] == 'Payment_Revision'
         assert invitation.edit['invitation']['duedate'] == payment_due_date
         assert invitation.edit['invitation']['expdate'] == payment_expiration_date
         assert invitation.edit['invitation']['edit']['payment']['status'] == { 'param': { 'enum': ['pending', 'waived'] } }

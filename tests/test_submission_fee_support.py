@@ -21,7 +21,7 @@ class TestSubmissionFeeSupport():
         'Withdrawn with a checkout left pending, then cancelled'
     ]
 
-    payment_labels = ['Pay Submission Fee', 'Fee paid', 'Fee waived', 'Continue Payment', 'Cancel Payment', 'Payment in Progress', 'Payment Disputed', 'Payment Reversed']
+    payment_labels = ['Pay Submission Fee', 'Submission Fee Paid', 'Submission Fee Waived', 'Continue Payment', 'Cancel Payment', 'Payment in Progress', 'Payment Disputed', 'Payment Reversed']
 
     @pytest.fixture(scope="class")
     def support_client(self, openreview_client, helpers):
@@ -472,13 +472,13 @@ class TestSubmissionFeeSupport():
         submissions = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', sort='number:asc')
 
         expected_labels = {
-            1: 'Fee waived',
-            2: 'Fee paid',
-            3: 'Fee waived',
-            4: 'Fee paid',
+            1: 'Submission Fee Waived',
+            2: 'Submission Fee Paid',
+            3: 'Submission Fee Waived',
+            4: 'Submission Fee Paid',
             5: 'Pay Submission Fee',
             6: 'Pay Submission Fee',
-            7: 'Fee paid',
+            7: 'Submission Fee Paid',
             8: None
         }
 
@@ -486,8 +486,8 @@ class TestSubmissionFeeSupport():
         for submission in submissions:
             request_page(selenium, f'http://localhost:3030/forum?id={submission.id}', author_one_client, by=By.CLASS_NAME, wait_for_element='forum-note')
             if expected_labels[submission.number]:
-                WebDriverWait(selenium, 10).until(EC.text_to_be_present_in_element((By.CLASS_NAME, 'top-level-actions'), expected_labels[submission.number]))
-            actions = selenium.find_element(By.CLASS_NAME, 'top-level-actions').text
+                WebDriverWait(selenium, 10).until(EC.text_to_be_present_in_element((By.CSS_SELECTOR, '.forum-note .invitation-buttons'), expected_labels[submission.number]))
+            actions = selenium.find_element(By.CSS_SELECTOR, '.forum-note .invitation-buttons').text
             shown_labels[submission.number] = [label for label in self.payment_labels if label in actions]
 
         assert shown_labels == { number: [label] if label else [] for number, label in expected_labels.items() }

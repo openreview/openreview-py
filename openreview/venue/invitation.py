@@ -1122,6 +1122,9 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                 'waiver_name': {
                     'value': fee_stage.waiver_name
                 },
+                'revision_name': {
+                    'value': fee_stage.revision_name
+                },
                 'submission_fee_payment_process_script': {
                     'value': self.get_process_content('process/submission_fee_payment_process.py')
                 }
