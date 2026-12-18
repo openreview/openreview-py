@@ -382,7 +382,9 @@ note={under review}
         helpers.await_queue()
         helpers.await_queue_edit(openreview_client, 'ICLR.cc/2024/Conference/-/Post_Submission-0-1', count=3)
         helpers.await_queue_edit(openreview_client, 'ICLR.cc/2024/Conference/-/Withdrawal-0-1', count=2)
-        helpers.await_queue_edit(openreview_client, 'ICLR.cc/2024/Conference/-/Desk_Rejection-0-1', count=3)
+        # the earlier revision only moved the abstract deadline, which no longer changes the Desk_Rejection invitation
+        # (its expdate counts from the submission deadline), so that revision did not run its edit process
+        helpers.await_queue_edit(openreview_client, 'ICLR.cc/2024/Conference/-/Desk_Rejection-0-1', count=2)
         helpers.await_queue_edit(openreview_client, 'ICLR.cc/2024/Conference/-/Full_Submission-0-1', count=3)
 
         # Author can't revise license after paper deadline

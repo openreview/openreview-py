@@ -126,7 +126,10 @@ class TestAbstractDeadline():
         assert openreview_client.get_invitation('ifaamas.org/AAMAS/2026/Workshop/EMAS/-/Withdrawn_Submission')
         assert openreview_client.get_invitation('ifaamas.org/AAMAS/2026/Workshop/EMAS/-/Withdraw_Expiration')
         assert openreview_client.get_invitation('ifaamas.org/AAMAS/2026/Workshop/EMAS/-/Withdrawal_Reversion')
-        assert openreview_client.get_invitation('ifaamas.org/AAMAS/2026/Workshop/EMAS/-/Desk_Rejection')
+        desk_rejection_inv = openreview_client.get_invitation('ifaamas.org/AAMAS/2026/Workshop/EMAS/-/Desk_Rejection')
+        assert desk_rejection_inv.edit['invitation']['cdate'] == full_submission_inv.edit['invitation']['expdate']
+        # the 90-day desk rejection window counts from the full submission deadline, not the abstract deadline
+        assert desk_rejection_inv.edit['invitation']['expdate'] == openreview.tools.datetime_millis(full_submission_due_date + datetime.timedelta(days=90))
         assert openreview_client.get_invitation('ifaamas.org/AAMAS/2026/Workshop/EMAS/-/Desk_Rejected_Submission')
         assert openreview_client.get_invitation('ifaamas.org/AAMAS/2026/Workshop/EMAS/-/Desk_Reject_Expiration')
         assert openreview_client.get_invitation('ifaamas.org/AAMAS/2026/Workshop/EMAS/-/Desk_Rejection_Reversion')
@@ -456,3 +459,68 @@ class TestAbstractDeadline():
         assert submission_message_inv.cdate == new_duedate + (30*60*1000)
         assert submission_message_inv.edit['invitation']['cdate'] == new_duedate + (30*60*1000)
 
+
+    def test_deploy_with_full_submission_deadline_over_90_days_after_abstract_deadline(self, openreview_client, helpers):
+
+        support_group_id = 'openreview.net/Support'
+        venue_id = 'ifaamas.org/AAMAS/2027/Workshop/EMAS'
+        pc_client = openreview.api.OpenReviewClient(username='programchair@emas.cc', password=helpers.strong_password)
+
+        now = datetime.datetime.now()
+        due_date = now + datetime.timedelta(days=2)
+        # more than 90 days between the abstract and full submission deadlines: the per-paper desk rejection invitations
+        # used to get cdate = full submission deadline and expdate = abstract deadline + 90 days, and since cdate > expdate
+        # the API rejected them, so no per-paper desk rejection invitations were created
+        full_submission_due_date = due_date + datetime.timedelta(days=120)
+
+        request = pc_client.post_note_edit(invitation='openreview.net/Support/Venue_Request/-/Conference_Review_Workflow',
+            signatures=['~ProgramChair_EMAS1'],
+            note=openreview.api.Note(
+                content={
+                    'official_venue_name': { 'value': '15th International Workshop on Engineering Multi-Agent Systems' },
+                    'abbreviated_venue_name': { 'value': 'EMAS 2027' },
+                    'venue_website_url': { 'value': 'https://emas.cc/Conferences/2027' },
+                    'location': { 'value': 'Paphos, Cyprus' },
+                    'venue_start_date': { 'value': openreview.tools.datetime_millis(now + datetime.timedelta(weeks=52)) },
+                    'program_chair_emails': { 'value': ['~ProgramChair_EMAS1'] },
+                    'contact_email': { 'value': 'emas2027.programchairs@gmail.com' },
+                    'submission_start_date': { 'value': openreview.tools.datetime_millis(now - datetime.timedelta(days=1)) },
+                    'submission_deadline': { 'value': openreview.tools.datetime_millis(due_date) },
+                    'full_submission_deadline': { 'value': openreview.tools.datetime_millis(full_submission_due_date) },
+                    'expected_submissions': { 'value': 20 },
+                    'venue_organizer_agreement': {
+                        'value': [
+                            'OpenReview natively supports a wide variety of reviewing workflow configurations. However, if we want significant reviewing process customizations or experiments, we will detail these requests to the OpenReview staff at least three months in advance.',
+                            'We will ask authors and reviewers to create an OpenReview Profile well in advance of the paper submission deadlines.',
+                            'When assembling our group of reviewers, we will only include email addresses or OpenReview Profile IDs of people we know to have authored publications relevant to our venue.  (We will not solicit new reviewers using an open web form, because unfortunately some malicious actors sometimes try to create "fake ids" aiming to be assigned to review their own paper submissions.)',
+                            'We acknowledge that, if our venue\'s reviewing workflow is non-standard, or if our venue is expecting more than a few hundred submissions for any one deadline, we should designate our own Workflow Chair, who will read the OpenReview documentation and manage our workflow configurations throughout the reviewing process.',
+                            'We acknowledge that OpenReview staff work Monday-Friday during standard business hours US Eastern time, and we cannot expect support responses outside those times.  For this reason, we recommend setting submission and reviewing deadlines Monday through Thursday.',
+                            'We will treat the OpenReview staff with kindness and consideration.',
+                            'We acknowledge that authors and reviewers will be required to share their preferred email.',
+                            'We acknowledge that certain metadata for accepted papers, specifically the paper title, abstract and author list, will be publicly released on OpenReview.',
+                            ]
+                    }
+                }
+            ))
+
+        helpers.await_queue_edit(openreview_client, edit_id=request['id'])
+
+        edit = openreview_client.post_note_edit(invitation='openreview.net/Support/Venue_Request/Conference_Review_Workflow/-/Deployment',
+            signatures=[support_group_id],
+            note=openreview.api.Note(
+                id=request['note']['id'],
+                content={
+                    'venue_id': { 'value': venue_id }
+                }
+            ))
+
+        helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
+        helpers.await_queue_edit(openreview_client, f'{venue_id}/-/Desk_Rejection-0-1', count=1)
+
+        full_submission_inv = openreview_client.get_invitation(f'{venue_id}/-/Full_Submission')
+        assert full_submission_inv.edit['invitation']['duedate'] == openreview.tools.datetime_millis(full_submission_due_date)
+
+        desk_rejection_inv = openreview_client.get_invitation(f'{venue_id}/-/Desk_Rejection')
+        assert desk_rejection_inv.edit['invitation']['cdate'] == full_submission_inv.edit['invitation']['expdate']
+        assert desk_rejection_inv.edit['invitation']['expdate'] == openreview.tools.datetime_millis(full_submission_due_date + datetime.timedelta(days=90))
+        assert desk_rejection_inv.edit['invitation']['expdate'] > desk_rejection_inv.edit['invitation']['cdate']
