@@ -6696,6 +6696,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
     def test_release_authors_on_rejection(self, journal, openreview_client, helpers):
 
         test_client = OpenReviewClient(username='test@mail.com', password=helpers.strong_password)
+        raia_client = OpenReviewClient(username='raia@mail.com', password=helpers.strong_password)
+        samy_client = OpenReviewClient(username='samy@bengio.com', password=helpers.strong_password)
 
         ## Paper4 was submitted before the release_authors_on_rejection_start_date setting existed, so its authors
         ## chose to release their names in test_rejected_submission; papers submitted from now on release them on rejection
@@ -6746,6 +6748,42 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
         assert note.cdate >= settings['release_authors_on_rejection_start_date']
         assert note.content['authors']['readers'] == ['TMLR', f'TMLR/Paper{note.number}/Action_Editors', f'TMLR/Paper{note.number}/Authors']
 
+        Journal.update_affinity_scores(openreview.api.OpenReviewClient(username='openreview.net', password=helpers.strong_password), support_group_id='openreview.net/Support')
+
+        ## a paper can only get a reject decision after it is under review, which makes the submission public
+        paper_assignment_edge = raia_client.post_edge(openreview.api.Edge(invitation='TMLR/Action_Editors/-/Assignment',
+            readers=['TMLR', 'TMLR/Editors_In_Chief', '~Samy_Bengio1'],
+            writers=['TMLR', 'TMLR/Editors_In_Chief'],
+            signatures=['TMLR/Editors_In_Chief'],
+            head=note_id,
+            tail='~Samy_Bengio1',
+            weight=1
+        ))
+
+        helpers.await_queue_edit(openreview_client, edit_id=paper_assignment_edge.id)
+
+        samy_anon_groups = samy_client.get_groups(prefix=f'TMLR/Paper{note.number}/Action_Editor_.*', signatory='~Samy_Bengio1')
+        assert len(samy_anon_groups) == 1
+
+        under_review_note = samy_client.post_note_edit(invitation=f'TMLR/Paper{note.number}/-/Review_Approval',
+            signatures=[samy_anon_groups[0].id],
+            note=Note(
+                content={
+                    'under_review': { 'value': 'Appropriate for Review' }
+                }
+            ))
+
+        helpers.await_queue_edit(openreview_client, edit_id=under_review_note['id'])
+
+        edits = openreview_client.get_note_edits(note_id, invitation='TMLR/-/Under_Review')
+        helpers.await_queue_edit(openreview_client, edit_id=edits[0].id)
+
+        ## the submission is public and the authors are still anonymous
+        note = openreview_client.get_note(note_id)
+        assert note.content['venueid']['value'] == 'TMLR/Under_Review'
+        assert note.readers == ['everyone']
+        assert note.content['authors']['readers'] == ['TMLR', f'TMLR/Paper{note.number}/Action_Editors', f'TMLR/Paper{note.number}/Authors']
+
         ## the decision process posts this edit when the EICs approve a reject decision
         rejected_edit = openreview_client.post_note_edit(invitation='TMLR/-/Rejected',
             signatures=['TMLR'],
@@ -6783,6 +6821,7 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
         assert note.invitations[-2:] == ['TMLR/-/Rejected', 'TMLR/-/Authors_Release']
         assert len(openreview_client.get_note_edits(note_id=note_id, invitation='TMLR/-/Authors_Release')) == 1
         assert note.content['venueid']['value'] == 'TMLR/Rejected'
+        assert note.readers == ['everyone']
         assert note.content['authors'].get('readers') == ['everyone']
         assert note.content['authorids'].get('readers') == ['everyone']
         assert note.content['_bibtex']['value'] == '''@article{
