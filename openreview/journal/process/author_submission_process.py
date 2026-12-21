@@ -6,14 +6,12 @@ def process(client, edit, invitation):
 
     journal.setup_author_submission(note)
 
-    ## request expertise if there is no submission fee, otherwise set submission fee invitation
+    ## if there is a submission fee, the expertise request and the AI review invitation wait until it is paid
     if journal.get_submission_fee():
         print('Setting submission fee invitation for note:', note.id)
         journal.invitation_builder.set_note_submission_fee_invitation(note, duedate=journal.get_due_date(weeks=2))
-    else:
-        journal.request_submission_expertise(note)
-        if journal.should_enable_ai_review():
-            journal.invitation_builder.set_note_ai_review_invitation(note)
+    elif journal.should_enable_ai_review():
+        journal.invitation_builder.set_note_ai_review_invitation(note)
 
     author_group = client.get_group(journal.get_authors_id())
     author_email_template = author_group.content.get('new_submission_email_template_script', {}).get('value')

@@ -751,13 +751,16 @@ class Journal(object):
         return self.client.post_edge(edge)
 
     def setup_author_submission(self, note):
-        """Process a new submission by creating per-paper groups and invitations.
+        """Process a new submission by creating per-paper groups, invitations and expertise requests.
 
         Creates submission-specific groups (authors, AEs, reviewers), and posts
         invitations for revision, withdrawal, desk rejection, official comments,
-        and reviewer messaging.
+        and reviewer messaging. Triggers the expertise computation for both action
+        editors and reviewers, unless the journal has a submission fee: in that case
+        the payment process requests it once the fee is paid.
 
-        Side effects: creates per-paper groups and invitations.
+        Side effects: creates per-paper groups and invitations, requests expertise
+        jobs from the OpenReview expertise API when there is no submission fee.
 
         :param note: The newly submitted note.
         :type note: openreview.api.Note
@@ -769,6 +772,10 @@ class Journal(object):
         self.invitation_builder.set_note_desk_rejection_invitation(note)
         self.invitation_builder.set_note_comment_invitation(note, public=False)
         self.invitation_builder.set_note_reviewer_message_invitation(note)
+        ## Requested here and not in author_submission_process: deployed journals keep the process script they were set up with,
+        ## and that script relies on this method to request the expertise
+        if not self.get_submission_fee():
+            self.request_submission_expertise(note)
         print('Finished setup author submission data.')
 
     def request_submission_expertise(self, note):

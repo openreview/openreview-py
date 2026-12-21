@@ -250,7 +250,7 @@ class InvitationBuilder(object):
 
         return self.post_invitation_edit(invitation, replacement=True)
 
-    def save_super_invitation(self, invitation_id, invitation_content, edit_content, invitation, webfield=None):
+    def save_super_invitation(self, invitation_id, invitation_content, edit_content, invitation, webfield=None, post_processes=None):
         venue_id = self.venue_id
 
         invitation = Invitation(id=invitation_id,
@@ -260,11 +260,12 @@ class InvitationBuilder(object):
             signatures=[venue_id],
             content=invitation_content,
             web=webfield,
+            post_processes=post_processes,
             edit={
                 'signatures': [venue_id],
                 'readers': [venue_id],
                 'writers': [venue_id],
-                'content': edit_content,   
+                'content': edit_content,
                 'invitation': invitation,
                 'replacement': True
             }
@@ -7596,7 +7597,13 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             }
         }
 
-        self.save_super_invitation(ai_review_invitation_id, {}, edit_content, invitation)
+        ## The post process that calls the AI review service, and the content it reads, are added directly to this super
+        ## invitation in the live site: keep them, because saving the super invitation replaces it completely
+        existing_invitation = openreview.tools.get_invitation(self.client, ai_review_invitation_id)
+        invitation_content = existing_invitation.content if existing_invitation and existing_invitation.content else {}
+        post_processes = existing_invitation.post_processes if existing_invitation else None
+
+        self.save_super_invitation(ai_review_invitation_id, invitation_content, edit_content, invitation, post_processes=post_processes)
 
         invitation = {
             'id': self.journal.get_release_ai_review_id(number='${2/content/noteNumber/value}'),
