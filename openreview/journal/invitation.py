@@ -250,7 +250,7 @@ class InvitationBuilder(object):
 
         return self.post_invitation_edit(invitation, replacement=True)
 
-    def save_super_invitation(self, invitation_id, invitation_content, edit_content, invitation):
+    def save_super_invitation(self, invitation_id, invitation_content, edit_content, invitation, webfield=None):
         venue_id = self.venue_id
 
         invitation = Invitation(id=invitation_id,
@@ -259,6 +259,7 @@ class InvitationBuilder(object):
             writers=[venue_id],
             signatures=[venue_id],
             content=invitation_content,
+            web=webfield,
             edit={
                 'signatures': [venue_id],
                 'readers': [venue_id],
@@ -7907,6 +7908,9 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             }
         }
 
+        with open(os.path.join(os.path.dirname(__file__), '../venue/webfield/submissionFeesWebfield.js')) as webfield_reader:
+            webfield_content = webfield_reader.read()
+
         invitation = {
             'id': self.journal.get_submission_fee_invitation_id(number='${2/content/noteNumber/value}'),
             'signatures': [venue_id],
@@ -7950,7 +7954,7 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             }
         }
 
-        self.save_super_invitation(submission_fee_invitation_id, invitation_content, edit_content, invitation)
+        self.save_super_invitation(submission_fee_invitation_id, invitation_content, edit_content, invitation, webfield_content)
 
     def set_note_submission_fee_invitation(self, note, duedate):
 
