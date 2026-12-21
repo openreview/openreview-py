@@ -876,7 +876,8 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         if review_stage.source_submissions_query:
             invitation.content['source']['value']['content'] = review_stage.source_submissions_query
 
-        if self.venue.ethics_review_stage:
+        # the workflow venues don't change the review readers of the submissions flagged for ethics review
+        if self.venue.ethics_review_stage and not self.venue.is_template_related_workflow():
             invitation.edit['content']['noteReaders'] = {
                 'value': {
                     'param': {
@@ -1375,7 +1376,8 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         if meta_review_stage.source_submissions_query:
             invitation.content['source']['value']['content'] = meta_review_stage.source_submissions_query
 
-        if self.venue.ethics_review_stage:
+        # the workflow venues don't change the meta review readers of the submissions flagged for ethics review
+        if self.venue.ethics_review_stage and not self.venue.is_template_related_workflow():
             invitation.edit['content']['noteReaders'] = {
                 'value': {
                     'param': {
@@ -3902,6 +3904,9 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                 },
                 'reviewers_anon_name': {
                     'value': venue.anon_ethics_reviewers_name()
+                },
+                'committee_role': {
+                    'value': venue.get_standard_committee_role(committee_id=venue.get_ethics_reviewers_id())
                 }
             }
 
@@ -4575,7 +4580,322 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             }
         )
 
+        if self.venue.is_template_related_workflow():
+            invitation.description = 'This step creates an Ethics Reviewers group for each submission flagged for ethics review, when the submission is flagged. Here configure the Deanonymizers which will determine which groups can see the Ethics Reviewers\' true identities.'
+
         self.save_invitation(invitation, replacement=False)
+
+        if self.venue.is_template_related_workflow():
+            edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, self.venue_id)
+            edit_invitations_builder.set_edit_group_deanonymizers_invitation(invitation_id, include_ethics=True)
+            edit_invitations_builder.set_edit_dates_one_level_invitation(invitation_id)
+
+        return invitation
+
+    def set_ethics_submission_release_invitation(self, activation_date):
+        """Create the step that gives the ethics committee access to the submissions flagged for ethics review.
+
+        Its edits add the ethics committee to the readers of a flagged submission and keep the readers it already
+        has. At its activation date, and whenever it is edited, it releases every flagged submission that is not
+        public; a submission flagged after the activation date is released when it is flagged.
+
+        :param activation_date: Timestamp (ms) when the flagged submissions are released
+        :type activation_date: int
+        :return: The ethics participation invitation
+        :rtype: openreview.api.Invitation
+        """
+        venue = self.venue
+        venue_id = self.venue_id
+        invitation_id = venue.get_invitation_id(f'{venue.submission_stage.name}_Ethics_Release')
+
+        invitation = Invitation(
+            id=invitation_id,
+            invitees=[f'{venue_id}/Automated_Administrator'],
+            signatures=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            cdate=activation_date,
+            description='This step runs automatically at its "activation date", and gives the ethics committee access to the submissions flagged for ethics review. The ethics committee participates in the comments of the submissions flagged after the activation date as soon as they are flagged. Here configure which members of the ethics committee can read the flagged submissions.',
+            content={
+                'source': {
+                    'value': {
+                        'venueid': [venue.get_submission_venue_id()],
+                        'content': { 'flagged_for_ethics_review': True }
+                    }
+                }
+            },
+            date_processes=[{
+                'dates': ["#{4/cdate}", self.update_date_string],
+                'script': self.get_process_content('../workflows/process/ethics_submission_release_process.py')
+            }],
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'note': {
+                    'id': {
+                        'param': {
+                            'withInvitation': venue.get_submission_id()
+                        }
+                    },
+                    # the escaped list operation is stored as is, so the Readers edit can replace the readers it
+                    # adds, and each note edit receives { 'add': [...] }; its variables have the same depth as in a
+                    # param const, the paper number is three levels up from the reader (readers/add/<index>)
+                    'readers': {
+                        'const': {
+                            'add': [
+                                venue.get_ethics_chairs_id(),
+                                venue.get_ethics_reviewers_id(number='${{3/id}/number}')
+                            ]
+                        }
+                    }
+                }
+            }
+        )
+
+        self.save_invitation(invitation, replacement=False)
+
+        edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, venue_id)
+        edit_invitations_builder.set_edit_ethics_release_readers_invitation(invitation_id)
+        edit_invitations_builder.set_edit_dates_one_level_invitation(invitation_id)
+
+        return invitation
+
+    def set_ethics_review_release_invitation(self, activation_date):
+        """Create the step that gives the ethics committee access to the reviews of the submissions flagged for ethics review.
+
+        :param activation_date: Timestamp (ms) when the reviews of the flagged submissions are released
+        :type activation_date: int
+        :return: The ethics participation invitation
+        :rtype: openreview.api.Invitation
+        """
+        return self.set_ethics_reply_release_invitation(self.venue.review_stage, 'reviews', activation_date)
+
+    def set_ethics_meta_review_release_invitation(self, activation_date):
+        """Create the step that gives the ethics committee access to the meta reviews of the submissions flagged for ethics review.
+
+        :param activation_date: Timestamp (ms) when the meta reviews of the flagged submissions are released
+        :type activation_date: int
+        :return: The ethics participation invitation
+        :rtype: openreview.api.Invitation
+        """
+        return self.set_ethics_reply_release_invitation(self.venue.meta_review_stage, 'meta reviews', activation_date)
+
+    def set_ethics_reply_release_invitation(self, stage, replies_label, activation_date):
+        """Create the step that gives the ethics committee access to the replies of a stage, such as the reviews,
+        of the submissions flagged for ethics review.
+
+        The reply invitations are not edited: its edits add the ethics committee to the readers of a reply and keep
+        the readers it already has. At its activation date, and whenever it is edited, it releases the replies of every
+        flagged submission that are not public; afterwards, the replies of a submission are released when the submission
+        is flagged and when a reply is posted or edited on a flagged submission.
+
+        :param stage: Stage of the replies, its name names the release and its child invitations are the ones of the replies
+        :type stage: openreview.stages.ReviewStage or openreview.stages.MetaReviewStage
+        :param replies_label: Name of the replies in the description of the release, e.g. 'reviews'
+        :type replies_label: str
+        :param activation_date: Timestamp (ms) when the replies of the flagged submissions are released
+        :type activation_date: int
+        :return: The ethics participation invitation
+        :rtype: openreview.api.Invitation
+        """
+        venue = self.venue
+        venue_id = self.venue_id
+        invitation_id = venue.get_invitation_id(f'{stage.name}_Ethics_Release')
+        # the paper number of the reply comes from the noteNumber of the release edit; the param/<key> segments
+        # don't count in the depth, so the edit is four levels up from the reader (note/readers/add/<index>)
+        # and two levels up from the reply id (note/id)
+        paper_number = '${4/content/noteNumber/value}'
+
+        invitation = Invitation(
+            id=invitation_id,
+            invitees=[f'{venue_id}/Automated_Administrator'],
+            signatures=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            cdate=activation_date,
+            description=f'This step runs automatically at its "activation date", and gives the ethics committee access to the {replies_label} of the submissions flagged for ethics review. The {replies_label} of submissions flagged after the activation date are released when the submissions are flagged, and {replies_label} posted afterwards are released when they are posted. Here configure which members of the ethics committee can read the {replies_label}.',
+            content={
+                'source': {
+                    'value': {
+                        'venueid': [venue.get_submission_venue_id()],
+                        'content': { 'flagged_for_ethics_review': True }
+                    }
+                },
+                # name of the reply invitation of each submission, used to find the replies to release
+                'reply_name': {
+                    'value': stage.child_invitations_name
+                }
+            },
+            date_processes=[{
+                'dates': ["#{4/cdate}", self.update_date_string],
+                'script': self.get_process_content('../workflows/process/ethics_reply_release_process.py')
+            }],
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'content': {
+                    'noteNumber': {
+                        'value': {
+                            'param': {
+                                'type': 'integer'
+                            }
+                        }
+                    }
+                },
+                'note': {
+                    'id': {
+                        'param': {
+                            'withInvitation': venue.get_invitation_id(stage.child_invitations_name, number='${2/content/noteNumber/value}')
+                        }
+                    },
+                    # the escaped list operation is stored as is, so the Readers edit can replace the readers it
+                    # adds, and each note edit receives { 'add': [...] }; its variables have the same depth as in a
+                    # param const
+                    'readers': {
+                        'const': {
+                            'add': [
+                                venue.get_ethics_chairs_id(),
+                                venue.get_ethics_reviewers_id(number=paper_number)
+                            ]
+                        }
+                    }
+                }
+            }
+        )
+
+        self.save_invitation(invitation, replacement=False)
+
+        edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, venue_id)
+        edit_invitations_builder.set_edit_ethics_release_readers_invitation(invitation_id, paper_number=paper_number)
+        edit_invitations_builder.set_edit_dates_one_level_invitation(invitation_id)
+
+        return invitation
+
+    def set_ethics_comment_participation_invitation(self, activation_date):
+        """Create the step that lets the ethics committee participate in the official comments of the submissions
+        flagged for ethics review.
+
+        Its edits change the official comment invitation of a flagged submission: the ethics chairs and the ethics
+        reviewers of the submission can read the invitation and post comments with it, and they are reader options of
+        the comments. The comments already posted keep their readers. At its activation date, and whenever it is edited,
+        it adds the ethics committee to the comment invitations of every flagged submission; afterwards, to the comment
+        invitation of a submission when the submission is flagged, and again whenever the official comment invitations are
+        updated, since that replaces them.
+
+        :param activation_date: Timestamp (ms) when the ethics committee starts participating in the comments of the flagged submissions
+        :type activation_date: int
+        :return: The ethics participation invitation
+        :rtype: openreview.api.Invitation
+        """
+        venue = self.venue
+        venue_id = self.venue_id
+        comment_name = venue.comment_stage.official_comment_name
+        invitation_id = venue.get_invitation_id(f'{comment_name}_Ethics_Participation')
+        # the paper number comes from the noteNumber of the participation edit; the param/<key> segments of that
+        # edit don't count in the depth, so the edit is four levels up from an added group (invitation/readers/add/<index>)
+        # and two levels up from the invitation id (invitation/id)
+        paper_number = '${4/content/noteNumber/value}'
+        ethics_committee = [venue.get_ethics_chairs_id(), venue.get_ethics_reviewers_id(number=paper_number)]
+
+        invitation = Invitation(
+            id=invitation_id,
+            invitees=[f'{venue_id}/Automated_Administrator'],
+            signatures=[venue_id],
+            readers=[venue_id],
+            writers=[venue_id],
+            cdate=activation_date,
+            description='This step runs automatically at its "activation date", and lets the ethics committee participate in the official comments of the submissions flagged for ethics review: the ethics chairs and the assigned ethics reviewers can post comments and can be selected as readers of the comments. The ethics committee participates in the comments of the submissions flagged after the activation date as soon as they are flagged.',
+            content={
+                'source': {
+                    'value': {
+                        'venueid': [venue.get_submission_venue_id()],
+                        'content': { 'flagged_for_ethics_review': True }
+                    }
+                },
+                # name of the comment invitation of each submission, used to find the comment invitations to add the ethics committee to
+                'reply_name': {
+                    'value': comment_name
+                }
+            },
+            date_processes=[{
+                'dates': ["#{4/cdate}", self.update_date_string],
+                'script': self.get_process_content('../workflows/process/ethics_comment_participation_process.py')
+            }],
+            edit={
+                'signatures': [venue_id],
+                'readers': [venue_id],
+                'writers': [venue_id],
+                'content': {
+                    'noteNumber': {
+                        'value': {
+                            'param': {
+                                'type': 'integer'
+                            }
+                        }
+                    },
+                    # the options of the signatures and of the comment readers are param items, which an edit
+                    # replaces as a whole; the process sends the options the comment invitation already has
+                    # with the ethics committee added to them
+                    'signatureItems': {
+                        'value': {
+                            'param': {
+                                'type': 'object[]'
+                            }
+                        }
+                    },
+                    'readerItems': {
+                        'value': {
+                            'param': {
+                                'type': 'object[]'
+                            }
+                        }
+                    }
+                },
+                'invitation': {
+                    'id': venue.get_invitation_id(comment_name, number='${2/content/noteNumber/value}'),
+                    'signatures': [venue_id],
+                    # only the readers of an invitation can post with it, so the ethics committee reads it as well
+                    'readers': {
+                        'param': {
+                            'const': {
+                                'add': ethics_committee
+                            }
+                        }
+                    },
+                    'invitees': {
+                        'param': {
+                            'const': {
+                                'add': ethics_committee
+                            }
+                        }
+                    },
+                    # the params of the comment edits belong to the comment invitation, so for the participation edit every
+                    # segment of their path counts in the depth (invitation/edit/signatures/param/items)
+                    'edit': {
+                        'signatures': {
+                            'param': {
+                                'items': '${5/content/signatureItems/value}'
+                            }
+                        },
+                        'note': {
+                            'readers': {
+                                'param': {
+                                    'items': '${6/content/readerItems/value}'
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        self.save_invitation(invitation, replacement=False)
+
+        edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, venue_id)
+        edit_invitations_builder.set_edit_dates_one_level_invitation(invitation_id)
+
         return invitation
 
     def set_ethics_review_invitation(self):
@@ -4644,8 +4964,8 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                                 'items': [ { 'prefix': s, 'optional': True } if '.*' in s else { 'value': s, 'optional': True } for s in ethics_review_stage.get_signatures(self.venue, '${7/content/noteNumber/value}')]
                             }
                         },
-                        'readers': ethics_review_stage.get_readers(self.venue, '${4/content/noteNumber/value}', '${2/signatures}'),
-                        'nonreaders': ethics_review_stage.get_nonreaders(self.venue, '${4/content/noteNumber/value}'),
+                        'readers': ['${2/note/readers}'],
+                        'nonreaders': ['${2/note/nonreaders}'],
                         'writers': [venue_id],
                         'note': {
                             'id': {
@@ -4709,8 +5029,17 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         if ethics_review_expdate:
             invitation.edit['invitation']['expdate'] = ethics_review_expdate
 
+        if self.venue.is_template_related_workflow():
+            invitation.description = 'Configure the contents of the ethics review form (form fields can be added or removed), who can see the ethics reviews, and set the date/time when the ethics review form is available to ethics reviewers, when ethics reviews are due, and when the ethics review form is no longer available to ethics reviewers. The ethics review form is only created for the submissions flagged for ethics review.'
 
         self.save_invitation(invitation, replacement=False)
+
+        if self.venue.is_template_related_workflow():
+            edit_invitations_builder = openreview.workflows.EditInvitationsBuilder(self.client, self.venue_id)
+            edit_invitations_builder.set_edit_content_invitation(ethics_review_invitation_id)
+            edit_invitations_builder.set_edit_reply_readers_invitation(ethics_review_invitation_id, include_ethics=True)
+            edit_invitations_builder.set_edit_dates_invitation(ethics_review_invitation_id)
+
         return invitation
 
     def set_ethics_stage_invitation(self):
@@ -4775,7 +5104,10 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             }
         )
 
-        if ethics_review_stage.flag_process_path:
+        # the workflow venues have their own flag process, it doesn't change the readers of the submission and its replies
+        if self.venue.is_template_related_workflow():
+            ethics_stage_invitation.process = self.get_process_content('../workflows/process/ethics_review_flag_process.py')
+        elif ethics_review_stage.flag_process_path:
             ethics_stage_invitation.process = self.get_process_content(ethics_review_stage.flag_process_path)
 
         self.save_invitation(ethics_stage_invitation, replacement=False)

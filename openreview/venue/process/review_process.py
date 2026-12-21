@@ -35,6 +35,25 @@ def process(client, edit, invitation):
 
     review = client.get_note(edit.note.id)
 
+    ## once the review release to the ethics committee is active, the reviews of a submission flagged for ethics
+    ## review are released when they are posted; also when they are edited, since each edit sets the readers of
+    ## the review invitation. The public ones are already visible to the committee
+    if domain.get_content_value('ethics_review_name') and not review.ddate and 'everyone' not in review.readers:
+        review_release_invitation = openreview.tools.get_invitation(client, f'{venue_id}/-/{domain.get_content_value("review_name")}_Ethics_Release')
+        # the release edit isn't checked, it has the noteNumber content to post edits of existing reviews,
+        # not to create an invitation per submission
+        if review_release_invitation and review_release_invitation.is_active() and openreview.tools.should_match_invitation_source(client, review_release_invitation, submission, domain=domain, check_edit=False):
+            client.post_note_edit(
+                invitation=review_release_invitation.id,
+                signatures=[venue_id],
+                content={
+                    'noteNumber': { 'value': submission.number }
+                },
+                note=openreview.api.Note(
+                    id=review.id
+                )
+            )
+
     ## run process function for the first edit only
     review_edits = client.get_note_edits(note_id=review.id, invitation=invitation.id, sort='tcdate:asc')
     if edit.id != review_edits[0].id:

@@ -2226,6 +2226,8 @@ For more details, please check the following links:
         invitation = openreview_client.get_invitation('ABCD.cc/2025/Conference/Submission1/-/Official_Comment')
 
         assert invitation.invitees == ['ABCD.cc/2025/Conference/Program_Chairs', 'ABCD.cc/2025/Conference/Submission1/Program_Committee']
+        # the participants are the readers of the paper invitation, the authors aren't participants anymore
+        assert invitation.readers == ['ABCD.cc/2025/Conference', 'ABCD.cc/2025/Conference/Program_Chairs', 'ABCD.cc/2025/Conference/Submission1/Program_Committee']
         assert invitation.edit['note']['readers']['param']['items'] == [
           {
             'value': 'ABCD.cc/2025/Conference/Program_Chairs',

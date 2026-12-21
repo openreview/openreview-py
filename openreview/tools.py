@@ -2269,9 +2269,13 @@ def get_invitation_source(invitation, domain):
 
     return source
 
-def should_match_invitation_source(client, invitation, submission, note=None, domain=None, compute_note_readers=False):
+def should_match_invitation_source(client, invitation, submission, note=None, domain=None, compute_note_readers=False, check_edit=True):
     """
     Checks if the invitation source matches the submission and note.
+
+    By default it also checks that the edit of the invitation creates an invitation per submission or per reply, from
+    the content its edit declares. Pass check_edit=False for an invitation whose edit has content but posts edits of
+    existing notes instead, such as the ethics releases of reviews and meta reviews, whose edit has the noteNumber content.
     """
 
     if domain is None:
@@ -2326,7 +2330,7 @@ def should_match_invitation_source(client, invitation, submission, note=None, do
             if is_accept_decision(decision_value, accept_options) != with_decision_accept:
                 return False
 
-    if invitation.edit:
+    if check_edit and invitation.edit:
         content_keys = invitation.edit.get('content', {}).keys()
 
         if 'withdrawalId' in content_keys:
@@ -2346,8 +2350,62 @@ def should_match_invitation_source(client, invitation, submission, note=None, do
 
         if note and 'replyto' not in content_keys:
             return False
-    
+
     return True
+
+def add_ethics_committee_to_paper_invitation(client, participation_invitation, paper_invitation, number, domain):
+    """
+    Lets the ethics committee of a submission flagged for ethics review participate in a reply invitation of the
+    submission, such as its official comment invitation, with an edit of the ethics participation step of the reply
+    invitations.
+
+    The edit adds the ethics chairs and the ethics reviewers of the submission to the readers and invitees of
+    the paper invitation, and to the options of its signatures and of the readers of its notes. Those options are
+    param items, which an edit replaces as a whole, so the edit sends the options the paper invitation already has
+    with the ethics committee added to them.
+
+    :param client: Client used to post the edit
+    :type client: openreview.api.OpenReviewClient
+    :param participation_invitation: Ethics participation step of the reply invitations, e.g. Official_Comment_Ethics_Participation
+    :type participation_invitation: openreview.api.Invitation
+    :param paper_invitation: Reply invitation of the flagged submission, e.g. Submission1/-/Official_Comment
+    :type paper_invitation: openreview.api.Invitation
+    :param number: Number of the flagged submission
+    :type number: int
+    :param domain: Venue group
+    :type domain: openreview.api.Group
+    :return: The posted edit
+    :rtype: dict
+    """
+    venue_id = domain.id
+    paper_group_prefix = f'{venue_id}/{domain.get_content_value("submission_name")}{number}'
+    ethics_chairs_id = domain.get_content_value('ethics_chairs_id')
+    ethics_reviewers_id = f'{paper_group_prefix}/{domain.get_content_value("ethics_reviewers_name")}'
+    anon_ethics_reviewers_prefix = f'{paper_group_prefix}/{domain.get_content_value("anon_ethics_reviewer_name")}.*'
+
+    def add_items(items, new_items):
+        return items + [item for item in new_items if item not in items]
+
+    # the ethics reviewers sign with their anonymous ids, the ethics chairs with the ethics chairs group
+    signature_items = add_items(paper_invitation.edit['signatures']['param']['items'], [
+        { 'prefix': anon_ethics_reviewers_prefix, 'optional': True },
+        { 'value': ethics_chairs_id, 'optional': True }
+    ])
+    reader_items = add_items(paper_invitation.edit['note']['readers']['param']['items'], [
+        { 'value': ethics_chairs_id, 'optional': True },
+        { 'value': ethics_reviewers_id, 'optional': True }
+    ])
+
+    return client.post_invitation_edit(
+        invitations=participation_invitation.id,
+        signatures=[venue_id],
+        content={
+            'noteNumber': { 'value': number },
+            'signatureItems': { 'value': signature_items },
+            'readerItems': { 'value': reader_items }
+        },
+        invitation=openreview.api.Invitation()
+    )
 
 def is_forum_invitation(invitation):
     """
