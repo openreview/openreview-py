@@ -566,6 +566,10 @@ class Journal(object):
         if not isinstance(revision_fields_only_if_submitted, list):
             raise openreview.OpenReviewException(f'Invalid revision_fields_only_if_submitted setting: {revision_fields_only_if_submitted}. It must be a list of field names.')
 
+        release_authors_start_date = self.get_release_authors_on_rejection_start_date()
+        if release_authors_start_date is not None and (isinstance(release_authors_start_date, bool) or not isinstance(release_authors_start_date, (int, float))):
+            raise openreview.OpenReviewException(f'Invalid release_authors_on_rejection_start_date setting: {release_authors_start_date}. It must be a timestamp in milliseconds.')
+
         if not self.secret_key:
             ## create the secret key the first time the journal is set up; it is stored
             ## in the venue group content by the group builder, never edited and only
