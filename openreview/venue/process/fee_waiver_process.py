@@ -21,14 +21,19 @@ def process(client, edit, invitation):
         print(f'The submission fee is already {settled_payments[0].status}')
         return
 
+    comment = edit.note.content.get('comment', {}).get('value')
+
     client.post_payment_edit(
         invitation=fee_invitation.id,
         signature=support_group_id,
         payment=openreview.api.Payment(
             note=submission_id,
-            amount=fee_invitation.get_content_value('amount'),
-            currency=fee_invitation.get_content_value('currency'),
+            amount=fee_invitation.edit['payment']['amount'],
+            currency=fee_invitation.edit['payment']['currency'],
             status='waived',
-            signature=support_group_id
+            signature=support_group_id,
+            content={
+                'comment': { 'value': comment }
+            }
         )
     )

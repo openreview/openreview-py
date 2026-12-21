@@ -31,7 +31,7 @@ class TestSubmissionFeeTruthTable():
         'Deleted fee, desk rejected without payment'
     ]
 
-    payment_labels = ['Pay Submission Fee', 'Fee paid', 'Fee waived', 'Continue Payment', 'Cancel Payment', 'Payment in Progress', 'Payment Disputed', 'Payment Reversed']
+    payment_labels = ['Pay Submission Fee', 'Submission Fee Paid', 'Submission Fee Waived', 'Continue Payment', 'Cancel Payment', 'Payment in Progress', 'Payment Disputed', 'Payment Reversed']
 
     def test_setup(self, openreview_client, helpers):
 
@@ -151,12 +151,12 @@ class TestSubmissionFeeTruthTable():
         assert author_one_client.get_invitations(replyForum=submission.id, type='payment', expired=True) == []
 
         request_page(selenium, f'http://localhost:3030/forum?id={submission.id}', author_one_client, by=By.CLASS_NAME, wait_for_element='forum-note')
-        actions = selenium.find_element(By.CLASS_NAME, 'top-level-actions').text
+        actions = selenium.find_element(By.CSS_SELECTOR, '.forum-note .invitation-buttons').text
         assert [label for label in self.payment_labels if label in actions] == []
 
         request_page(selenium, 'http://localhost:3030/payments', author_one_client, by=By.TAG_NAME, wait_for_element='h1')
         empty_message = WebDriverWait(selenium, 10).until(EC.presence_of_element_located((By.CLASS_NAME, 'empty-message')))
-        assert empty_message.text == 'No submission fees for papers you are an author of'
+        assert empty_message.text == 'No payments available'
 
     def test_enable_submission_fee(self, openreview_client, helpers):
 
@@ -198,7 +198,7 @@ class TestSubmissionFeeTruthTable():
 
         fee_invitations = openreview_client.get_all_invitations(invitation=f'{venue_id}/-/Submission_Fee_Payment')
         assert len(fee_invitations) == 18
-        assert all(fee_invitation.content['amount']['value'] == 2000 for fee_invitation in fee_invitations)
+        assert all(fee_invitation.edit['payment']['amount'] == 2000 for fee_invitation in fee_invitations)
 
         withdrawal_invitation = pc_client.get_invitation(f'{venue_id}/-/Withdrawal')
         edit = pc_client.post_invitation_edit(
@@ -260,8 +260,8 @@ class TestSubmissionFeeTruthTable():
             )
             helpers.await_queue_edit(openreview_client, edit_id=payment.id, count=3)
 
-        pc_client.post_note_edit(
-            invitation=f'{venue_id}/-/Fee_Waiver',
+        waiver_edit = pc_client.post_note_edit(
+            invitation=f'{venue_id}/-/Submission_Fee_Waiver',
             signatures=[venue_id],
             note=openreview.api.Note(
                 forum=submissions[1].id,
@@ -269,7 +269,7 @@ class TestSubmissionFeeTruthTable():
                 content={ 'comment': { 'value': 'Waived by the program chairs' } }
             )
         )
-        helpers.await_queue_edit(openreview_client, invitation=f'{venue_id}/-/Fee_Waiver', count=1)
+        helpers.await_queue_edit(openreview_client, edit_id=waiver_edit['id'])
         helpers.await_queue_edit(openreview_client, invitation=f'{venue_id}/Submission2/-/Submission_Fee_Payment', count=1)
 
         withdraw_note = author_two_client.post_note_edit(
@@ -356,8 +356,8 @@ class TestSubmissionFeeTruthTable():
         )
         helpers.await_queue_edit(openreview_client, edit_id=payment.id, count=3)
 
-        pc_client.post_note_edit(
-            invitation=f'{venue_id}/-/Fee_Waiver',
+        waiver_edit = pc_client.post_note_edit(
+            invitation=f'{venue_id}/-/Submission_Fee_Waiver',
             signatures=[venue_id],
             note=openreview.api.Note(
                 forum=submissions[8].id,
@@ -365,7 +365,7 @@ class TestSubmissionFeeTruthTable():
                 content={ 'comment': { 'value': 'Waived by the program chairs' } }
             )
         )
-        helpers.await_queue_edit(openreview_client, invitation=f'{venue_id}/-/Fee_Waiver', count=2)
+        helpers.await_queue_edit(openreview_client, edit_id=waiver_edit['id'])
         helpers.await_queue_edit(openreview_client, invitation=f'{venue_id}/Submission9/-/Submission_Fee_Payment', count=1)
 
         closing_date = openreview.tools.datetime_millis(datetime.datetime.now() - datetime.timedelta(minutes=1))
@@ -436,8 +436,8 @@ class TestSubmissionFeeTruthTable():
             )
             helpers.await_queue_edit(openreview_client, edit_id=payment.id, count=2)
 
-        pc_client.post_note_edit(
-            invitation=f'{venue_id}/-/Fee_Waiver',
+        waiver_edit = pc_client.post_note_edit(
+            invitation=f'{venue_id}/-/Submission_Fee_Waiver',
             signatures=[venue_id],
             note=openreview.api.Note(
                 forum=submissions[14].id,
@@ -445,7 +445,7 @@ class TestSubmissionFeeTruthTable():
                 content={ 'comment': { 'value': 'Waived by the program chairs' } }
             )
         )
-        helpers.await_queue_edit(openreview_client, invitation=f'{venue_id}/-/Fee_Waiver', count=3)
+        helpers.await_queue_edit(openreview_client, edit_id=waiver_edit['id'])
         helpers.await_queue_edit(openreview_client, invitation=f'{venue_id}/Submission15/-/Submission_Fee_Payment', count=1)
 
         for withdrawal_count, number in enumerate([14, 16, 17], start=3):
@@ -523,15 +523,15 @@ class TestSubmissionFeeTruthTable():
         submissions = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', sort='number:asc')
 
         expected_labels = {
-            1: 'Fee paid',
-            2: 'Fee waived',
+            1: 'Submission Fee Paid',
+            2: 'Submission Fee Waived',
             3: 'Payment Disputed',
             4: 'Payment Reversed',
             5: 'Continue Payment',
             6: 'Pay Submission Fee',
             7: None,
-            8: 'Fee paid',
-            9: 'Fee waived',
+            8: 'Submission Fee Paid',
+            9: 'Submission Fee Waived',
             10: 'Payment Reversed',
             11: 'Payment in Progress',
             12: None,
@@ -547,8 +547,8 @@ class TestSubmissionFeeTruthTable():
         for submission in submissions:
             request_page(selenium, f'http://localhost:3030/forum?id={submission.id}', author_one_client, by=By.CLASS_NAME, wait_for_element='forum-note')
             if expected_labels[submission.number]:
-                WebDriverWait(selenium, 10).until(EC.text_to_be_present_in_element((By.CLASS_NAME, 'top-level-actions'), expected_labels[submission.number]))
-            actions = selenium.find_element(By.CLASS_NAME, 'top-level-actions').text
+                WebDriverWait(selenium, 10).until(EC.text_to_be_present_in_element((By.CSS_SELECTOR, '.forum-note .invitation-buttons'), expected_labels[submission.number]))
+            actions = selenium.find_element(By.CSS_SELECTOR, '.forum-note .invitation-buttons').text
             shown_labels[submission.number] = [label for label in self.payment_labels if label in actions]
             if submission.number == 6:
                 assert 'Pay Submission Fee ($20.00)' in actions
@@ -563,8 +563,8 @@ class TestSubmissionFeeTruthTable():
         shown_co_author_labels = {}
         for number, label in expected_co_author_labels.items():
             request_page(selenium, f'http://localhost:3030/forum?id={submissions[number - 1].id}', author_two_client, by=By.CLASS_NAME, wait_for_element='forum-note')
-            WebDriverWait(selenium, 10).until(EC.text_to_be_present_in_element((By.CLASS_NAME, 'top-level-actions'), label))
-            actions = selenium.find_element(By.CLASS_NAME, 'top-level-actions').text
+            WebDriverWait(selenium, 10).until(EC.text_to_be_present_in_element((By.CSS_SELECTOR, '.forum-note .invitation-buttons'), label))
+            actions = selenium.find_element(By.CSS_SELECTOR, '.forum-note .invitation-buttons').text
             shown_co_author_labels[number] = [label for label in self.payment_labels if label in actions]
 
         assert shown_co_author_labels == { number: [label] for number, label in expected_co_author_labels.items() }
@@ -578,26 +578,26 @@ class TestSubmissionFeeTruthTable():
         submissions = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', sort='number:asc')
 
         expected_fees = {
-            1: ('Settled', ['Fee paid']),
-            2: ('Settled', ['Fee waived']),
+            1: ('Settled', ['Submission Fee Paid']),
+            2: ('Settled', ['Submission Fee Waived']),
             3: ('Pending', ['Payment disputed']),
             4: ('Pending', ['Payment reversed']),
             5: ('Pending', ['Payment in progress', 'Cancel Payment']),
             6: ('Pending', []),
             7: None,
-            8: ('Settled', ['Fee paid']),
-            9: ('Settled', ['Fee waived']),
+            8: ('Settled', ['Submission Fee Paid']),
+            9: ('Settled', ['Submission Fee Waived']),
             10: ('Pending', ['Payment reversed']),
             11: ('Pending', ['Payment in progress']),
             12: None,
             13: None,
-            14: ('Settled', ['Fee paid', 'Withdrawn']),
-            15: ('Settled', ['Fee waived', 'Desk rejected']),
+            14: ('Settled', ['Submission Fee Paid', 'Withdrawn']),
+            15: ('Settled', ['Submission Fee Waived', 'Desk rejected']),
             16: None,
             17: None,
             18: None
         }
-        fee_tags = ['Fee paid', 'Fee waived', 'Payment disputed', 'Payment reversed', 'Payment in progress', 'Cancel Payment', 'Withdrawn', 'Desk rejected']
+        fee_tags = ['Submission Fee Paid', 'Submission Fee Waived', 'Payment disputed', 'Payment reversed', 'Payment in progress', 'Cancel Payment', 'Withdrawn', 'Desk rejected']
 
         request_page(selenium, 'http://localhost:3030/payments', author_one_client, by=By.TAG_NAME, wait_for_element='h1')
         WebDriverWait(selenium, 10).until(EC.presence_of_element_located((By.XPATH, "//h4[text()='Settled']")))
@@ -610,9 +610,9 @@ class TestSubmissionFeeTruthTable():
                 shown_fees[submission.number] = None
                 continue
             section = links[0].find_element(By.XPATH, 'preceding::h4[1]').text
-            row = links[0].find_element(By.XPATH, './ancestor::div[1]').text.replace(submission.content['title']['value'], '')
+            row = links[0].find_element(By.XPATH, './ancestor::div[3]').text.replace(submission.content['title']['value'], '')
             shown_fees[submission.number] = (section, [tag for tag in fee_tags if tag in row])
-            if section == 'Pending' and links[0].find_element(By.XPATH, './ancestor::div[2]//input[@type="checkbox"]').is_enabled():
+            if section == 'Pending' and links[0].find_element(By.XPATH, './ancestor::div[3]//input[@type="checkbox"]').is_enabled():
                 payable_numbers.append(submission.number)
 
         assert shown_fees == expected_fees

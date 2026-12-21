@@ -294,7 +294,7 @@ class TestTwoSubmissionCommitteeRoles():
         request_page(selenium, "http://localhost:3030/group?id=XYZW.cc/2025/Conference/Area_Chairs", ac_client, wait_for_element='header')
         header = selenium.find_element(By.ID, 'header')
         assert 'Reviewer Assignment Browser:' in header.text
-        href = header.find_element(By.ID, 'edge_browser_url').get_attribute('href')
+        href = header.find_element(By.PARTIAL_LINK_TEXT, 'Reviewer Assignments').get_attribute('href')
         assert 'start=XYZW.cc/2025/Conference/Area_Chairs/-/Assignment,tail:~ExpertAC_XYZW1' in href
         assert 'traverse=XYZW.cc/2025/Conference/Expert_Reviewers/-/Proposed_Assignment,label:expert_reviewers-matching-1' in href
         assert 'XYZW.cc/2025/Conference/Technical_Reviewers' not in href
@@ -303,7 +303,7 @@ class TestTwoSubmissionCommitteeRoles():
         request_page(selenium, "http://localhost:3030/group?id=XYZW.cc/2025/Conference/Technical_Area_Chairs", technical_ac_client, wait_for_element='header')
         header = selenium.find_element(By.ID, 'header')
         assert 'Reviewer Assignment Browser:' in header.text
-        href = header.find_element(By.ID, 'edge_browser_url').get_attribute('href')
+        href = header.find_element(By.PARTIAL_LINK_TEXT, 'Reviewer Assignments').get_attribute('href')
         assert 'start=XYZW.cc/2025/Conference/Technical_Area_Chairs/-/Assignment,tail:~TechnicalAC_XYZW1' in href
         assert 'traverse=XYZW.cc/2025/Conference/Technical_Reviewers/-/Proposed_Assignment,label:technical_reviewers-matching-1' in href
         assert 'XYZW.cc/2025/Conference/Expert_Reviewers' not in href

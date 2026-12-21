@@ -21,7 +21,7 @@ class TestSubmissionFeeSupport():
         'Withdrawn with a checkout left pending, then cancelled'
     ]
 
-    payment_labels = ['Pay Submission Fee', 'Fee paid', 'Fee waived', 'Continue Payment', 'Cancel Payment', 'Payment in Progress', 'Payment Disputed', 'Payment Reversed']
+    payment_labels = ['Pay Submission Fee', 'Submission Fee Paid', 'Submission Fee Waived', 'Continue Payment', 'Cancel Payment', 'Payment in Progress', 'Payment Disputed', 'Payment Reversed']
 
     @pytest.fixture(scope="class")
     def support_client(self, openreview_client, helpers):
@@ -238,7 +238,7 @@ class TestSubmissionFeeSupport():
         support_client.post_payment_edit(
             invitation=f'{venue_id}/-/Payment_Revision',
             signature=support_group_id,
-            payment=Payment(id=payment.id, status='refunded')
+            payment=Payment(id=payment.id, status='refunded', content={ 'comment': { 'value': 'Refunded in the dashboard of the payment processor.' } })
         )
         helpers.await_queue_edit(openreview_client, edit_id=payment.id, count=3)
 
@@ -246,6 +246,10 @@ class TestSubmissionFeeSupport():
         assert payment.status == 'refunded'
         assert payment.signature == '~AuthorOne_FeeSupport1'
         assert payment.note == submissions[0].id
+        assert payment.content['comment']['value'] == 'Refunded in the dashboard of the payment processor.'
+        assert payment.content['comment']['readers'] == [venue_id, support_group_id]
+        assert pc_client.get_payments(note=submissions[0].id)[0].content['comment']['value'] == 'Refunded in the dashboard of the payment processor.'
+        assert not author_one_client.get_payments(note=submissions[0].id)[0].content
 
         for number, status in [(2, 'disputed'), (3, 'refunded')]:
             payment = support_client.get_payments(note=submissions[number - 1].id)[0]
@@ -343,13 +347,21 @@ class TestSubmissionFeeSupport():
                 signature=support_group_id,
                 payment=Payment(
                     note=submissions[number - 1].id,
-                    amount=fee_invitation.content['amount']['value'],
-                    currency=fee_invitation.content['currency']['value'],
+                    amount=fee_invitation.edit['payment']['amount'],
+                    currency=fee_invitation.edit['payment']['currency'],
                     status='waived',
-                    signature=support_group_id
+                    signature=support_group_id,
+                    content={
+                        'comment': { 'value': 'Waived by OpenReview support at the request of the program chairs.' }
+                    }
                 )
             )
             helpers.await_queue_edit(openreview_client, edit_id=waiver['payment']['id'], count=1)
+
+        for number in [1, 3]:
+            waived_payment = support_client.get_payments(note=submissions[number - 1].id, status='waived')[0]
+            assert waived_payment.content['comment']['value'] == 'Waived by OpenReview support at the request of the program chairs.'
+            assert not author_two_client.get_payments(note=submissions[number - 1].id, status='waived')[0].content
 
         messages = openreview_client.get_messages(to='authorone@feesupport.cc', subject='[FEESUPPORT 2027] The submission fee has been waived for submission number 3')
         assert len(messages) == 1
@@ -359,41 +371,48 @@ class TestSubmissionFeeSupport():
             support_client.post_payment_edit(
                 invitation=f'{venue_id}/-/Payment_Revision',
                 signature=support_group_id,
-                payment=Payment(id=payment.id, status='paid', amount=1000)
+                payment=Payment(id=payment.id, status='paid', amount=1000, content={ 'comment': { 'value': 'Checked the charge in the dashboard of the payment processor.' } })
             )
 
         with pytest.raises(openreview.OpenReviewException, match=r'The field id cannot be empty or missing'):
             support_client.post_payment_edit(
                 invitation=f'{venue_id}/-/Payment_Revision',
                 signature=support_group_id,
-                payment=Payment(status='paid')
+                payment=Payment(status='paid', content={ 'comment': { 'value': 'Checked the charge in the dashboard of the payment processor.' } })
             )
 
         with pytest.raises(openreview.OpenReviewException, match=r'The property signature must NOT be present'):
             support_client.post_payment_edit(
                 invitation=f'{venue_id}/-/Payment_Revision',
                 signature=support_group_id,
-                payment=Payment(id=payment.id, signature=support_group_id, status='paid')
+                payment=Payment(id=payment.id, signature=support_group_id, status='paid', content={ 'comment': { 'value': 'Checked the charge in the dashboard of the payment processor.' } })
             )
 
         with pytest.raises(openreview.OpenReviewException, match=r'The property note must NOT be present'):
             support_client.post_payment_edit(
                 invitation=f'{venue_id}/-/Payment_Revision',
                 signature=support_group_id,
-                payment=Payment(id=payment.id, note=submissions[1].id, status='paid')
+                payment=Payment(id=payment.id, note=submissions[1].id, status='paid', content={ 'comment': { 'value': 'Checked the charge in the dashboard of the payment processor.' } })
             )
 
         with pytest.raises(openreview.OpenReviewException, match=r'status must be equal to one of the allowed values: paid, refunded'):
             support_client.post_payment_edit(
                 invitation=f'{venue_id}/-/Payment_Revision',
                 signature=support_group_id,
-                payment=Payment(id=payment.id, status='expired')
+                payment=Payment(id=payment.id, status='expired', content={ 'comment': { 'value': 'Checked the charge in the dashboard of the payment processor.' } })
+            )
+
+        with pytest.raises(openreview.OpenReviewException, match=r'The field comment( value)? cannot be empty or missing'):
+            support_client.post_payment_edit(
+                invitation=f'{venue_id}/-/Payment_Revision',
+                signature=support_group_id,
+                payment=Payment(id=payment.id, status='paid')
             )
 
         support_client.post_payment_edit(
             invitation=f'{venue_id}/-/Payment_Revision',
             signature=support_group_id,
-            payment=Payment(id=payment.id, status='paid')
+            payment=Payment(id=payment.id, status='paid', content={ 'comment': { 'value': 'Checked the charge in the dashboard of the payment processor.' } })
         )
         helpers.await_queue_edit(openreview_client, edit_id=payment.id, count=2)
 
@@ -413,8 +432,10 @@ class TestSubmissionFeeSupport():
         assert payment.signature == '~AuthorOne_FeeSupport1'
         assert payment.note == submissions[3].id
         assert payment.invitations == [f'{venue_id}/Submission4/-/Submission_Fee_Payment', f'{venue_id}/-/Payment_Revision']
+        assert payment.content['comment']['value'] == 'Checked the charge in the dashboard of the payment processor.'
         revision_edits = support_client.get_payment_edits(payment_id=payment.id, invitation=f'{venue_id}/-/Payment_Revision')
         assert [(edit['signature'], edit['readers'], edit['payment']['status']) for edit in revision_edits] == [(support_group_id, [venue_id, support_group_id], 'paid')]
+        assert revision_edits[0]['payment']['content']['comment']['value'] == 'Checked the charge in the dashboard of the payment processor.'
 
         for number in [5, 8]:
             payment = support_client.get_payments(note=submissions[number - 1].id)[0]
@@ -472,13 +493,13 @@ class TestSubmissionFeeSupport():
         submissions = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', sort='number:asc')
 
         expected_labels = {
-            1: 'Fee waived',
-            2: 'Fee paid',
-            3: 'Fee waived',
-            4: 'Fee paid',
+            1: 'Submission Fee Waived',
+            2: 'Submission Fee Paid',
+            3: 'Submission Fee Waived',
+            4: 'Submission Fee Paid',
             5: 'Pay Submission Fee',
             6: 'Pay Submission Fee',
-            7: 'Fee paid',
+            7: 'Submission Fee Paid',
             8: None
         }
 
@@ -486,8 +507,8 @@ class TestSubmissionFeeSupport():
         for submission in submissions:
             request_page(selenium, f'http://localhost:3030/forum?id={submission.id}', author_one_client, by=By.CLASS_NAME, wait_for_element='forum-note')
             if expected_labels[submission.number]:
-                WebDriverWait(selenium, 10).until(EC.text_to_be_present_in_element((By.CLASS_NAME, 'top-level-actions'), expected_labels[submission.number]))
-            actions = selenium.find_element(By.CLASS_NAME, 'top-level-actions').text
+                WebDriverWait(selenium, 10).until(EC.text_to_be_present_in_element((By.CSS_SELECTOR, '.forum-note .invitation-buttons'), expected_labels[submission.number]))
+            actions = selenium.find_element(By.CSS_SELECTOR, '.forum-note .invitation-buttons').text
             shown_labels[submission.number] = [label for label in self.payment_labels if label in actions]
 
         assert shown_labels == { number: [label] if label else [] for number, label in expected_labels.items() }

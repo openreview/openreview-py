@@ -26,7 +26,7 @@ def process(client, invitation):
     reminder_messages = []
     for fee_invitation in client.get_all_invitations(invitation=invitation.id, domain=venue_id):
         submission = submissions.get(fee_invitation.edit['payment']['note'])
-        amount = fee_invitation.get_content_value('amount')
+        amount = fee_invitation.edit['payment']['amount']
         if not submission or not amount or submission.id in closed_note_ids or (fee_invitation.expdate and fee_invitation.expdate <= now):
             continue
 
@@ -42,7 +42,7 @@ This is a reminder that the submission fee of your submission to {short_name} ha
 
 Submission Number: {submission.number}
 
-{title_line}Amount: {amount / 100:.2f} {fee_invitation.get_content_value('currency')}
+{title_line}Amount: {amount / 100:.2f} {fee_invitation.edit['payment']['currency']}
 
 To pay the fee, click here: https://openreview.net/forum?id={submission.id}
 

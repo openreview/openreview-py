@@ -69,7 +69,7 @@ class TestNeurIPS2027Conference():
         assert submission_invitation.duedate == openreview.tools.datetime_millis(abstract_due_date)
 
         assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Submission_Fee_Payment') is None
-        assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Fee_Waiver') is None
+        assert openreview.tools.get_invitation(openreview_client, f'{venue_id}/-/Submission_Fee_Waiver') is None
 
     def test_submit_abstracts(self, openreview_client, helpers):
 
@@ -345,7 +345,7 @@ class TestNeurIPS2027Conference():
             assert payment_invitation.cdate == activation_date
             assert payment_invitation.duedate == due_date
             assert payment_invitation.expdate == invitation.edit['invitation']['expdate']
-            assert payment_invitation.content['amount']['value'] == 3000
+            assert payment_invitation.edit['payment']['amount'] == 3000
             assert payment_invitation.content['terms']['value'] == 'I agree to the [OpenReview Terms of Use](https://openreview.net/legal/terms) and understand that submission fees are non-refundable.'
 
         assert openreview_client.get_messages(subject='[NeurIPS 2027] Reminder: the submission fee is due for submission number 1') == []
@@ -469,9 +469,9 @@ class TestNeurIPS2027Conference():
         payment_invitations = openreview_client.get_all_invitations(invitation=f'{venue_id}/-/Submission_Fee_Payment')
         assert len(payment_invitations) == 6
         for payment_invitation in payment_invitations:
-            assert payment_invitation.content['amount']['value'] == 2500
-            assert payment_invitation.content['currency']['value'] == 'USD'
-            assert payment_invitation.edit['payment']['amount'] == { 'param': { 'minimum': 0 } }
+            assert payment_invitation.edit['payment']['amount'] == 2500
+            assert 'amount' not in payment_invitation.content and 'currency' not in payment_invitation.content
+            assert payment_invitation.edit['payment']['currency'] == 'USD'
 
         assert [(p.status, p.amount) for p in pc_client.get_payments(note=submissions[0].id)] == [('paid', 3000)]
         assert [(p.status, p.amount) for p in pc_client.get_payments(note=submissions[1].id)] == [('pending', 3000)]
@@ -496,10 +496,10 @@ class TestNeurIPS2027Conference():
 
         submissions = openreview_client.get_notes(invitation=f'{venue_id}/-/Submission', sort='number:asc')
 
-        assert pc_client.get_all_notes(invitation=f'{venue_id}/-/Fee_Waiver') == []
+        assert pc_client.get_all_notes(invitation=f'{venue_id}/-/Submission_Fee_Waiver') == []
 
-        pc_client.post_note_edit(
-            invitation=f'{venue_id}/-/Fee_Waiver',
+        waiver_edit = pc_client.post_note_edit(
+            invitation=f'{venue_id}/-/Submission_Fee_Waiver',
             signatures=[venue_id],
             note=openreview.api.Note(
                 forum=submissions[3].id,
@@ -507,9 +507,9 @@ class TestNeurIPS2027Conference():
                 content={ 'comment': { 'value': 'Waived by the program chairs' } }
             )
         )
-        helpers.await_queue_edit(openreview_client, invitation=f'{venue_id}/-/Fee_Waiver', count=1)
+        helpers.await_queue_edit(openreview_client, edit_id=waiver_edit['id'])
 
-        waiver_notes = pc_client.get_all_notes(invitation=f'{venue_id}/-/Fee_Waiver')
+        waiver_notes = pc_client.get_all_notes(invitation=f'{venue_id}/-/Submission_Fee_Waiver')
         assert [(note.forum, note.signatures, note.content['comment']['value']) for note in waiver_notes] == [(submissions[3].id, [venue_id], 'Waived by the program chairs')]
         helpers.await_queue_edit(openreview_client, invitation=f'{venue_id}/Submission4/-/Submission_Fee_Payment', count=1)
 
@@ -614,7 +614,7 @@ class TestNeurIPS2027Conference():
         ]
 
         submission_two_fee = invitations[f'{venue_id}/Submission2/-/Submission_Fee_Payment']
-        assert submission_two_fee.content['amount']['value'] == 2500
+        assert submission_two_fee.edit['payment']['amount'] == 2500
         assert submission_two_fee.details['replytoNote']['content']['title']['value'] == 'NeurIPS paper title 2'
         assert sorted([(p['status'], p['amount'], p['signature']) for p in submission_two_fee.details['repliedPayments']]) == [
             ('expired', 3000, '~AuthorTwo_ICMLTwentySeven1'),
@@ -726,7 +726,7 @@ class TestNeurIPS2027Conference():
         fee_invitation = author_three_client.get_invitation(f'{venue_id}/Submission3/-/Submission_Fee_Payment')
         assert fee_invitation.ddate is None
         assert fee_invitation.expdate == fee_step.edit['invitation']['expdate']
-        assert fee_invitation.content['amount']['value'] == 2500
+        assert fee_invitation.edit['payment']['amount'] == 2500
 
         checkout = author_three_client.checkout_payment(invitation=f'{venue_id}/Submission3/-/Submission_Fee_Payment', payment=Payment(note=submission.id))
         assert author_three_client.get_payments(id=checkout['paymentId'])[0].amount == 2500

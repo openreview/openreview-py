@@ -233,7 +233,7 @@ class InvitationBuilder(object):
         )
         invitation = self.client.get_invitation(invitation.id)
 
-        if invitation.date_processes and len(invitation.date_processes[0]['dates']) > 1 and self.update_date_string == invitation.date_processes[0]['dates'][1]:
+        if invitation.date_processes and len(invitation.date_processes[0].get('dates', [])) > 1 and self.update_date_string == invitation.date_processes[0]['dates'][1]:
             expected_statuses = ['error', 'ok']
             log_id = invitation.id + '-0-1'
             min_sdate = invitation.tmdate + self.update_wait_time - 1000
@@ -1014,7 +1014,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             signatures=[support_user],
             readers=[venue_id, support_user],
             writers=[support_user],
-            description='A fee waiver settles the submission fee of a submission without a payment. It is a reply to the submission in its forum, and OpenReview support records it as a waived payment. The submission fee step waives every fee of 0 automatically, naming the authors and countries that waive it. The program chairs can waive the fee of any other submission, giving a reason. Only the program chairs and OpenReview support can see the waivers.',
+            description='The program chairs waive the submission fee of a submission as an exception, and the venue covers the fee. A waiver is a reply to the submission in its forum, with a comment that gives the reason, and OpenReview support records it right away as a waived payment covered by the venue. OpenReview support also waives the fees that the fees by country waive, without a reply in the forum, by setting the activation date of this invitation, which runs its date process. Only the program chairs and OpenReview support can see the waivers.',
             content={
                 'payment_name': {
                     'value': fee_stage.name
@@ -1022,6 +1022,10 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             },
             preprocess=self.get_process_content('process/fee_waiver_pre_process.py'),
             process=self.get_process_content('process/fee_waiver_process.py'),
+            date_processes=[{
+                'dates': ['#{4/cdate}', self.update_date_string],
+                'script': self.get_process_content('process/submission_fee_country_waiver_process.py')
+            }],
             edit={
                 'signatures': [venue_id],
                 'readers': [venue_id, support_user],
@@ -1041,36 +1045,14 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                     'readers': [venue_id, support_user],
                     'writers': [support_user],
                     'content': {
-                        'qualifying_authors': {
-                            'order': 1,
-                            'description': 'The authors of the submission, as the submission listed them when the fee was set. Every institution of every one of them was in a country with a fee of 0.',
-                            'value': {
-                                'param': {
-                                    'type': 'profile[]',
-                                    'optional': True
-                                }
-                            }
-                        },
-                        'countries': {
-                            'order': 2,
-                            'description': 'The countries of the authors\' institutions when the fee was set, as ISO 3166-1 alpha-2 codes. The fee of each of them was 0.',
-                            'value': {
-                                'param': {
-                                    'type': 'string[]',
-                                    'regex': '^[A-Z]{2}$',
-                                    'optional': True
-                                }
-                            }
-                        },
                         'comment': {
-                            'order': 3,
-                            'description': 'Why the fee is waived, for a waiver that does not come from the fees by country, or anything else to record about the waiver.',
+                            'order': 1,
+                            'description': 'Why the venue covers the submission fee of this submission.',
                             'value': {
                                 'param': {
                                     'type': 'string',
                                     'maxLength': 5000,
-                                    'input': 'textarea',
-                                    'optional': True
+                                    'input': 'textarea'
                                 }
                             }
                         }
@@ -1086,14 +1068,26 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
             signatures=[venue_id],
             readers=[venue_id, support_user],
             writers=[venue_id],
-            description='OpenReview support changes the status of an existing payment of this venue by hand through this invitation: from pending to paid after checking a charge for an amount the checkout did not expect, or from paid to refunded after a refund made in the dashboard of the payment processor. Only the status can change: the submission and the payer of the payment stay as they were, and OpenReview support signs the edit. Only the program chairs and OpenReview support can see these edits.',
+            description='OpenReview support changes the status of an existing payment of this venue by hand through this invitation: from pending to paid after checking a charge for an amount the checkout did not expect, or from paid to refunded after a refund made in the dashboard of the payment processor. Only the status changes, with a comment that gives the reason: the submission and the payer of the payment stay as they were, and OpenReview support signs the edit. Only the program chairs and OpenReview support can see these edits and the comment.',
             edit={
                 'signature': { 'param': { 'const': support_user } },
                 'readers': [venue_id, support_user],
                 'writers': [support_user],
                 'payment': {
                     'id': { 'param': { 'regex': '.+' } },
-                    'status': { 'param': { 'enum': ['paid', 'refunded'] } }
+                    'status': { 'param': { 'enum': ['paid', 'refunded'] } },
+                    'content': {
+                        'comment': {
+                            'description': 'The reason for the new status, for example what was checked in the dashboard of the payment processor.',
+                            'readers': [venue_id, support_user],
+                            'value': {
+                                'param': {
+                                    'type': 'string',
+                                    'maxLength': 5000
+                                }
+                            }
+                        }
+                    }
                 }
             }
         )
@@ -1121,6 +1115,9 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                 },
                 'waiver_name': {
                     'value': fee_stage.waiver_name
+                },
+                'revision_name': {
+                    'value': fee_stage.revision_name
                 },
                 'submission_fee_payment_process_script': {
                     'value': self.get_process_content('process/submission_fee_payment_process.py')
@@ -1173,12 +1170,6 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
     exec(script, funcs)
     funcs['process_update'](client, payment, invitation, existing_payment)''',
                     'content': {
-                        'amount': {
-                            'value': '${4/content/amount/value}'
-                        },
-                        'currency': {
-                            'value': currency
-                        },
                         'terms': {
                             'value': 'I agree to the [OpenReview Terms of Use](https://openreview.net/legal/terms) and understand that submission fees are non-refundable.'
                         }
@@ -1189,13 +1180,26 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                         'writers': [support_user],
                         'payment': {
                             'note': '${4/content/noteId/value}',
-                            'amount': { 'param': { 'minimum': 0 } },
+                            'amount': '${4/content/amount/value}',
                             'currency': currency,
                             'status': { 'param': { 'enum': ['pending', 'waived'] } },
                             'signature': { 'param': { 'regex': f'~.*|{support_user}' } },
                             'readers': [venue_id, self.venue.get_authors_id(number='${5/content/noteNumber/value}'), support_user],
                             'writers': [support_user],
-                            'transactionId': { 'param': { 'regex': '.*', 'optional': True } }
+                            'transactionId': { 'param': { 'regex': '.*', 'optional': True } },
+                            'content': {
+                                'comment': {
+                                    'description': 'The reason for the status of the payment.',
+                                    'readers': [venue_id, support_user],
+                                    'value': {
+                                        'param': {
+                                            'type': 'string',
+                                            'maxLength': 5000,
+                                            'optional': True
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -2746,7 +2750,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                             }
                         }
                     },
-                    # copied from this invitation by the date process, the chat keeps its own copy
+                    # copied from this invitation to every chat by the date process, which overrides a change of one chat
                     'llm_model': {
                         'value': {
                             'param': {
@@ -3456,7 +3460,11 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
         else:
             expdate = submission_stage.exp_date
         cdate = tools.datetime_millis(expdate) if expdate else None
-        exp_date = tools.datetime_millis(self.venue.submission_stage.due_date + datetime.timedelta(days = 90)) if self.venue.submission_stage.due_date else None
+        # Desk rejection opens after the last submission deadline (the full submission deadline when there is one), so the
+        # 90-day window has to start from that same deadline: counting from the abstract deadline would give an error 
+        # whenever the full submission deadline is more than 90 days after the abstract deadline.
+        last_due_date = submission_stage.second_due_date or submission_stage.due_date
+        exp_date = tools.datetime_millis(last_due_date + datetime.timedelta(days = 90)) if last_due_date else None
 
         content = deepcopy(default_content.desk_reject_v2)
 
