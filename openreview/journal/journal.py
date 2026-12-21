@@ -563,7 +563,7 @@ class Journal(object):
         ## the fields can be default or additional submission fields, but the setting must be a list: a single
         ## field name given as a string would otherwise be read one character at a time and remove nothing
         revision_fields_only_if_submitted = self.get_revision_fields_only_if_submitted()
-        if not isinstance(revision_fields_only_if_submitted, list):
+        if not isinstance(revision_fields_only_if_submitted, list) or not all(isinstance(field, str) and field for field in revision_fields_only_if_submitted):
             raise openreview.OpenReviewException(f'Invalid revision_fields_only_if_submitted setting: {revision_fields_only_if_submitted}. It must be a list of field names.')
 
         release_authors_start_date = self.get_release_authors_on_rejection_start_date()
