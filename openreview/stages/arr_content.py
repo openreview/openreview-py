@@ -744,6 +744,33 @@ responsible_nlp_checklist = {
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
         "order": 49
     },
+    "B7_synthetic_data": {
+        "value": {
+            "param": {
+                "input": "radio",
+                "enum": [
+                    "Yes",
+                    "No",
+                    "N/A"
+                ],
+                "type": "string"
+            }
+        },
+        "description": "If you created any synthetic data, or relied on LLM annotation, did you provide meaningful human validation, or a justification for why it is not needed? Overall, synthetic data is expected to be validated as correctly representing the target phenomenon, beyond a cursory check by the authors (unless there is a good reason why this is not possible or not needed in this specific case). Likewise, automated annotations should come with meaningful quality assessments, unless the same judge model was already validated in the same context.",
+        "order": 50
+    },
+    "B7_elaboration": {
+        "value": {
+            "param": {
+                "minLength": 1,
+                "type": "string",
+                "optional": True
+            }
+        },
+        "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
+        "order": 51
+    },
+
     "C_computational_experiments": {
         "value": {
             "param": {
@@ -756,7 +783,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Is the main goal of this work to present results of computational experiments?",
-        "order": 50
+        "order": 52
     },
     "C1_model_size_and_budget": {
         "value": {
@@ -771,7 +798,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you report the number of parameters in the models used, the total computational budget (e.g., GPU hours), and computing infrastructure used?",
-        "order": 51
+        "order": 53
     },
     "C1_elaboration": {
         "value": {
@@ -782,7 +809,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 52
+        "order": 54
     },
     "C2_experimental_setup_and_hyperparameters": {
         "value": {
@@ -797,7 +824,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you discuss the experimental setup, e.g. hyperparameter search, best-found hyperparameter values, number and selection of in-context examples?",
-        "order": 53
+        "order": 55
     },
     "C2_elaboration": {
         "value": {
@@ -808,7 +835,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 54
+        "order": 56
     },
     "C3_descriptive_statistics": {
         "value": {
@@ -823,7 +850,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you report descriptive statistics about your results (e.g., error bars around results, summary statistics from sets of experiments), and is it transparent whether you are reporting the max, mean, etc. or just a single run?",
-        "order": 55
+        "order": 57
     },
     "C3_elaboration": {
         "value": {
@@ -834,7 +861,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 56
+        "order": 58
     },
     "C4_parameters_for_packages": {
         "value": {
@@ -849,7 +876,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "If you used existing packages (e.g., for preprocessing, for normalization, or for evaluation, such as NLTK, ROUGE, LM Evaluation Harness etc.), did you report the implementation, model, and parameter settings used?",
-        "order": 57
+        "order": 59
     },
     "C4_elaboration": {
         "value": {
@@ -860,7 +887,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 58
+        "order": 60
     },
     "D_human_subjects_including_annotators": {
         "value": {
@@ -874,7 +901,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you use human annotators (e.g., crowdworkers) or research with human participants?",
-        "order": 59
+        "order": 61
     },
     "D1_instructions_given_to_participants": {
         "value": {
@@ -889,7 +916,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you report the full text of instructions given to participants, including e.g., screenshots, disclaimers of any risks to participants or annotators, etc.?",
-        "order": 60
+        "order": 62
     },
     "D1_elaboration": {
         "value": {
@@ -900,7 +927,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 61
+        "order": 63
     },
     "D2_recruitment_and_payment": {
         "value": {
@@ -915,7 +942,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you report information about how you recruited (e.g., crowdsourcing platform, students), collected consent from, and paid the participants? If applicable, did you discuss if the payment was adequate and participation free of coercion? (except the case where all annotations were provided by the authors of the submission)",
-        "order": 62
+        "order": 64
     },
     "D2_elaboration": {
         "value": {
@@ -926,7 +953,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 63
+        "order": 65
     },
     "D3_data_consent": {
         "value": {
@@ -941,7 +968,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you discuss whether and how consent was obtained from people whose data you're using/curating? (except the case where all annotations were provided by the authors of the submission)",
-        "order": 64
+        "order": 66
     },
     "D3_elaboration": {
         "value": {
@@ -952,7 +979,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 65
+        "order": 67
     },
     "D4_ethics_review_board_approval": {
         "value": {
@@ -967,7 +994,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Was the data collection protocol approved (or determined exempt) by an ethics review board in the relevant institutional framework?",
-        "order": 66
+        "order": 68
     },
     "D4_elaboration": {
         "value": {
@@ -978,7 +1005,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 67
+        "order": 69
     },
     "D5_annotator_population": {
         "value": {
@@ -993,7 +1020,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you report the relevant demographic and geographic characteristics of the annotator population that is the source of the data? (except the case where all annotations were provided by the authors of the submission)",
-        "order": 68
+        "order": 70
     },
     "D5_elaboration": {
         "value": {
@@ -1004,7 +1031,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 69
+        "order": 71
     },    
     "E_substantive_ai_assistance_in_research_or_writing": {
         "value": {
@@ -1018,7 +1045,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you use AI assistants (e.g., ChatGPT, Copilot) in your research (except as a research object), coding (beyond IDE autocomplete), or writing (beyond grammar or spell-checking)?",
-        "order": 70
+        "order": 72
     },
     "E1_information_about_substantive_ai_assistance": {
         "value": {
@@ -1033,7 +1060,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "If you used any AI assistants for any substantive assistance in writing (beyond grammar or spell-checking), coding (beyond IDE autocomplete), or literature search, did you include information about your use? This question does NOT apply to LLMs used as research objects.",
-        "order": 71
+        "order": 73
     },
     "E1_elaboration": {
         "value": {
@@ -1044,7 +1071,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number, or include your elaboration directly in the checklist response. For no, justify why not.",
-        "order": 72
+        "order": 74
     }    
 }
  
