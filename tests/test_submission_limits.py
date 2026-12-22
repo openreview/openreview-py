@@ -317,7 +317,7 @@ class TestSubmissionLimits():
 
         assert url.startswith('/pdf/')
 
-    def test_upload_file_helper_reuses_upload_per_user_invitation_and_field(self, helpers):
+    def test_upload_file_helper_reuses_upload_per_user(self, helpers):
         helpers.create_user('hvreuse@hvtest.cc', 'HVReuse', 'One')
         helpers.create_user('hvreusetwo@hvtest.cc', 'HVReuse', 'Two')
         first_client = OpenReviewClient(username='hvreuse@hvtest.cc', password=helpers.strong_password)
