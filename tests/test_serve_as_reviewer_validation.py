@@ -141,7 +141,7 @@ class TestServeAsReviewerValidation():
         assert 'serve_as_reviewer' in submission_inv.edit['note']['content']
         assert submission_inv.edit['note']['content']['serve_as_reviewer']['value']['param']['enum'] == ['${3/authors/value/*/username}']
 
-    def _submission_content(self, serve_as_reviewer):
+    def _submission_content(self, serve_as_reviewer, pdf_url):
         '''Full submission content with a given serve_as_reviewer value. The authors
         are always included because the enum reference resolves against the posted
         edit, not the merged note -- omitting authors would leave the reference
@@ -164,7 +164,7 @@ class TestServeAsReviewerValidation():
                 ]
             },
             'keywords': { 'value': ['serve', 'as', 'reviewer'] },
-            'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+            'pdf': { 'value': pdf_url },
             'serve_as_reviewer': { 'value': serve_as_reviewer },
             'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
             'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
@@ -178,6 +178,7 @@ class TestServeAsReviewerValidation():
         '''
 
         test_client = openreview.api.OpenReviewClient(token=test_client.token)
+        pdf_url = helpers.upload_file(test_client, 'sarc.cc/2026/Conference/-/Submission', 'pdf')
 
         # both authors -> valid subset
         edit = test_client.post_note_edit(
@@ -185,7 +186,7 @@ class TestServeAsReviewerValidation():
             signatures=['~SomeFirstName_User1'],
             note=openreview.api.Note(
                 license='CC BY 4.0',
-                content=self._submission_content(['~SomeFirstName_User1', '~AuthorOne_SARC1'])
+                content=self._submission_content(['~SomeFirstName_User1', '~AuthorOne_SARC1'], pdf_url)
             )
         )
 
@@ -203,7 +204,7 @@ class TestServeAsReviewerValidation():
             note=openreview.api.Note(
                 id=submission.id,
                 license='CC BY 4.0',
-                content=self._submission_content(['~AuthorOne_SARC1', '~SomeFirstName_User1'])
+                content=self._submission_content(['~AuthorOne_SARC1', '~SomeFirstName_User1'], pdf_url)
             )
         )
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
@@ -217,7 +218,7 @@ class TestServeAsReviewerValidation():
             note=openreview.api.Note(
                 id=submission.id,
                 license='CC BY 4.0',
-                content=self._submission_content(['~AuthorOne_SARC1'])
+                content=self._submission_content(['~AuthorOne_SARC1'], pdf_url)
             )
         )
         helpers.await_queue_edit(openreview_client, edit_id=edit['id'])
@@ -235,6 +236,7 @@ class TestServeAsReviewerValidation():
         '''
 
         test_client = openreview.api.OpenReviewClient(token=test_client.token)
+        pdf_url = helpers.upload_file(test_client, 'sarc.cc/2026/Conference/-/Submission', 'pdf')
 
         with pytest.raises(openreview.OpenReviewException) as openReviewError:
             test_client.post_note_edit(
@@ -260,7 +262,7 @@ class TestServeAsReviewerValidation():
                             ]
                         },
                         'keywords': { 'value': ['serve', 'as', 'reviewer'] },
-                        'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+                        'pdf': { 'value': pdf_url },
                         # ~ProgramChair_SARC1 is NOT one of the authors above, so this
                         # list is not a subset of authors/username
                         'serve_as_reviewer': { 'value': ['~AuthorOne_SARC1', '~ProgramChair_SARC1'] },

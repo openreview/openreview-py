@@ -117,7 +117,7 @@ class TestMatching():
                     'abstract': { 'value': 'This is an abstract' },
                     'authors': { 'value': ['Celeste MartinezG', 'Author A']},
                     'authorids': { 'value': ['~Celeste_MartinezG1', '~Author_A1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(author_client, f'{venue.id}/-/Submission', 'pdf') },
                     'keywords': {'value': ['aa'] }
                 }
             ))
@@ -134,7 +134,7 @@ class TestMatching():
                     'abstract': { 'value': 'This is an abstract' },
                     'authors': { 'value': ['Celeste Martinez', 'Author B']},
                     'authorids': { 'value': ['~Celeste_MartinezG1', '~Author_B1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(author_client, f'{venue.id}/-/Submission', 'pdf') },
                     'keywords': {'value': ['aa'] }
                 }
             ))
@@ -151,7 +151,7 @@ class TestMatching():
                     'abstract': { 'value': 'This is an abstract' },
                     'authors': { 'value': ['Celeste Martinez', 'Author C', 'PC author']},
                     'authorids': { 'value': ['~Celeste_MartinezG1', '~Author_C1', '~PC_Author1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(author_client, f'{venue.id}/-/Submission', 'pdf') },
                     'keywords': {'value': ['aa'] }
                 }
             ))

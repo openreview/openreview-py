@@ -198,7 +198,7 @@ class TestJournalActiveProfiles():
                     'abstract': { 'value': 'We propose a method for detecting active profiles in large-scale networks.' },
                     'authors': { 'value': ['Jonas Author', 'Rosa Author']},
                     'authorids': { 'value': ['~Jonas_Author1', '~Rosa_Author1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(jonas_client, 'JAPR/-/Submission', 'pdf') },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -233,7 +233,7 @@ class TestJournalActiveProfiles():
                     'abstract': { 'value': 'A novel approach to clustering user profiles using graph neural networks.' },
                     'authors': { 'value': ['Jonas Author']},
                     'authorids': { 'value': ['~Jonas_Author1']},
-                    'pdf': {'value': '/pdf/' + 'q' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(jonas_client, 'JAPR/-/Submission', 'pdf') },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -262,7 +262,7 @@ class TestJournalActiveProfiles():
                         'abstract': { 'value': 'We study temporal patterns in user profile activity across social platforms.' },
                         'authors': { 'value': ['Jonas Author', 'Grace Author']},
                         'authorids': { 'value': ['~Jonas_Author1', '~Grace_Author1']},
-                        'pdf': {'value': '/pdf/' + 'r' * 40 +'.pdf' },
+                        'pdf': {'value': helpers.upload_file(jonas_client, 'JAPR/-/Submission', 'pdf') },
                         'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                         'human_subjects_reporting': { 'value': 'Not applicable'},
                         'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'}
@@ -362,7 +362,7 @@ class TestJournalActiveProfiles():
                     'abstract': { 'value': 'A novel approach to clustering user profiles using graph neural networks.' },
                     'authors': { 'value': ['Jonas Author', 'Grace Author']},
                     'authorids': { 'value': ['~Jonas_Author1', '~Grace_Author1']},
-                    'pdf': {'value': '/pdf/' + 'q' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(jonas_client, 'JAPR/-/Submission', 'pdf') },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -385,7 +385,7 @@ class TestJournalActiveProfiles():
                         'abstract': { 'value': 'We study temporal patterns in user profile activity across social platforms.' },
                         'authors': { 'value': ['Jonas Author', 'Grace Author', 'Rosa Author']},
                         'authorids': { 'value': ['~Jonas_Author1', '~Grace_Author1', '~Rosa_Author1']},
-                        'pdf': {'value': '/pdf/' + 'r' * 40 +'.pdf' },
+                        'pdf': {'value': helpers.upload_file(jonas_client, 'JAPR/-/Submission', 'pdf') },
                         'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                         'human_subjects_reporting': { 'value': 'Not applicable'},
                         'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'}

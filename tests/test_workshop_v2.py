@@ -252,7 +252,7 @@ class TestWorkshopV2():
                     'authorids': { 'value': ['~SomeFirstName_User1', 'peter@mail.com', 'andrew@' + domains[i % 10]] },
                     'authors': { 'value': ['SomeFirstName User', 'Peter SomeLastName', 'Andrew Mc'] },
                     'keywords': { 'value': ['machine learning', 'nlp'] },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'PRL/2023/ICAPS/-/Submission', 'pdf') },
                 }
             )
             
@@ -301,7 +301,7 @@ class TestWorkshopV2():
                 'authorids': { 'value': ['~SomeFirstName_User1', 'peter@mail.com', 'andrew@' + 'umass.edu'] },
                 'authors': { 'value': ['SomeFirstName User', 'Peter SomeLastName', 'Andrew Mc'] },
                 'keywords': { 'value': ['machine learning', 'nlp'] },
-                'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                'pdf': {'value': helpers.upload_file(test_client, 'PRL/2023/ICAPS/-/Submission', 'pdf') },
             }
         )
         

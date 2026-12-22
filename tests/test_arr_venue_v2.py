@@ -762,7 +762,7 @@ class TestARRVenueV2():
                 'authorids': { 'value': ['~SomeFirstName_User1', 'peter@mail.com', 'andrew@meta.com']},
                 'authors': { 'value': ['SomeFirstName User', 'Peter SomeLastName', 'Andrew Mc'] },
                 'TLDR': { 'value': 'This is a tldr '},
-                'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                'pdf': {'value': helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/June/-/Submission', 'pdf') },
                 'paper_type': { 'value': 'Short' },
                 'research_area': { 'value': 'NLP and Code Models' },
                 'research_area_keywords': { 'value': 'A keyword' },
@@ -770,8 +770,8 @@ class TestARRVenueV2():
                 'other_languages': { 'value': 'Klingon' },
                 'reassignment_request_area_chair': { 'value': 'This is not a resubmission' },
                 'reassignment_request_reviewers': { 'value': 'This is not a resubmission' },
-                'software': {'value': '/pdf/' + 'p' * 40 +'.zip' },
-                'data': {'value': '/pdf/' + 'p' * 40 +'.zip' },
+                'software': {'value': helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/June/-/Submission', 'software', 'zip') },
+                'data': {'value': helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/June/-/Submission', 'data', 'zip') },
                 'preprint': { 'value': 'no'},
                 'preprint_status': { 'value': 'There is no non-anonymous preprint and we do not intend to release one. (this option is binding)'},
                 'existing_preprints': { 'value': 'existing_preprints' },
@@ -1573,7 +1573,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
             'authorids': { 'value': ['~SomeFirstName_User1', 'peter@mail.com', 'andrew@meta.com']},
             'authors': { 'value': ['SomeFirstName User', 'Peter SomeLastName', 'Andrew Mc'] },
             'TLDR': { 'value': 'This is a tldr '},
-            'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+            'pdf': {'value': helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/June/-/Submission', 'pdf') },
             'paper_type': { 'value': 'Short' },
             'research_area': { 'value': 'NLP and Code Models' },
             'research_area_keywords': { 'value': 'A keyword' },
@@ -1581,8 +1581,8 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
             'languages_studied': { 'value': ['English'] },
             'reassignment_request_area_chair': { 'value': 'This is not a resubmission' },
             'reassignment_request_reviewers': { 'value': 'This is not a resubmission' },
-            'software': {'value': '/pdf/' + 'p' * 40 +'.zip' },
-            'data': {'value': '/pdf/' + 'p' * 40 +'.zip' },
+            'software': {'value': helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/June/-/Submission', 'software', 'zip') },
+            'data': {'value': helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/June/-/Submission', 'data', 'zip') },
             'preprint': { 'value': 'no'},
             'preprint_status': { 'value': 'There is no non-anonymous preprint and we do not intend to release one. (this option is binding)'},
             'existing_preprints': { 'value': 'existing_preprints' },
@@ -1594,6 +1594,13 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
             'consent_to_share_submission_details': { 'value': 'On behalf of all authors, we agree to the terms above to share our submission details.' },
             "author_submission_checklist": { 'value': 'yes' },
             "Association_for_Computational_Linguistics_-_Blind_Submission_License_Agreement": { 'value': "On behalf of all authors, I do not agree" }
+        }
+
+        august_note_content = {
+            **generic_note_content,
+            'pdf': {'value': helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/August/-/Submission', 'pdf') },
+            'software': {'value': helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/August/-/Submission', 'software', 'zip') },
+            'data': {'value': helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/August/-/Submission', 'data', 'zip') },
         }
 
         now = datetime.datetime.now()
@@ -1664,7 +1671,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                     signatures=['~SomeFirstName_User1'],
                     note=openreview.api.Note(
                     content = {
-                        **generic_note_content,
+                        **august_note_content,
                         'previous_URL': { 'value': f"https://openreview.net//forum?id={allowed_note['note']['id']}" },
                         'reassignment_request_area_chair': {'value': 'No, I want the same area chair from our previous submission (subject to their availability).' },
                         'reassignment_request_reviewers': { 'value': 'Yes, I want a different set of reviewers' },
@@ -1677,7 +1684,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                     signatures=['~SomeFirstName_User1'],
                     note=openreview.api.Note(
                     content = {
-                        **generic_note_content,
+                        **august_note_content,
                         'previous_URL': { 'value': 'https://openreview.net/pdf?id=1234' },
                         'reassignment_request_area_chair': {'value': 'No, I want the same area chair from our previous submission (subject to their availability).' },
                         'reassignment_request_reviewers': { 'value': 'Yes, I want a different set of reviewers' },
@@ -1690,7 +1697,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                     signatures=['~SomeFirstName_User1'],
                     note=openreview.api.Note(
                     content = {
-                        **generic_note_content,
+                        **august_note_content,
                         'previous_URL': { 'value': 'https://openreview.net/forum?id=1234&replyto=4567' },
                         'reassignment_request_area_chair': {'value': 'No, I want the same area chair from our previous submission (subject to their availability).' },
                         'reassignment_request_reviewers': { 'value': 'Yes, I want a different set of reviewers' },
@@ -1703,7 +1710,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                     signatures=['~SomeFirstName_User1'],
                     note=openreview.api.Note(
                     content = {
-                        **generic_note_content,
+                        **august_note_content,
                         'previous_URL': { 'value': f'https://openreview.net/forum?id=1234&referrer=[Author%20Console](/group?id=aclweb.org/ACL/ARR/2023/June)' },
                         'reassignment_request_area_chair': {'value': 'No, I want the same area chair from our previous submission (subject to their availability).' },
                         'reassignment_request_reviewers': { 'value': 'Yes, I want a different set of reviewers' },
@@ -1717,7 +1724,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                     signatures=['~SomeFirstName_User1'],
                     note=openreview.api.Note(
                     content = {
-                        **generic_note_content,
+                        **august_note_content,
                         'previous_URL': { 'value': f'https://openreview.net/forum?id={allowed_note["note"]["id"]}, https://openreview.net/forum?id=1234' },
                         'reassignment_request_area_chair': {'value': 'No, I want the same area chair from our previous submission (subject to their availability).' },
                         'reassignment_request_reviewers': { 'value': 'Yes, I want a different set of reviewers' },
@@ -1731,7 +1738,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                     signatures=['~SomeFirstName_User1'],
                     note=openreview.api.Note(
                     content = {
-                        **generic_note_content,
+                        **august_note_content,
                         'previous_URL': { 'value': f'https://openreview.net/forum?id={allowed_note["note"]["id"]} AND https://openreview.net/forum?id=1234' },
                         'reassignment_request_area_chair': {'value': 'No, I want the same area chair from our previous submission (subject to their availability).' },
                         'reassignment_request_reviewers': { 'value': 'Yes, I want a different set of reviewers' },
@@ -1745,7 +1752,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                     signatures=['~SomeFirstName_User1'],
                     note=openreview.api.Note(
                     content = {
-                        **generic_note_content,
+                        **august_note_content,
                         'previous_URL': { 'value': f'https://openreview.net/forum?id={allowed_note["note"]["id"]} and https://openreview.net/forum?id=1234' },
                         'reassignment_request_area_chair': {'value': 'No, I want the same area chair from our previous submission (subject to their availability).' },
                         'reassignment_request_reviewers': { 'value': 'Yes, I want a different set of reviewers' },
@@ -1759,7 +1766,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                 signatures=['~SomeFirstName_User1'],
                 note=openreview.api.Note(
                 content = {
-                    **generic_note_content,
+                    **august_note_content,
                     'previous_URL': { 'value': 'https://arxiv.org/abs/1234.56789' },
                     'reassignment_request_area_chair': {'value': 'No, I want the same area chair from our previous submission (subject to their availability).' },
                     'reassignment_request_reviewers': { 'value': 'Yes, I want a different set of reviewers' },
@@ -1774,7 +1781,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                 signatures=['~SomeFirstName_User1'],
                 note=openreview.api.Note(
                 content = {
-                    **generic_note_content,
+                    **august_note_content,
                     'reassignment_request_area_chair': {'value': 'No, I want the same area chair from our previous submission (subject to their availability).' },
                     'reassignment_request_reviewers': { 'value': 'Yes, I want a different set of reviewers' },
                     'justification_for_not_keeping_action_editor_or_reviewers': { 'value': 'We would like to keep the same reviewers and area chair because they are experts in the field and have provided valuable feedback on our previous submission.' },
@@ -1788,7 +1795,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                 signatures=['~SomeFirstName_User1'],
                 note=openreview.api.Note(
                 content = {
-                    **generic_note_content,
+                    **august_note_content,
                     'reassignment_request_reviewers': { 'value': 'Yes, I want a different set of reviewers' },
                     'justification_for_not_keeping_action_editor_or_reviewers': { 'value': 'We would like to keep the same reviewers and area chair because they are experts in the field and have provided valuable feedback on our previous submission.' },
                 }
@@ -1801,7 +1808,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                 signatures=['~SomeFirstName_User1'],
                 note=openreview.api.Note(
                 content = {
-                    **generic_note_content,
+                    **august_note_content,
                     'reassignment_request_area_chair': {'value': 'No, I want the same area chair from our previous submission (subject to their availability).' },
                     'justification_for_not_keeping_action_editor_or_reviewers': { 'value': 'We would like to keep the same reviewers and area chair because they are experts in the field and have provided valuable feedback on our previous submission.' },
                 }
@@ -1814,7 +1821,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                 signatures=['~SomeFirstName_User1'],
                 note=openreview.api.Note(
                 content = {
-                    **generic_note_content,
+                    **august_note_content,
                     'previous_URL': { 'value': f"https://openreview.net/forum?id={allowed_note['note']['id']}" },
                     'justification_for_not_keeping_action_editor_or_reviewers': { 'value': 'We would like to keep the same reviewers and area chair because they are experts in the field and have provided valuable feedback on our previous submission.' },
                 }
@@ -1827,7 +1834,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                 signatures=['~SomeFirstName_User1'],
                 note=openreview.api.Note(
                 content = {
-                    **generic_note_content,
+                    **august_note_content,
                     'previous_URL': { 'value': f"https://openreview.net/forum?id={allowed_note['note']['id']}" },
                     'reassignment_request_reviewers': { 'value': 'Yes, I want a different set of reviewers' },
                     'justification_for_not_keeping_action_editor_or_reviewers': { 'value': 'We would like to keep the same reviewers and area chair because they are experts in the field and have provided valuable feedback on our previous submission.' },
@@ -1841,7 +1848,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                 signatures=['~SomeFirstName_User1'],
                 note=openreview.api.Note(
                 content = {
-                    **generic_note_content,
+                    **august_note_content,
                     'previous_URL': { 'value': f"https://openreview.net/forum?id={allowed_note['note']['id']}" },
                     'reassignment_request_area_chair': {'value': 'No, I want the same area chair from our previous submission (subject to their availability).' },
                     'justification_for_not_keeping_action_editor_or_reviewers': { 'value': 'We would like to keep the same reviewers and area chair because they are experts in the field and have provided valuable feedback on our previous submission.' },
@@ -1855,7 +1862,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
             'authorids': { 'value': ['~SomeFirstName_User1', 'peter@mail.com', 'andrew@meta.com']},
             'authors': { 'value': ['SomeFirstName User', 'Peter SomeLastName', 'Andrew Mc'] },
             'TLDR': { 'value': 'This is a tldr '},
-            'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+            'pdf': {'value': helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/June/-/Submission', 'pdf') },
             'paper_type': { 'value': 'Short' },
             'research_area': { 'value': 'NLP and Code Models' },
             'research_area_keywords': { 'value': 'A keyword' },
@@ -1863,8 +1870,8 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
             'languages_studied': { 'value': ['English'] },
             'reassignment_request_area_chair': { 'value': 'This is not a resubmission' },
             'reassignment_request_reviewers': { 'value': 'This is not a resubmission' },
-            'software': {'value': '/pdf/' + 'p' * 40 +'.zip' },
-            'data': {'value': '/pdf/' + 'p' * 40 +'.zip' },
+            'software': {'value': helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/June/-/Submission', 'software', 'zip') },
+            'data': {'value': helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/June/-/Submission', 'data', 'zip') },
             'preprint': { 'value': 'yes'},
             'preprint_status': { 'value': 'There is no non-anonymous preprint and we do not intend to release one. (this option is binding)'},
             'existing_preprints': { 'value': 'existing_preprints' },
@@ -2517,6 +2524,15 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
 
     def test_submissions(self, client, openreview_client, helpers, test_client):
 
+        def _august_files(client):
+            invitation = 'aclweb.org/ACL/ARR/2023/August/-/Submission'
+            return {
+                'pdf': {'value': helpers.upload_file(client, invitation, 'pdf') },
+                'explanation_of_revisions_PDF': {'value': helpers.upload_file(client, invitation, 'explanation_of_revisions_PDF') },
+                'software': {'value': helpers.upload_file(client, invitation, 'software', 'zip') },
+                'data': {'value': helpers.upload_file(client, invitation, 'data', 'zip') },
+            }
+
         def _generate_valid_content(i, domains, submission):
             content =  {
                 'title': { 'value': 'Paper title ' + str(i) },
@@ -2627,7 +2643,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
         # Reject: previous URL pointing to a submission the submitter is not an author of
         not_author_client = openreview.api.OpenReviewClient(username='reviewer3@aclrollingreview.com', password=helpers.strong_password)
         not_author_note = openreview.api.Note(
-            content = _generate_valid_content(102, domains, june_submission)
+            content = { **_generate_valid_content(102, domains, june_submission), **_august_files(not_author_client) }
         )
         not_author_note.content['authors']['value'] = ['Reviewer ARRThree']
         not_author_note.content['authorids']['value'] = ['~Reviewer_ARRThree1']
@@ -2654,7 +2670,7 @@ Authors: SomeFirstName User, Peter SomeLastName, Andrew Mc, SAC ARROne
 Abstract: This is an abstract 1''' in messages[0]['content']['text']
 
         # Try additional submission posting with August paper
-        note = openreview.api.Note(content = _generate_valid_content(0, domains, june_submission))
+        note = openreview.api.Note(content = { **_generate_valid_content(0, domains, june_submission), **_august_files(test_client) })
         with pytest.raises(openreview.OpenReviewException, match=r'The provided URL points to a submission in the current cycle. Please provide a link to a previous ARR submission.'):
             note.content['previous_URL']['value'] = f'https://openreview.net/forum?id={submissions[0].id}'
             test_client.post_note_edit(invitation='aclweb.org/ACL/ARR/2023/August/-/Submission',
@@ -3294,10 +3310,10 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
             "reassignment_request_area_chair": { "value": "No, I want the same area chair from our previous submission (subject to their availability)." },
             "reassignment_request_reviewers": { "value": "Yes, I want a different set of reviewers" },
             "previous_URL": { "value": f"https://openreview.net/forum?id={june_submission.id}" },
-            "explanation_of_revisions_PDF": { "value": "/pdf/pppppppppppppppppppppppppppppppppppppppp.pdf" },
+            "explanation_of_revisions_PDF": { "value": helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/August/Submission1/-/Submission_Metadata_Revision', 'explanation_of_revisions_PDF') },
             "justification_for_not_keeping_action_editor_or_reviewers": { "value": "We would like to keep the same reviewers and area chair because they are experts in the field and have provided valuable feedback on our previous submission." },
-            "software": { "value": "/pdf/pppppppppppppppppppppppppppppppppppppppp.zip" },
-            "data": { "value": "/pdf/pppppppppppppppppppppppppppppppppppppppp.zip" },
+            "software": { "value": helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/August/Submission1/-/Submission_Metadata_Revision', 'software', 'zip') },
+            "data": { "value": helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/August/Submission1/-/Submission_Metadata_Revision', 'data', 'zip') },
             "preprint": { "value": "no" },
             "preprint_status": { "value": "There is no non-anonymous preprint and we do not intend to release one. (this option is binding)" },
             "existing_preprints": { "value": "existing_preprints" },
@@ -3338,7 +3354,7 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
                 note=openreview.api.Note(
                     content={
                         **current_content,
-                        'pdf': {'value': '/pdf/' + 'p' * 40 + '.pdf'}
+                        'pdf': {'value': helpers.upload_file(test_client, 'aclweb.org/ACL/ARR/2023/August/-/Submission', 'pdf')}
                     }
                 )
             )
@@ -7897,7 +7913,7 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
                         'value': {
                         'param': {
                             'type': 'string',
-                            'regex': 'https:\/\/openreview\.net\/forum\?id=.*',
+                            'regex': r'https:\/\/openreview\.net\/forum\?id=.*',
                             'mismatchError': 'must be a valid link to an OpenReview submission: https://openreview.net/forum?id=...'
                         }
                     },

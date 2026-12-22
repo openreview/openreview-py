@@ -410,7 +410,7 @@ program_committee4@yahoo.com, Program Committee AAAIFour
                     'authors': { 'value': ['SomeFirstName User', 'Peter SomeLastName', 'Andrew Mc'] },
                     'primary_keyword': { 'value': keywords[i % 3] },
                     'secondary_keywords': { 'value': [keywords[i % 3]] },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'AAAI.org/2025/Conference/-/Submission', 'pdf') },
                     'iThenticate_agreement': { 'value': 'Yes, I agree to iThenticate\'s EULA agreement version: v2beta' },
                 }
             )

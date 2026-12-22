@@ -1,4 +1,5 @@
 import openreview
+import os
 import pytest
 import inspect
 import sys
@@ -15,8 +16,18 @@ from selenium.common.exceptions import TimeoutException
 from selenium.common.exceptions import UnexpectedAlertPresentException
 from urllib.parse import urlparse, parse_qs
 
+## Cloudflare's always-passing Turnstile test token, accepted by the API's CI Turnstile secret:
+## https://developers.cloudflare.com/turnstile/reference/testing/
+ALWAYS_PASSING_TURNSTILE_TOKEN = '1x00000000000000000000AA'
+
+UPLOAD_FIXTURES = {
+    'pdf': os.path.join(os.path.dirname(__file__), 'data/paper.pdf'),
+    'zip': os.path.join(os.path.dirname(__file__), 'data/paper.pdf.zip'),
+}
+
 class Helpers:
     strong_password = 'Or$3cur3P@ssw0rd'
+    uploaded_files = {}
 
     ## Epoch milliseconds, UTC, matching what the API expects at registration. Anybody under 18 is
     ## flagged a minor and always routed to moderation, so the default has to be clearly an adult.
@@ -94,6 +105,31 @@ class Helpers:
     @staticmethod
     def get_user(email):
         return openreview.api.OpenReviewClient(baseurl = 'http://localhost:3001', username = email, password = Helpers.strong_password)
+
+    @staticmethod
+    def upload_file(client, invitation, field, extension='pdf'):
+        key = (client.profile.id, invitation, field, extension)
+        if key not in Helpers.uploaded_files:
+            Helpers.uploaded_files[key] = Helpers._upload_fixture(client, invitation, field, extension)
+        return Helpers.uploaded_files[key]
+
+    @staticmethod
+    def _upload_fixture(client, invitation, field, extension):
+        file_path = UPLOAD_FIXTURES[extension]
+        try:
+            return client.put_attachment(file_path, invitation, field)
+        except openreview.OpenReviewException as e:
+            if 'Human verification required' not in str(e):
+                raise
+        with open(file_path, 'rb') as f:
+            response = client.session.put(client.baseurl + '/attachment', files=(
+                ('invitationId', (None, invitation)),
+                ('name', (None, field)),
+                ('file', (file_path, f))
+            ), headers={ **client.headers, 'cf-turnstile-token': ALWAYS_PASSING_TURNSTILE_TOKEN })
+        if not response.ok:
+            raise openreview.OpenReviewException(response.json())
+        return response.json()['url']
 
     @staticmethod
     def await_queue(super_client=None, queue_names=None):

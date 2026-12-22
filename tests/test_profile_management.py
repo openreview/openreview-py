@@ -3694,7 +3694,7 @@ The OpenReview Team.
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Paul Alternate Last']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Paul_Alternate_Last1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(paul_client, 'CABJ/-/Submission', 'pdf') },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'}
                 }
@@ -3720,7 +3720,7 @@ The OpenReview Team.
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Paul Alternate Last']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Paul_Alternate_Last1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(paul_client, 'CABJ/-/Submission', 'pdf') },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'}
                 }
@@ -3800,7 +3800,7 @@ note={}
                     'authors': { 'value': ['SomeFirstName User', 'Paul Alternate Last', 'Ana Alternate Last']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Paul_Alternate_Last1', '~Ana_Alternate_Last1']},
                     'keywords': { 'value': ['data', 'mining']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' }
+                    'pdf': {'value': helpers.upload_file(test_client, 'ACMM.org/2023/Conference/-/Submission', 'pdf') }
                 }
             ))
         
@@ -4091,7 +4091,7 @@ The OpenReview Team.
                         ]
                     },
                     'keywords': { 'value': ['name', 'removal'] },
-                    'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+                    'pdf': { 'value': helpers.upload_file(marie_client, 'UNAME.org/2026/Conference/-/Submission', 'pdf') },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' }
                 }
@@ -4289,7 +4289,7 @@ The OpenReview Team.
                         ]
                     },
                     'keywords': { 'value': ['email', 'replacement'] },
-                    'pdf': { 'value': '/pdf/' + 'q' * 40 + '.pdf' },
+                    'pdf': { 'value': helpers.upload_file(marie_client, 'UNAME.org/2026/Conference/-/Submission', 'pdf') },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' }
                 }
@@ -4505,7 +4505,7 @@ The OpenReview Team.
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Mara Last']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Mara_Last1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(mara_client_v2, 'CABJ/-/Submission', 'pdf') },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'}
                 }
@@ -4891,7 +4891,7 @@ The OpenReview Team.
                     'authors': { 'value': ['SomeFirstName User', 'Paul Last', 'Harold Last']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Paul_Last1', 'alternate_harold@profile.org']},
                     'keywords': { 'value': ['data', 'mining']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' }                    
+                    'pdf': {'value': helpers.upload_file(harold_client_v2, 'ACMM.org/2023/Conference/-/Submission', 'pdf') }                    
                 }
             ))
         
@@ -5190,7 +5190,7 @@ The OpenReview Team.
                     'authorids': { 'value': ['~Clara_Last1', 'test@mail.com'] },
                     'keywords': { 'value': ['data', 'mining']},
                     'TLDR': { 'value': 'TL;DR'},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(clara_client, 'openreview.net/Anonymous_Preprint/-/Submission', 'pdf') },
                     'abstract': { 'value': 'Paper abstract' },
                 },
                 license = 'CC BY-SA 4.0'   

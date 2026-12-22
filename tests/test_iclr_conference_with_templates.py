@@ -417,7 +417,7 @@ For more details, please check the following links:
                         ]
                     },
                     'keywords': { 'value': ['machine learning', 'nlp'] },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'ICLR.cc/2026/Conference/-/Submission', 'pdf') },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
                     'reciprocal_reviewing': { 'value': ['~SomeFirstName_User1'] }
@@ -465,7 +465,7 @@ For more details, please check the following links:
                             ]
                         },
                         'keywords': { 'value': ['machine learning', 'nlp'] },
-                        'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                        'pdf': {'value': helpers.upload_file(test_client, 'ICLR.cc/2026/Conference/-/Submission', 'pdf') },
                         'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                         'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
                         'reciprocal_reviewing': { 'value': ['~ProgramChair_ICLROne1'] }
@@ -2939,18 +2939,19 @@ note={under review}
         assert invitation.edit['readers'] == ['everyone']
 
         # author uploads a new PDF
+        revised_pdf = helpers.upload_file(test_client, 'ICLR.cc/2026/Conference/Submission1/-/Rebuttal_Revision', 'pdf')
         revision_edit = test_client.post_note_edit(
             invitation='ICLR.cc/2026/Conference/Submission1/-/Rebuttal_Revision',
             signatures=['ICLR.cc/2026/Conference/Submission1/Authors'],
             note=openreview.api.Note(
                 content={
-                    'pdf': { 'value': '/pdf/' + 'q' * 40 +'.pdf' }
+                    'pdf': { 'value': revised_pdf }
                 }
             ))
         helpers.await_queue_edit(openreview_client, edit_id=revision_edit['id'])
 
         submission = openreview_client.get_notes(invitation='ICLR.cc/2026/Conference/-/Submission', sort='number:asc')[0]
-        assert submission.content['pdf']['value'] == '/pdf/' + 'q' * 40 +'.pdf'
+        assert submission.content['pdf']['value'] == revised_pdf
 
         # a reviewer can see the revision to compare the different versions
         reviewer_client = openreview.api.OpenReviewClient(username='reviewer_one@iclr.cc', password=helpers.strong_password)

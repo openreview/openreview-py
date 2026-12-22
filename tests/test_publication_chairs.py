@@ -236,7 +236,7 @@ class TestPublicationChairs():
                         ]
                     },
                     'keywords': { 'value': ['publication', 'camera ready'] },
-                    'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+                    'pdf': { 'value': helpers.upload_file(author_client, f'{venue_id}/-/Submission', 'pdf') },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' }
                 }
