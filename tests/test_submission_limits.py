@@ -316,6 +316,7 @@ class TestSubmissionLimits():
         url = helpers.upload_file(author_client, 'HVTest.cc/2025/Conference/-/Submission', 'pdf')
 
         assert url.startswith('/pdf/')
+        assert 'cf-turnstile-token' not in author_client.headers
 
     def test_upload_file_helper_reuses_upload_per_user(self, helpers):
         helpers.create_user('hvreuse@hvtest.cc', 'HVReuse', 'One')
