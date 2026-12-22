@@ -3077,7 +3077,7 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
             'aclweb.org/ACL/ARR/2023/August/Submission2/Authors'
         ]
         assert submissions[1].content['preprint']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission2/Authors']
-        assert submissions[1].content['existing_preprints']['readers'] == public_field_readers[2]
+        assert submissions[1].content['existing_preprints']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission2/Authors']
         assert submissions[1].content['preferred_venue']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission2/Authors']
         assert submissions[1].content['visa_needs']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission2/Authors']
         assert submissions[1].content['country_of_origin']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission2/Authors']
@@ -3150,7 +3150,7 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
             'aclweb.org/ACL/ARR/2023/August',
             f"aclweb.org/ACL/ARR/2023/August/Submission4/Authors"
         ]
-        assert submissions[3].content['justification_for_author_changes']['readers'] == public_field_readers[4]
+        assert submissions[3].content['justification_for_author_changes']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission4/Authors']
         assert submissions[3].content['preprint_status']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission4/Authors']
         assert submissions[3].content['preferred_venue']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission4/Authors']
 
@@ -3168,7 +3168,7 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
             'aclweb.org/ACL/ARR/2023/August', 
             'aclweb.org/ACL/ARR/2023/August/Submission6/Authors'
         ]
-        assert submissions[5].content['justification_for_author_changes']['readers'] == public_field_readers[6]
+        assert submissions[5].content['justification_for_author_changes']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission6/Authors']
         assert submissions[5].content['preprint_status']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission6/Authors']
         assert submissions[5].content['preferred_venue']['readers'] == ['aclweb.org/ACL/ARR/2023/August', 'aclweb.org/ACL/ARR/2023/August/Submission6/Authors']
 
