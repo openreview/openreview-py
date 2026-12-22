@@ -487,7 +487,7 @@ class TestCVPRConferenceWithTemplates():
                     'institutions': [{ 'domain': 'cvpr.cc', 'country': 'US', 'name': 'cvpr.cc' }]
                 })
 
-            # submission 2 has the OpenReview paper as its PDF, so the LLM chat can be tried on it
+            # submission 2 has the OpenReview paper as its PDF, which the stored-PDF and LLM chat assertions compare against
             if i == 2:
                 note.content['pdf']['value'] = helpers.put_attachment(test_client, os.path.join(os.path.dirname(__file__), 'data/openreview.pdf'), 'thecvf.com/CVPR/2027/Conference/-/Submission', 'pdf')
 
