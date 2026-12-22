@@ -489,7 +489,7 @@ class TestCVPRConferenceWithTemplates():
 
             # submission 2 has the OpenReview paper as its PDF, so the LLM chat can be tried on it
             if i == 2:
-                note.content['pdf']['value'] = test_client.put_attachment(os.path.join(os.path.dirname(__file__), 'data/openreview.pdf'), 'thecvf.com/CVPR/2027/Conference/-/Submission', 'pdf')
+                note.content['pdf']['value'] = helpers.put_attachment(test_client, os.path.join(os.path.dirname(__file__), 'data/openreview.pdf'), 'thecvf.com/CVPR/2027/Conference/-/Submission', 'pdf')
 
             test_client.post_note_edit(invitation='thecvf.com/CVPR/2027/Conference/-/Submission',
                 signatures=['~SomeFirstName_User1'],

@@ -110,12 +110,11 @@ class Helpers:
     def upload_file(client, invitation, field, extension='pdf'):
         key = (client.profile.id, invitation, field, extension)
         if key not in Helpers.uploaded_files:
-            Helpers.uploaded_files[key] = Helpers._upload_fixture(client, invitation, field, extension)
+            Helpers.uploaded_files[key] = Helpers.put_attachment(client, UPLOAD_FIXTURES[extension], invitation, field)
         return Helpers.uploaded_files[key]
 
     @staticmethod
-    def _upload_fixture(client, invitation, field, extension):
-        file_path = UPLOAD_FIXTURES[extension]
+    def put_attachment(client, file_path, invitation, field):
         try:
             return client.put_attachment(file_path, invitation, field)
         except openreview.OpenReviewException as e:
