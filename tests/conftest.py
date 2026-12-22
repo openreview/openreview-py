@@ -16,7 +16,7 @@ from selenium.common.exceptions import TimeoutException
 from selenium.common.exceptions import UnexpectedAlertPresentException
 from urllib.parse import urlparse, parse_qs
 
-## Cloudflare's always-passing Turnstile test token, accepted by the API's CI Turnstile secret:
+## The API's CI config uses Cloudflare's always-passing test secret, which accepts any token; this is the one openreview-api's own tests send:
 ## https://developers.cloudflare.com/turnstile/reference/testing/
 ALWAYS_PASSING_TURNSTILE_TOKEN = '1x00000000000000000000AA'
 
