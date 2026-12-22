@@ -649,6 +649,7 @@ class TestCVPRConferenceWithTemplates():
         assert submission.content['pdf']['value'] == helpers.upload_file(test_client, 'thecvf.com/CVPR/2027/Conference/-/Submission', 'pdf')
         assert [author['username'] for author in submission.content['authors']['value']] == ['~SomeFirstName_User1', '~Kai_Amazon1', '~SAC_CVPROne1']
 
+        submission2_supplementary_url = helpers.upload_file(test_client, 'thecvf.com/CVPR/2027/Conference/Submission2/-/Supplementary_Material', 'supplementary_material', 'zip')
         now = datetime.datetime.now()
         pc_client.post_invitation_edit(
             invitations='thecvf.com/CVPR/2027/Conference/-/Supplementary_Material/Dates',
@@ -669,7 +670,7 @@ class TestCVPRConferenceWithTemplates():
                 signatures=['thecvf.com/CVPR/2027/Conference/Submission2/Authors'],
                 note=openreview.api.Note(
                     content={
-                        'supplementary_material': { 'value': helpers.upload_file(test_client, 'thecvf.com/CVPR/2027/Conference/Submission2/-/Supplementary_Material', 'supplementary_material', 'zip') }
+                        'supplementary_material': { 'value': submission2_supplementary_url }
                     }
                 ))
 
