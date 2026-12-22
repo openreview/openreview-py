@@ -2524,13 +2524,13 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
 
     def test_submissions(self, client, openreview_client, helpers, test_client):
 
-        def _august_files(client):
+        def _august_files(author_client):
             invitation = 'aclweb.org/ACL/ARR/2023/August/-/Submission'
             return {
-                'pdf': {'value': helpers.upload_file(client, invitation, 'pdf') },
-                'explanation_of_revisions_PDF': {'value': helpers.upload_file(client, invitation, 'explanation_of_revisions_PDF') },
-                'software': {'value': helpers.upload_file(client, invitation, 'software', 'zip') },
-                'data': {'value': helpers.upload_file(client, invitation, 'data', 'zip') },
+                'pdf': {'value': helpers.upload_file(author_client, invitation, 'pdf') },
+                'explanation_of_revisions_PDF': {'value': helpers.upload_file(author_client, invitation, 'explanation_of_revisions_PDF') },
+                'software': {'value': helpers.upload_file(author_client, invitation, 'software', 'zip') },
+                'data': {'value': helpers.upload_file(author_client, invitation, 'data', 'zip') },
             }
 
         def _generate_valid_content(i, domains, submission):
