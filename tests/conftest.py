@@ -121,15 +121,11 @@ class Helpers:
         except openreview.OpenReviewException as e:
             if 'Human verification required' not in str(e):
                 raise
-        with open(file_path, 'rb') as f:
-            response = client.session.put(client.baseurl + '/attachment', files=(
-                ('invitationId', (None, invitation)),
-                ('name', (None, field)),
-                ('file', (file_path, f))
-            ), headers={ **client.headers, 'cf-turnstile-token': ALWAYS_PASSING_TURNSTILE_TOKEN })
-        if not response.ok:
-            raise openreview.OpenReviewException(response.json())
-        return response.json()['url']
+        client.headers['cf-turnstile-token'] = ALWAYS_PASSING_TURNSTILE_TOKEN
+        try:
+            return client.put_attachment(file_path, invitation, field)
+        finally:
+            del client.headers['cf-turnstile-token']
 
     @staticmethod
     def await_queue(super_client=None, queue_names=None):
