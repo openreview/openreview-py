@@ -1,6 +1,7 @@
 // Webfield component
 const automaticAssignment = domain.content.automatic_reviewer_assignment?.value;
 const preferredEmailInvitationId = domain.content.preferred_emails_id?.value;
+const submissionFeePaymentId = domain.content.submission_fee_payment_id?.value;
 const assignmentUrls = {};
 
 const manualReviewerAssignmentUrl = `/edges/browse?traverse=${domain.content.reviewers_assignment_id?.value}&edit=${domain.content.reviewers_assignment_id?.value};${domain.content.reviewers_invite_assignment_id?.value};${domain.content.reviewers_custom_max_papers_id?.value},head:ignore&browse=${domain.content.reviewers_affinity_score_id?.value};${domain.content.reviewers_conflict_id?.value}&preferredEmailInvitationId=${preferredEmailInvitationId}&version=2`;
@@ -24,7 +25,7 @@ return {
   properties: {
     header: {
       title: "Program Chairs Console",
-      instructions: `This page provides information and status updates for the ${domain.content.subtitle?.value}. It will be regularly updated as the conference progresses, so please check back frequently.`,
+      instructions: `This page provides information and status updates for the ${domain.content.subtitle?.value}. It will be regularly updated as the conference progresses, so please check back frequently.${submissionFeePaymentId ? `\n\nFollow the submission fees and their payments on the [Submission Fees](/invitation?id=${submissionFeePaymentId}) page.` : ''}`,
     },
     venueId: domain.id,
     areaChairsId: domain.content.area_chairs_id?.value,
