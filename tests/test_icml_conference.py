@@ -6317,7 +6317,7 @@ Best,
                     'abstract': accepted_submissions[0].content['abstract'],
                     'authors': {'value': accepted_submissions[0].content['authors']['value']},
                     'authorids': {'value': accepted_submissions[0].content['authorids']['value']},
-                    'pdf': { 'value': '/pdf/' + 'p' * 40 +'.pdf' }
+                    'pdf': { 'value': helpers.upload_file(author_client, 'ICML.cc/2023/Conference/Submission1/-/Camera_Ready_Revision', 'pdf') }
                 }
             ))
         helpers.await_queue_edit(openreview_client, edit_id=revision_edit['id'])
@@ -6538,7 +6538,7 @@ Best,
                     'abstract': { 'value': accepted_submissions[0].content['abstract']['value'] + ' UPDATED'},
                     'authors': {'value': accepted_submissions[0].content['authors']['value']},
                     'authorids': {'value': accepted_submissions[0].content['authorids']['value']},
-                    'pdf': { 'value': '/pdf/' + 'p' * 40 +'.pdf' }
+                    'pdf': { 'value': helpers.upload_file(author_client, 'ICML.cc/2023/Conference/Submission1/-/Camera_Ready_Revision', 'pdf') }
                 }
             ))
         helpers.await_queue_edit(openreview_client, edit_id=revision_edit['id'])

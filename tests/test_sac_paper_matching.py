@@ -103,7 +103,7 @@ class TestSACAssignments():
                     'authorids': { 'value': ['test@mail.com', 'maria@' + domains[i-1]] },
                     'authors': { 'value': ['SomeFirstName User', 'Maria SomeLastName'] },
                     'keywords': { 'value': ['computer vision', 'nlp'] },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' }
+                    'pdf': {'value': helpers.upload_file(test_client, 'TSACM/2024/Conference/-/Submission', 'pdf') }
                 }
             )
 

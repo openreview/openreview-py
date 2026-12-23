@@ -294,8 +294,8 @@ note: replies to this email will go to the AE, {assigned_action_editor}.
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melisa Ane']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melisa_Ane1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'DMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'DMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'}
                 }
@@ -896,7 +896,7 @@ note={Featured Certification, Reproducibility Certification}
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melisa Ane']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melisa_Ane1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'DMLR/-/Submission', 'pdf') },
                     'keywords': { 'value': 'data, benchmarks' },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'}
@@ -919,7 +919,7 @@ note={Featured Certification, Reproducibility Certification}
             note=Note(
                 content={
                     'title': { 'value': 'Paper title with keywords' },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'DMLR/Paper2/-/Revision', 'pdf') },
                     'keywords': { 'value': 'data, benchmarks, datasets' },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'}
