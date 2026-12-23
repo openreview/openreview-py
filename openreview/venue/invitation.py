@@ -661,7 +661,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
 
         submission_invitation = self.save_invitation(submission_invitation, replacement=False)
 
-    def set_pc_submission_revision_invitation(self):
+    def set_pc_submission_revision_invitation(self, post_processes=None):
         venue_id = self.venue_id
         submission_license = self.venue.submission_license
         submission_stage = self.venue.submission_stage
@@ -700,6 +700,7 @@ To view your submission, click here: https://openreview.net/forum?id={{{{note_fo
                     'signatures': [self.venue.get_authors_id('${2/number}')]
                 }
             },
+            post_processes=post_processes,
             process=self.get_process_content('process/pc_submission_revision_process.py')
         )
 
