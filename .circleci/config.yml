@@ -8,10 +8,10 @@ parameters:
     default: "master"
   openreview-api-v2-branch:
     type: string
-    default: "feat/payments-gateway"
+    default: "main"
   openreview-web-branch:
     type: string
-    default: "fix/payments"
+    default: "master"
   python-version:
     type: string
     default: "3.13.1"
