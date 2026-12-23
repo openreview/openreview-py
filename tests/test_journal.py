@@ -6694,88 +6694,74 @@ Link: https://openreview.net/forum?id={submission_id}
 Please note that responding to this email will direct your reply to tmlr@jmlr.org.
 '''
 
-    def test_release_authors_on_rejection(self, journal, openreview_client, helpers):
+    def submit_paper(self, openreview_client, helpers, title):
 
         ## the earlier tests use nearly all of the submissions that test@mail.com can post in an hour before the API
-        ## asks for human verification, so the papers of this test are submitted by their other author
+        ## asks for human verification, so the papers of the author release tests are submitted by their other author
         melissa_client = OpenReviewClient(username='melissa@maileight.com', password=helpers.strong_password)
+
+        submission_note = melissa_client.post_note_edit(invitation='TMLR/-/Submission',
+            signatures=['~Melissa_Eight1'],
+            note=Note(
+                content={
+                    'title': { 'value': title },
+                    'abstract': { 'value': 'Paper abstract' },
+                    'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
+                    'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
+                    'pdf': {'value': helpers.upload_file(melissa_client, 'TMLR/-/Submission', 'pdf') },
+                    'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
+                    'human_subjects_reporting': { 'value': 'Not applicable'},
+                    'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
+                }
+            ))
+
+        helpers.await_queue_edit(openreview_client, edit_id=submission_note['id'])
+        return openreview_client.get_note(submission_note['note']['id'])
+
+    def set_paper_under_review(self, openreview_client, helpers, note):
+
         raia_client = OpenReviewClient(username='raia@mail.com', password=helpers.strong_password)
         samy_client = OpenReviewClient(username='samy@bengio.com', password=helpers.strong_password)
 
-        def submit_paper(title):
-            submission_note = melissa_client.post_note_edit(invitation='TMLR/-/Submission',
-                signatures=['~Melissa_Eight1'],
-                note=Note(
-                    content={
-                        'title': { 'value': title },
-                        'abstract': { 'value': 'Paper abstract' },
-                        'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
-                        'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                        'pdf': {'value': helpers.upload_file(melissa_client, 'TMLR/-/Submission', 'pdf') },
-                        'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
-                        'human_subjects_reporting': { 'value': 'Not applicable'},
-                        'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
-                    }
-                ))
+        paper_assignment_edge = raia_client.post_edge(openreview.api.Edge(invitation='TMLR/Action_Editors/-/Assignment',
+            readers=['TMLR', 'TMLR/Editors_In_Chief', '~Samy_Bengio1'],
+            writers=['TMLR', 'TMLR/Editors_In_Chief'],
+            signatures=['TMLR/Editors_In_Chief'],
+            head=note.id,
+            tail='~Samy_Bengio1',
+            weight=1
+        ))
 
-            helpers.await_queue_edit(openreview_client, edit_id=submission_note['id'])
-            return openreview_client.get_note(submission_note['note']['id'])
+        helpers.await_queue_edit(openreview_client, edit_id=paper_assignment_edge.id)
 
-        ## a paper can only get a reject decision after it is under review, which makes the submission public
-        def reject_paper(note):
-            paper_assignment_edge = raia_client.post_edge(openreview.api.Edge(invitation='TMLR/Action_Editors/-/Assignment',
-                readers=['TMLR', 'TMLR/Editors_In_Chief', '~Samy_Bengio1'],
-                writers=['TMLR', 'TMLR/Editors_In_Chief'],
-                signatures=['TMLR/Editors_In_Chief'],
-                head=note.id,
-                tail='~Samy_Bengio1',
-                weight=1
+        samy_anon_groups = samy_client.get_groups(prefix=f'TMLR/Paper{note.number}/Action_Editor_.*', signatory='~Samy_Bengio1')
+        assert len(samy_anon_groups) == 1
+
+        under_review_note = samy_client.post_note_edit(invitation=f'TMLR/Paper{note.number}/-/Review_Approval',
+            signatures=[samy_anon_groups[0].id],
+            note=Note(
+                content={
+                    'under_review': { 'value': 'Appropriate for Review' }
+                }
             ))
 
-            helpers.await_queue_edit(openreview_client, edit_id=paper_assignment_edge.id)
+        helpers.await_queue_edit(openreview_client, edit_id=under_review_note['id'])
 
-            samy_anon_groups = samy_client.get_groups(prefix=f'TMLR/Paper{note.number}/Action_Editor_.*', signatory='~Samy_Bengio1')
-            assert len(samy_anon_groups) == 1
+        edits = openreview_client.get_note_edits(note.id, invitation='TMLR/-/Under_Review')
+        helpers.await_queue_edit(openreview_client, edit_id=edits[0].id)
 
-            under_review_note = samy_client.post_note_edit(invitation=f'TMLR/Paper{note.number}/-/Review_Approval',
-                signatures=[samy_anon_groups[0].id],
-                note=Note(
-                    content={
-                        'under_review': { 'value': 'Appropriate for Review' }
-                    }
-                ))
+        ## the submission is public and the authors are still anonymous
+        note = openreview_client.get_note(note.id)
+        assert note.content['venueid']['value'] == 'TMLR/Under_Review'
+        assert note.readers == ['everyone']
+        assert note.content['authors']['readers'] == ['TMLR', f'TMLR/Paper{note.number}/Action_Editors', f'TMLR/Paper{note.number}/Authors']
+        return note
 
-            helpers.await_queue_edit(openreview_client, edit_id=under_review_note['id'])
+    def set_release_authors_start_date(self, journal, openreview_client, helpers, setting_name):
 
-            edits = openreview_client.get_note_edits(note.id, invitation='TMLR/-/Under_Review')
-            helpers.await_queue_edit(openreview_client, edit_id=edits[0].id)
-
-            ## the submission is public and the authors are still anonymous
-            note = openreview_client.get_note(note.id)
-            assert note.content['venueid']['value'] == 'TMLR/Under_Review'
-            assert note.readers == ['everyone']
-            assert note.content['authors']['readers'] == ['TMLR', f'TMLR/Paper{note.number}/Action_Editors', f'TMLR/Paper{note.number}/Authors']
-
-            ## the decision process posts this edit when the EICs approve a reject decision
-            rejected_edit = openreview_client.post_note_edit(invitation='TMLR/-/Rejected',
-                signatures=['TMLR'],
-                note=Note(
-                    id=note.id,
-                    content={
-                        '_bibtex': { 'value': journal.get_bibtex(note, journal.rejected_venue_id, anonymous=True) }
-                    }
-                ))
-
-            helpers.await_queue_edit(openreview_client, edit_id=rejected_edit['id'])
-            return openreview_client.get_note(note.id)
-
-        ## this paper is submitted before the start date and rejected after it, so its authors are not released on rejection
-        older_note = submit_paper('Paper title submitted before the start date')
-
-        ## papers submitted from now on release their authors on rejection
         journal_request = openreview_client.get_note(journal.request_form_id)
         settings = journal_request.content['settings']['value']
-        settings['release_authors_on_rejection_start_date'] = openreview.tools.datetime_millis(datetime.datetime.now())
+        settings[setting_name] = openreview.tools.datetime_millis(datetime.datetime.now())
 
         request_form = openreview_client.post_note_edit(invitation=f'openreview.net/Support/Journal_Request{journal_request.number}/-/Revision',
             signatures = ['openreview.net/Support'],
@@ -6793,16 +6779,42 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     }
             ))
         helpers.await_queue_edit(openreview_client, request_form['id'])
+        return settings[setting_name]
+
+    def test_release_authors_on_rejection(self, journal, openreview_client, helpers):
+
+        ## a paper can only get a reject decision after it is under review, which makes the submission public
+        def reject_paper(note):
+            note = self.set_paper_under_review(openreview_client, helpers, note)
+
+            ## the decision process posts this edit when the EICs approve a reject decision
+            rejected_edit = openreview_client.post_note_edit(invitation='TMLR/-/Rejected',
+                signatures=['TMLR'],
+                note=Note(
+                    id=note.id,
+                    content={
+                        '_bibtex': { 'value': journal.get_bibtex(note, journal.rejected_venue_id, anonymous=True) }
+                    }
+                ))
+
+            helpers.await_queue_edit(openreview_client, edit_id=rejected_edit['id'])
+            return openreview_client.get_note(note.id)
+
+        ## this paper is submitted before the start date and rejected after it, so its authors are not released on rejection
+        older_note = self.submit_paper(openreview_client, helpers, 'Paper title submitted before the start date')
+
+        ## papers submitted from now on release their authors on rejection
+        start_date = self.set_release_authors_start_date(journal, openreview_client, helpers, 'release_authors_on_rejection_start_date')
 
         ## the authors group was created before the released authors template existed, setup adds it
         authors_group = openreview_client.get_group('TMLR/Authors')
         assert 'decision_reject_released_authors_email_template_script' in authors_group.content
         assert 'decision_reject_email_template_script' in authors_group.content
 
-        note = submit_paper('Paper title released on rejection')
+        note = self.submit_paper(openreview_client, helpers, 'Paper title released on rejection')
         note_id = note.id
-        assert older_note.cdate < settings['release_authors_on_rejection_start_date']
-        assert note.cdate >= settings['release_authors_on_rejection_start_date']
+        assert older_note.cdate < start_date
+        assert note.cdate >= start_date
         assert note.content['authors']['readers'] == ['TMLR', f'TMLR/Paper{note.number}/Action_Editors', f'TMLR/Paper{note.number}/Authors']
 
         Journal.update_affinity_scores(openreview.api.OpenReviewClient(username='openreview.net', password=helpers.strong_password), support_group_id='openreview.net/Support')
@@ -6884,3 +6896,79 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
         ## the authors and the EICs can still choose to release the authors
         assert openreview_client.get_invitation(f'TMLR/Paper{older_note.number}/-/Authors_De-Anonymization')
         assert openreview_client.get_invitation(f'TMLR/Paper{older_note.number}/-/Authors_De-Anonymization_By_EICs')
+
+    def test_release_authors_on_withdrawal(self, journal, openreview_client, helpers):
+
+        melissa_client = OpenReviewClient(username='melissa@maileight.com', password=helpers.strong_password)
+
+        def withdraw_paper(note):
+            withdraw_note = melissa_client.post_note_edit(invitation=f'TMLR/Paper{note.number}/-/Withdrawal',
+                signatures=[f'TMLR/Paper{note.number}/Authors'],
+                note=Note(
+                    content={
+                        'withdrawal_confirmation': { 'value': 'I have read and agree with the venue\'s withdrawal policy on behalf of myself and my co-authors.' },
+                    }
+                ))
+
+            helpers.await_queue_edit(openreview_client, edit_id=withdraw_note['id'])
+
+            edits = openreview_client.get_note_edits(note_id=note.id, invitation='TMLR/-/Withdrawn')
+            assert len(edits) == 1
+            helpers.await_queue_edit(openreview_client, edit_id=edits[0].id)
+            note = openreview_client.get_note(note.id)
+            assert note.content['venueid']['value'] == 'TMLR/Withdrawn_Submission'
+            return note
+
+        def get_confirmation_description(note):
+            invitation = openreview_client.get_invitation(f'TMLR/Paper{note.number}/-/Withdrawal')
+            return invitation.edit['note']['content']['withdrawal_confirmation']['description']
+
+        def check_authors_not_released(note):
+            assert not openreview_client.get_note_edits(note_id=note.id, invitation='TMLR/-/Authors_Release')
+            assert note.content['authors']['readers'] == ['TMLR', f'TMLR/Paper{note.number}/Action_Editors', f'TMLR/Paper{note.number}/Authors']
+            assert note.content['authorids']['readers'] == ['TMLR', f'TMLR/Paper{note.number}/Action_Editors', f'TMLR/Paper{note.number}/Authors']
+            assert 'author={Anonymous}' in note.content['_bibtex']['value']
+
+            ## the authors and the EICs can still choose to release the authors
+            assert openreview_client.get_invitation(f'TMLR/Paper{note.number}/-/Authors_De-Anonymization')
+            assert openreview_client.get_invitation(f'TMLR/Paper{note.number}/-/Authors_De-Anonymization_By_EICs')
+
+        ## this paper is submitted before the start date and withdrawn after it, so its authors are not released on withdrawal
+        older_note = self.submit_paper(openreview_client, helpers, 'Paper title submitted before the withdrawal start date')
+
+        ## public papers submitted from now on release their authors on withdrawal
+        start_date = self.set_release_authors_start_date(journal, openreview_client, helpers, 'release_authors_on_withdrawal_start_date')
+
+        note = self.submit_paper(openreview_client, helpers, 'Paper title released on withdrawal')
+        private_note = self.submit_paper(openreview_client, helpers, 'Paper title withdrawn while private')
+        assert older_note.cdate < start_date
+        assert note.cdate >= start_date
+        assert private_note.cdate >= start_date
+
+        ## the authors are told before they withdraw that their names will be visible, the form of the older paper does not change
+        assert get_confirmation_description(older_note) == 'Please confirm to withdraw.'
+        assert 'withdrawing it will also make the names of all its authors publicly visible' in get_confirmation_description(note)
+
+        ## this paper is submitted after the start date but withdrawn before it is under review: it stays private
+        private_note = withdraw_paper(private_note)
+        assert private_note.readers == ['TMLR', f'TMLR/Paper{private_note.number}/Action_Editors', f'TMLR/Paper{private_note.number}/Authors']
+        check_authors_not_released(private_note)
+
+        Journal.update_affinity_scores(openreview.api.OpenReviewClient(username='openreview.net', password=helpers.strong_password), support_group_id='openreview.net/Support')
+
+        note = withdraw_paper(self.set_paper_under_review(openreview_client, helpers, note))
+        assert note.readers == ['everyone']
+        assert note.invitations[-2:] == ['TMLR/-/Withdrawn', 'TMLR/-/Authors_Release']
+        assert len(openreview_client.get_note_edits(note_id=note.id, invitation='TMLR/-/Authors_Release')) == 1
+        assert note.content['authors'].get('readers') == ['everyone']
+        assert note.content['authorids'].get('readers') == ['everyone']
+        assert 'author={SomeFirstName User and Melissa Eight}' in note.content['_bibtex']['value']
+        assert 'note={Withdrawn}' in note.content['_bibtex']['value']
+
+        ## the authors are already released, so there is nothing left for the authors or the EICs to choose
+        assert not openreview.tools.get_invitation(openreview_client, f'TMLR/Paper{note.number}/-/Authors_De-Anonymization')
+        assert not openreview.tools.get_invitation(openreview_client, f'TMLR/Paper{note.number}/-/Authors_De-Anonymization_By_EICs')
+
+        older_note = withdraw_paper(self.set_paper_under_review(openreview_client, helpers, older_note))
+        assert older_note.readers == ['everyone']
+        check_authors_not_released(older_note)

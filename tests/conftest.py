@@ -52,7 +52,7 @@ class Helpers:
         return Helpers._default_dob
 
     @staticmethod
-    def create_user(email, first, last, alternates=[], institution=None, fullname=None, dblp_url=None, dob=None):
+    def create_user(email, first, last, alternates=[], institution=None, fullname=None, dblp_url=None, dob=None, country='US'):
 
         fullname = f'{first} {last}' if fullname is None else fullname
         dob = Helpers.default_dob() if dob is None else dob
@@ -96,7 +96,7 @@ class Helpers:
             'position': 'PhD Student',
             'start': 2017,
             'end': None,
-            'institution': { 'country': 'US', 'domain': domain, 'name': domain }
+            'institution': { 'country': country, 'domain': domain, 'name': domain }
         } for domain in institutions]
         res = client.activate_user(email, profile_content)
         assert res, "Res i none"
