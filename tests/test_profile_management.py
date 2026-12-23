@@ -5315,11 +5315,11 @@ The OpenReview Team.
             guest_client.activate_email_with_token('akshat_2@profile.org', '000000')
 
         ## As super user
-        with pytest.raises(openreview.OpenReviewException, match=r'Make sure you are logged in as Akshat First to confirm akshat_2@profile.org and finish the merge process'):
+        with pytest.raises(openreview.OpenReviewException, match=r'Token is not valid'):
             openreview_client.activate_email_with_token('akshat_2@profile.org', '000000')
 
         ## As the other user        
-        with pytest.raises(openreview.OpenReviewException, match=r'Make sure you are logged in as Akshat First to confirm akshat_2@profile.org and finish the merge process'):
+        with pytest.raises(openreview.OpenReviewException, match=r'Token is not valid'):
             akshat_client_2.activate_email_with_token('akshat_2@profile.org', '000000')
 
         ## As the owner of the profile
