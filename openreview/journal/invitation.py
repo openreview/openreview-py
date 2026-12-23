@@ -2974,6 +2974,14 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
         editors_in_chief_id = self.journal.get_editors_in_chief_id()
         withdrawal_invitation_id = self.journal.get_withdrawal_id()
 
+        ## tell the authors before they withdraw that their names will be released. The form is created when the paper is
+        ## submitted, before it is known if it will be public, so the notice says which papers it applies to
+        confirmation_description = 'Please confirm to withdraw.'
+        release_authors_start_date = self.journal.get_release_authors_on_withdrawal_start_date()
+        if self.journal.should_release_authors() and release_authors_start_date is not None:
+            formatted_start_date = datetime.datetime.fromtimestamp(release_authors_start_date / 1000, tz=datetime.timezone.utc).strftime('%B %d, %Y %H:%M UTC')
+            confirmation_description += f' If your submission was submitted on or after {formatted_start_date} and is publicly visible on OpenReview, withdrawing it will also make the names of all its authors publicly visible.'
+
         invitation_content = {
             'process_script': {
                 'value': self.get_process_content('process/withdrawal_submission_process.py')
@@ -3029,7 +3037,7 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                                     'input': 'checkbox'
                                 }
                             },
-                            'description': 'Please confirm to withdraw.',
+                            'description': confirmation_description,
                             'order': 1
                         },
                         'comment': {
