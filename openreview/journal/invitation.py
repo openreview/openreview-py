@@ -7964,9 +7964,6 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
     exec(script, funcs)
     funcs['process_update'](client, payment, invitation, existing_payment)''',
             'content': {
-                'amount': {
-                    'value': self.journal.get_submission_fee()
-                },
                 'currency': {
                     'value': 'USD'
                 },
