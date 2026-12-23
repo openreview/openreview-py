@@ -671,7 +671,7 @@ class TestJournal():
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight', 'Andrew McCallum']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1', '~Andrew_McCallumm1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
                     #'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
@@ -845,15 +845,16 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
 
 
         ## Update submission 1
+        revised_supplementary = helpers.upload_file(test_client, 'TMLR/Paper1/-/Revision', 'supplementary_material', 'zip')
         updated_submission_note_1 = test_client.post_note_edit(invitation='TMLR/Paper1/-/Revision',
             signatures=['TMLR/Paper1/Authors'],
             note=Note(
                 content={
                     'title': { 'value': 'Paper title UPDATED' },
-                    'supplementary_material': { 'value': '/attachment/' + 'z' * 40 +'.zip'},
+                    'supplementary_material': { 'value': revised_supplementary},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
-                    'pdf': { 'value': '/pdf/22234qweoiuweroi22234qweoiuweroi12345678.pdf' },
+                    'pdf': { 'value': helpers.upload_file(test_client, 'TMLR/Paper1/-/Revision', 'pdf') },
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
                 }
             ))
@@ -872,7 +873,7 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
         assert note.content['title']['value'] == 'Paper title UPDATED'
         assert note.content['venue']['value'] == 'Submitted to TMLR'
         assert note.content['venueid']['value'] == 'TMLR/Submitted'
-        assert note.content['supplementary_material']['value'] == '/attachment/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.zip'
+        assert note.content['supplementary_material']['value'] == revised_supplementary
         assert note.content['supplementary_material']['readers'] == ["TMLR", "TMLR/Paper1/Action_Editors", "TMLR/Paper1/Reviewers", "TMLR/Paper1/Authors"]
         assert note.content['authorids']['value'] == ['~SomeFirstName_User1', '~Melissa_Eight1', '~Andrew_McCallumm1']
         assert note.content['authorids']['readers'] == ['TMLR', 'TMLR/Paper1/Action_Editors', 'TMLR/Paper1/Authors']
@@ -894,8 +895,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                         'authorids': { 'value': ['~SomeFirstName_User1', '~Celeste_Ana_Martinez1']},
                         'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                         'human_subjects_reporting': { 'value': 'Not applicable'},
-                        'pdf': { 'value': '/pdf/22234qweoiuweroi22234qweoiuweroi12345678.pdf' },
-                        'beyond_pdf': { 'value': '/attachment/22234qweoiuweroi22234qweoiuweroi12345678.zip' },
+                        'pdf': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                        'beyond_pdf': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'beyond_pdf', 'zip') },
                         'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
                     }
                 ))
@@ -910,8 +911,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                                             'authorids': { 'value': ['~SomeFirstName_User1', '~Celeste_Ana_Martinez1']},
                                             'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                                             'human_subjects_reporting': { 'value': 'Not applicable'},
-                                            'pdf': { 'value': '/pdf/22234qweoiuweroi22234qweoiuweroi12345678.pdf' },
-                                            'beyond_pdf': { 'value': '/attachment/22234qweoiuweroi22234qweoiuweroi12345678.zip' },
+                                            'pdf': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                                            'beyond_pdf': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'beyond_pdf', 'zip') },
                                             'submission_length': { 'value': 'Beyond PDF submission (pageless, webpage-style content)'}
                                         }
                                     ))
@@ -940,7 +941,7 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                                             'authorids': { 'value': ['~SomeFirstName_User1', '~Andrew_McCallumm1']},
                                             'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                                             'human_subjects_reporting': { 'value': 'Not applicable'},
-                                            'pdf': { 'value': '/pdf/22234qweoiuweroi22234qweoiuweroi12345678.pdf' },
+                                            'pdf': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
                                             'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
                                         }
                                     ))
@@ -1156,10 +1157,10 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
             note=Note(
                 content={
                     'title': { 'value': 'Paper title UPDATED' },
-                    'supplementary_material': { 'value': '/attachment/' + 'z' * 40 +'.zip'},
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/Paper1/-/Revision', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests VERSION 2'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
-                    'pdf': { 'value': '/pdf/22234qweoiuweroi22234qweoiuweroi12345678.pdf' },
+                    'pdf': { 'value': helpers.upload_file(test_client, 'TMLR/Paper1/-/Revision', 'pdf') },
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
                 }
             ))
@@ -2435,10 +2436,10 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
             note=Note(
                 content={
                     'title': { 'value': 'Paper title UPDATED' },
-                    'supplementary_material': { 'value': '/attachment/' + 'z' * 40 +'.zip'},
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/Paper1/-/Revision', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests VERSION 3'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
-                    'pdf': { 'value': '/pdf/22234qweoiuweroi22234qweoiuweroi12345678.pdf' },
+                    'pdf': { 'value': helpers.upload_file(test_client, 'TMLR/Paper1/-/Revision', 'pdf') },
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
                 }
             ))
@@ -3016,8 +3017,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'authors': { 'value': ['Melissa Eight', 'SomeFirstName User', 'Andrew McCallum'] },
                     'authorids': { 'value': ['~Melissa_Eight1', '~SomeFirstName_User1', '~Andrew_McCallumm1'] },
                     'abstract': { 'value': 'Paper abstract' },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, f'{venue_id}/Paper1/-/Camera_Ready_Revision', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, f'{venue_id}/Paper1/-/Camera_Ready_Revision', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'video': { 'value': 'https://youtube.com/dfenxkw'}
@@ -3256,8 +3257,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'authors': { 'value': ['Melissa Eight', 'SomeFirstName User', 'Celeste Ana Martinez', 'Andrew McCallum'] },
                     'authorids': { 'value': ['~Melissa_Eight1', '~SomeFirstName_User1', '~Celeste_Ana_Martinez1', '~Andrew_McCallumm1'] },
                     'abstract': { 'value': 'Paper abstract' },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(raia_client, f'{venue_id}/Paper1/-/EIC_Revision', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(raia_client, f'{venue_id}/Paper1/-/EIC_Revision', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'video': { 'value': 'https://youtube.com/dfenxkw'},
@@ -3428,8 +3429,8 @@ note={Retracted after acceptance}
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'}
@@ -4186,8 +4187,8 @@ note={Rejected}
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight', 'Raia Hadsell']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1', '~Raia_Hadsell1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(raia_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(raia_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -4577,8 +4578,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -4938,8 +4939,8 @@ note={Withdrawn}
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'}
@@ -5088,8 +5089,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'}
@@ -5276,8 +5277,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -5401,8 +5402,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'},
@@ -5509,7 +5510,7 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
             note=Note(
                 content={
                     'title': { 'value': 'Paper title 4' },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/Paper10/-/Revision', 'pdf') },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'},
@@ -5558,8 +5559,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': authors},
                     'authorids': { 'value': authorids},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'},
@@ -5627,8 +5628,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'}
@@ -5748,7 +5749,7 @@ note={Under review}
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight', 'Hugo Larochelle']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1', '~Hugo_Larochelle1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
                     #'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
@@ -6100,8 +6101,8 @@ note={Under review}
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight', 'Hugo Larochelle']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1', '~Hugo_Larochelle1']},
                     'abstract': { 'value': 'Paper abstract' },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, f'{venue_id}/Paper13/-/Camera_Ready_Revision', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, f'{venue_id}/Paper13/-/Camera_Ready_Revision', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'video': { 'value': 'https://youtube.com/dfenxkw'}
@@ -6150,8 +6151,8 @@ note={}
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight', 'Hugo Larochelle']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1', '~Hugo_Larochelle1']},
                     'abstract': { 'value': 'Paper abstract' },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(raia_client, f'{venue_id}/Paper13/-/EIC_Revision', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(raia_client, f'{venue_id}/Paper13/-/EIC_Revision', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'video': { 'value': 'https://youtube.com/dfenxkw'}
@@ -6282,7 +6283,7 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight', 'Hugo Larochelle']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1', '~Hugo_Larochelle1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
                     #'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
@@ -6652,7 +6653,7 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['Celeste Blocked', 'Melissa Eight']},
                     'authorids': { 'value': ['~Celeste_Blocked1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(blocked_client, 'TMLR/-/Submission', 'pdf') },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -6710,7 +6711,7 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                         'abstract': { 'value': 'Paper abstract' },
                         'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                         'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                        'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                        'pdf': {'value': helpers.upload_file(melissa_client, 'TMLR/-/Submission', 'pdf') },
                         'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                         'human_subjects_reporting': { 'value': 'Not applicable'},
                         'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}

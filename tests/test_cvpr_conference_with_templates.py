@@ -475,7 +475,7 @@ class TestCVPRConferenceWithTemplates():
                         ]
                     },
                     'keywords': { 'value': ['computer vision', 'image segmentation'] },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'thecvf.com/CVPR/2027/Conference/-/Submission', 'pdf') },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' }
                 }
@@ -487,12 +487,9 @@ class TestCVPRConferenceWithTemplates():
                     'institutions': [{ 'domain': 'cvpr.cc', 'country': 'US', 'name': 'cvpr.cc' }]
                 })
 
-            # submission 2 has a real PDF, so the LLM chat can be tried on it, and the chats of submissions 3 and 4 need
-            # one too: the assistant does not answer without the PDF
+            # submission 2 has the OpenReview paper as its PDF, which the stored-PDF and LLM chat assertions compare against
             if i == 2:
-                note.content['pdf']['value'] = test_client.put_attachment(os.path.join(os.path.dirname(__file__), 'data/openreview.pdf'), 'thecvf.com/CVPR/2027/Conference/-/Submission', 'pdf')
-            if i in (3, 4):
-                note.content['pdf']['value'] = test_client.put_attachment(os.path.join(os.path.dirname(__file__), 'data/paper.pdf'), 'thecvf.com/CVPR/2027/Conference/-/Submission', 'pdf')
+                note.content['pdf']['value'] = helpers.put_attachment(test_client, os.path.join(os.path.dirname(__file__), 'data/openreview.pdf'), 'thecvf.com/CVPR/2027/Conference/-/Submission', 'pdf')
 
             test_client.post_note_edit(invitation='thecvf.com/CVPR/2027/Conference/-/Submission',
                 signatures=['~SomeFirstName_User1'],
@@ -635,22 +632,24 @@ class TestCVPRConferenceWithTemplates():
         assert invitation.invitees == ['thecvf.com/CVPR/2027/Conference', 'thecvf.com/CVPR/2027/Conference/Submission1/Authors']
         assert list(invitation.edit['note']['content'].keys()) == ['supplementary_material']
 
+        supplementary_url = helpers.upload_file(test_client, 'thecvf.com/CVPR/2027/Conference/Submission1/-/Supplementary_Material', 'supplementary_material', 'zip')
         revision_edit = test_client.post_note_edit(
             invitation='thecvf.com/CVPR/2027/Conference/Submission1/-/Supplementary_Material',
             signatures=['thecvf.com/CVPR/2027/Conference/Submission1/Authors'],
             note=openreview.api.Note(
                 content={
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 + '.zip' }
+                    'supplementary_material': { 'value': supplementary_url }
                 }
             ))
         helpers.await_queue_edit(openreview_client, edit_id=revision_edit['id'])
 
         submission = openreview_client.get_notes(invitation='thecvf.com/CVPR/2027/Conference/-/Submission', sort='number:asc')[0]
-        assert submission.content['supplementary_material']['value'] == '/attachment/' + 's' * 40 + '.zip'
+        assert submission.content['supplementary_material']['value'] == supplementary_url
         assert submission.content['title']['value'] == 'Paper title 1'
-        assert submission.content['pdf']['value'] == '/pdf/' + 'p' * 40 + '.pdf'
+        assert submission.content['pdf']['value'] == helpers.upload_file(test_client, 'thecvf.com/CVPR/2027/Conference/-/Submission', 'pdf')
         assert [author['username'] for author in submission.content['authors']['value']] == ['~SomeFirstName_User1', '~Kai_Amazon1', '~SAC_CVPROne1']
 
+        submission2_supplementary_url = helpers.upload_file(test_client, 'thecvf.com/CVPR/2027/Conference/Submission2/-/Supplementary_Material', 'supplementary_material', 'zip')
         now = datetime.datetime.now()
         pc_client.post_invitation_edit(
             invitations='thecvf.com/CVPR/2027/Conference/-/Supplementary_Material/Dates',
@@ -671,7 +670,7 @@ class TestCVPRConferenceWithTemplates():
                 signatures=['thecvf.com/CVPR/2027/Conference/Submission2/Authors'],
                 note=openreview.api.Note(
                     content={
-                        'supplementary_material': { 'value': '/attachment/' + 's' * 40 + '.zip' }
+                        'supplementary_material': { 'value': submission2_supplementary_url }
                     }
                 ))
 
@@ -1470,6 +1469,15 @@ class TestCVPRConferenceWithTemplates():
 
         # the assistant needs the PDF: when it can not be loaded, e.g. the file of submission 6 does not exist, the
         # assistant says the submission is not available, without calling the LLM
+        submission6 = openreview_client.get_notes(invitation='thecvf.com/CVPR/2027/Conference/-/Submission', number=6)[0]
+        openreview_client.post_note_edit(
+            invitation='thecvf.com/CVPR/2027/Conference/-/Edit',
+            signatures=['thecvf.com/CVPR/2027/Conference'],
+            note=openreview.api.Note(
+                id=submission6.id,
+                content={ 'pdf': { 'value': '/pdf/' + 'm' * 40 + '.pdf' } }
+            )
+        )
         requests_count = len(llm_mock['requests'])
         _, pdf_error_anon_group_id, message_edit = ask('reviewer1@cvpr.cc', '~Reviewer_CVPROne1', 6, 'Reviewer_', 'What are the main contributions of this paper?')
         answer = get_answer(pdf_error_anon_group_id, message_edit)

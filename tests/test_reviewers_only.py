@@ -1285,7 +1285,7 @@ For more details, please check the following links:
                         ]
                     },
                     'subject_area': { 'value': '3D from multi-view and sensors' },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'ABCD.cc/2025/Conference/-/Submission', 'pdf') },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
                     'sensitive_notes': { 'value': 'Confidential committee note for paper ' + str(i) },

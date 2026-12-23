@@ -462,7 +462,7 @@ For more details, please check the following links:
                         ]
                     },
                     'keywords': { 'value': ['computer vision'] },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'EFGH.cc/2025/Conference/-/Submission', 'pdf') },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
                 }
