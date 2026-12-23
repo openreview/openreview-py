@@ -60,7 +60,7 @@ class TestARRCommitmentWorkflow():
                 'authorids': { 'value': ['~ARRAuthor_One1'] },
                 'keywords': { 'value': ['commitment'] },
                 'paper_type': { 'value': 'Long' },
-                'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' }
+                'pdf': { 'value': helpers.upload_file(author_client, f'{domain}/-/Submission', 'pdf') }
             })
         )
         helpers.await_queue_edit(openreview_client, edit_id=submission['id'])
@@ -79,7 +79,7 @@ class TestARRCommitmentWorkflow():
                 'authorids': { 'value': ['~ARRAuthor_One1'] },
                 'keywords': { 'value': ['commitment'] },
                 'paper_type': { 'value': 'Long' },
-                'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' }
+                'pdf': { 'value': helpers.upload_file(author_client, f'{domain}/-/Submission', 'pdf') }
             })
         )
         helpers.await_queue_edit(openreview_client, edit_id=submission_2['id'])
@@ -292,7 +292,7 @@ class TestARRCommitmentWorkflow():
                         ]
                     },
                     'keywords': { 'value': ['commitment'] },
-                    'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+                    'pdf': { 'value': helpers.upload_file(client, f'{venue_id}/-/Submission', 'pdf') },
                     'paper_link': { 'value': paper_link },
                     'paper_type': { 'value': paper_type },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
@@ -301,7 +301,7 @@ class TestARRCommitmentWorkflow():
             )
 
         # invalid: extra parameters after the id are rejected by the field regex
-        with pytest.raises(openreview.OpenReviewException):
+        with pytest.raises(openreview.OpenReviewException, match=r'paper_link value must be a valid link to an OpenReview submission'):
             post_commitment(f'https://openreview.net/forum?id={arr_submission.id}&replyto=4567')
 
         # invalid: id that does not exist

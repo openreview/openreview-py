@@ -131,7 +131,7 @@ class TestJournalMatching():
                         'abstract': { 'value': 'Paper abstract' },
                         'authors': { 'value': ['SomeFirstName User', 'Sigur Ros', 'John Travolta']},
                         'authorids': { 'value': ['~SomeFirstName_User1', '~Sigur_Ros1', '~John_Travolta1']},
-                        'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                        'pdf': {'value': helpers.upload_file(test_client, 'CARP/-/Submission', 'pdf') },
                         'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                         'human_subjects_reporting': { 'value': 'Not applicable'}
                     }
