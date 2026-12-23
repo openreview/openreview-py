@@ -17,7 +17,6 @@ arr_tracks = [
     "Interpretability and Analysis of Models for NLP",
     "Language Diversity and NLP for Low-resourced Languages",
     "Language Modeling",
-    "LLM agents for NLP",
     "Linguistic theories, Cognitive Modeling and Psycholinguistics",
     "Machine Learning for NLP",
     "Machine Translation",
@@ -88,8 +87,21 @@ arr_submission_content = {
             }
         }
     },
+    "scope": {
+        "order": 3,
+        "description": "[Optional] **ARR receives many out-of-scope submissions, which will be desk rejected** and waste the time of the authors and service contributors. If for your submission it is not obvious why it should be considered in scope of ARR CFP, you can state here the main contribution and how it advances NLP/CL (1-2 sentences). E.g.: new evidence for a theoretical problem X, new resource for a previously uncovered linguistic niche Y, advancing a NLP application such as QA/summarization. \n\n Please note that ACL is not a generic machine learning venue. **Simply using LLMs for solving a non-NLP problem is not enough. Neither is proposing a computational method, optimization, agentic or security technique, etc., unless it is specifically shown to advance computational processing of natural language**.",
+        "value": {
+            "param": {
+                "fieldName": "Scope",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 280,
+                "optional": True
+            }
+        }
+    },
     "authors": {
-        "order": 2,
+        "order": 4,
         "value": {
             "param": {
                 "type": "string[]",
@@ -99,8 +111,8 @@ arr_submission_content = {
         }
     },
     "authorids": {
-        "order": 3,
-        "description": "Search for the author profile by first, middle and last name or email address. If the profile is not found, you can add the author by completing first, middle, and last names as well as author email address.\n\n NEW IN OCTOBER 2026: ACL has adopted [sustainable reviewer policy](https://aclrollingreview.org/sustainable-reviewing-2026), which caps individual author submissions to 20 in a single ARR cycle (and no more than 5 as a first or joint-first author). All authors are also required to have complete and accurate OpenReview profiles. While it is possible to initially register a submission with email only, all authors must have a valid and complete OpenReview account by day 8th after submission deadline at the latest, including ORCID and (for authors with prior publication history) DBLP / ACL Anthology links. Non-complying submissions will be desk rejected. Malicious manipulation of account information is subject to publication ethics sanctions.",
+        "order": 5,
+        "description": "Search for the author profile by first, middle and last name or email address. If the profile is not found, you can add the author by completing first, middle, and last names as well as author email address.\n\n NEW SINCE OCTOBER 2026: ACL has adopted [sustainable reviewer policy](https://aclrollingreview.org/sustainable-reviewing-2026), which caps individual author submissions to 20 in a single ARR cycle (and no more than 5 as a first or joint-first author). All authors are also required to have complete and accurate OpenReview profiles. While it is possible to initially register a submission with email only, **all authors must have a valid and complete OpenReview account within 48 hours after the submission deadline. The profiles must include ORCID and (for authors with prior publication history) DBLP / ACL Anthology links. Non-complying submissions will be desk rejected.** Malicious manipulation of account information is subject to publication ethics sanctions.",
         "value": {
             "param": {
                 "type": "profile{}",
@@ -109,29 +121,29 @@ arr_submission_content = {
         }
     },
     "service_contributor": {
-        "order": 4,
-        "description": "NEW IN OCTOBER 2026: ACL has adopted [sustainable reviewer policy](https://aclrollingreview.org/sustainable-reviewing-2026), which caps the submissions to the available reviewing capacity. Submissions without service capacity go into a lottery for whatever spare capacity remains. To be guaranteed reviewing, please provide the OpenReview ID of the designated service contributor, willing and qualified to review. Typically it is one of the authors, but other qualified individuals can also be nominated. See [here](https://aclrollingreview.org/qualifications) for qualification requirements for various service roles, as well as instructions for automated qualification checks and applying for manual verification. \n\n A single contributor can be nominated for at most 2 submissions (to reiterate, non-author qualified colleagues can be recruited when groups find themselves out of capacity). The service contributors must file a registration form 48h after submission deadline at the latest, confirming that they will serve, and that they vouch for the quality of submission. They must have complete and accurate OpenReview profiles incl. ORCID, DBLP, Anthology links. In case of any emergencies the designated service contributors must file an emergency declaration, providing a qualified and willing replacement. Otherwise any submissions they serve as contributors for, or are authors of, will be desk-rejected.\n\n Search for the contributor profile by first, middle and last name or email address.",
+        "order": 6,
+        "description": "NEW SINCE OCTOBER 2026: ACL has adopted [sustainable reviewer policy](https://aclrollingreview.org/sustainable-reviewing-2026), which caps the submissions to the available reviewing capacity. Submissions without service capacity go into a lottery for whatever spare capacity remains. To be guaranteed reviewing, please provide the OpenReview ID of the designated service contributor, willing and qualified to review. Typically it is one of the authors, but other individuals can also be nominated, **as long as they are qualified for the track of the submission**. See [here](https://aclrollingreview.org/qualifications) for qualification requirements for various service roles, as well as instructions for automated qualification checks and applying for manual verification (by December 28, 2026 (AoE) at the latest for January 2027 review cycle).\n\nA contributor can be nominated for at most two submissions. Within 48 hours of the submission deadline, each nominee must register once and confirm each nomination separately in the [January contributor console](https://openreview.net/group?id=aclweb.org/ACL/ARR/2027/January/Contributors). By confirming, they vouch for the quality of that submission. They must also complete their OpenReview profile, including ORCID, DBLP and ACL Anthology links. The deadline is January 6, 2027 at 23:59 AoE. In an emergency during review they must file an emergency declaration and provide a qualified, willing replacement. Otherwise the submissions they serve or coauthor will be desk rejected.\n\nSearch for the contributor by name or email address.",
         "value": {
             "param": {
                 "type": "profile{}",
+                "optional": True,
+                "deletable": True,
                 "regex": "^~\\S+$|([a-z0-9_\\-\\.]{1,}@[a-z0-9_\\-\\.]{2,}\\.[a-z]{2,},){0,}([a-z0-9_\\-\\.]{1,}@[a-z0-9_\\-\\.]{2,}\\.[a-z]{2,})"
             }
         }
     },
-    "TLDR": {
-        "order": 5,
-        "description": "\"Too Long; Didn't Read\": a short sentence describing your paper",
+    "keywords": {
+        "description": "Comma separated list of keywords.",
+        "order": 7,
         "value": {
             "param": {
-                "fieldName": "TL;DR",
-                "type": "string",
-                "minLength": 1,
-                "optional": True
+                "type": "string[]",
+                "regex": ".+"
             }
         }
     },
     "abstract": {
-        "order": 6,
+        "order": 2,
         "description": "Abstract of paper. Add TeX formulas using the following formats: $In-line Formula$ or $$Block Formula$$.",
         "value": {
             "param": {
@@ -143,7 +155,7 @@ arr_submission_content = {
         }
     },
     "pdf": {
-        "order": 7,
+        "order": 8,
         "description": "Upload a PDF file that ends with .pdf. To avoid desk rejection, please consult the ARR [list of common submission issues](https://aclrollingreview.org/authorchecklist).",
         "value": {
             "param": {
@@ -151,6 +163,22 @@ arr_submission_content = {
                 "maxSize": 50,
                 "extensions": [
                     "pdf"
+                ]
+            }
+        }
+    },
+    "PDF_source_files": {
+        "order": 9,
+        "readers": ["{venue_id}", "{paper_authors_id}"],
+        "description": "NEW: upload one ZIP or TGZ archive of up to 200 MB containing the source files for the pdf files of this submission. Make sure to include the main .tex file, style files, bibliography and media. They do not have to be anonymized (only the paper’s authors and program chairs can access this archive). The pdf source files do not have to compile, like in arXiv submissions, but ARR will desk reject submissions if the source content differs from the submitted paper. Program chairs may consult these files when reviewing a possible desk rejection.\n\nYou can replace this archive during the 48-hour metadata grace period after the submission deadline. The main PDF and author list are frozen during this period.\n\nFor January 2027, if you used an alternative markup system such as Typst, upload the original source files and bibliography in that system. In the future, ARR does not officially support alternative templates and expects LaTeX sources for future automated checks. The Word template was discontinued in 2025.",
+        "value": {
+            "param": {
+                "type": "file",
+                "maxSize": 200,
+                "optional": False,
+                "extensions": [
+                    "tgz",
+                    "zip"
                 ]
             }
         }
@@ -168,7 +196,7 @@ arr_submission_content = {
             }
         },
         "description": "Long or short. See the CFP for the requirements for long and short papers.",
-        "order": 8
+        "order": 10
     },
     "research_area": {
         "value": {
@@ -180,10 +208,10 @@ arr_submission_content = {
             }
         },
         "description": "Research Areas / Tracks. Select the most relevant research area / track for your paper. This will be used to inform the reviewer and area chair assignment.",
-        "order": 9
+        "order": 11
     },
     "research_area_keywords": {
-        "order": 10,
+        "order": 12,
         "description": "Area-specific keywords. Please provide a comma-separated list of keywords from this page: https://aclrollingreview.org/areas",
         "value": {
             "param": {
@@ -202,7 +230,7 @@ arr_submission_content = {
             }
         },
         "description": "Which of the following types of contributions does your paper make? This will inform the reviewers and meta-reviewer about what to look for in your work. If there are several, select the type of the primary contribution.",
-        "order": 11
+        "order": 13
     },
     "languages_studied": {
         "value": {
@@ -214,7 +242,7 @@ arr_submission_content = {
             }
         },
         "description": "Please select the natural languages studied in your submission. This form supports languages in the ISO 639-1 standard.",
-        "order": 12
+        "order": 14
     },
     "other_languages": {
         "value": {
@@ -224,7 +252,7 @@ arr_submission_content = {
             }
         },
         "description": "If a language studied in your submission is not listed above, list it here.",
-        "order": 13
+        "order": 15
     },
     "previous_URL": {
         "value": {
@@ -236,7 +264,7 @@ arr_submission_content = {
             }
         },
         "description": "[COMPULSORY IF THIS IS A RESUBMISSION]: Provide the URL of your previous submission to ACL Rolling Review (this URL will look like https://openreview.net/forum?id=<some string>). Make sure to only add the paper id and not other parameters after &. Submissions that do not acknowledge prior versions reviewed at ARR can be desk rejected (see ARR CFP: https://aclrollingreview.org/cfp#resubmission-policy).",
-        "order": 14
+        "order": 16
     },
     "explanation_of_revisions_PDF": {
         "value": {
@@ -250,7 +278,7 @@ arr_submission_content = {
             }
         },
         "description": "[COMPULSORY IF THIS IS A RESUBMISSION]: Upload a single PDF describing how you have changed your paper in response to your previous round of reviews. Note: this should NOT be a printout of your comments from the in-cycle author response period. This should be a new document that maintains anonymity and describes changes since your last submission. If any changes to the author list were made in the resubmission, do NOT include this information here. You may optionally prepend this content to the main submission pdf, to increase its visibility for reviewers (in addition to the compulsory upload of the separate file in this field). See more details in the ARR CFP: https://aclrollingreview.org/cfp#resubmission-policy",
-        "order": 15
+        "order": 17
     },
     "justification_for_author_changes": {
         "value": {
@@ -261,7 +289,7 @@ arr_submission_content = {
             }
         },
         "description": "If there were any changes to the author list since the original submission, please justify it here. Do NOT include this information in the above explanation of revisions PDF, as this will be a breach of anonymity.",
-        "order": 16
+        "order": 18
     },
     "reassignment_request_area_chair": {
         "value": {
@@ -276,7 +304,7 @@ arr_submission_content = {
             }
         },
         "description": "Do you want your submission to go to a different area chair? If you want your submission to go to the same area chair and they are unavailable this cycle, you will be assigned a new area chair.",
-        "order": 17
+        "order": 19
     },
     "reassignment_request_reviewers": {
         "value": {
@@ -291,7 +319,7 @@ arr_submission_content = {
             }
         },
         "description": "Do you want your submission to go to a different set of reviewers? If you want your submission to go to the same set of reviewers and at least one are unavailable this cycle, you will be assigned new reviewers in their place.",
-        "order": 18
+        "order": 20
     },
     "justification_for_not_keeping_action_editor_or_reviewers": {
         "value": {
@@ -302,7 +330,7 @@ arr_submission_content = {
             }
         },
         "description": "Please specify reason for any reassignment request. Reasons may include clear lack of expertise in the area or dismissing the work without any concrete comments regarding correctness of the results or argumentation, limited perceived impact of the methods or findings, lack of clarity in exposition, or other valid criticisms. It is up to the discretion of the area chairs or editors in chief regarding whether to heed these requests.",
-        "order": 19
+        "order": 21
     },
     "software": {
         "value": {
@@ -317,13 +345,13 @@ arr_submission_content = {
             }
         },
         "description": "Each ARR submission can be accompanied by one .tgz or .zip archive containing software (max. 200MB).",
-        "order": 20
+        "order": 22
     },
     "data": {
         "value": {
             "param": {
                 "type": "file",
-                "maxSize": 50,
+                "maxSize": 200,
                 "extensions": [
                     "tgz",
                     "zip"
@@ -332,7 +360,7 @@ arr_submission_content = {
             }
         },
         "description": "Each ARR submission can be accompanied by one .tgz or .zip archive containing data (max. 200MB). Any anonymized concurrent submissions by the same authors, referenced within the paper, can also be provided in this field.",
-        "order": 21
+        "order": 23
     },
     "preprint": {
         "value": {
@@ -347,7 +375,7 @@ arr_submission_content = {
             }
         },
         "description": "Would the authors like ARR to release a public anonymous pre-print of the submission?",
-        "order": 22
+        "order": 24
     },
     "preprint_status": {
         "value": {
@@ -363,7 +391,7 @@ arr_submission_content = {
             }
         },
         "description": "Is there are a publicly available non-anonymous preprints of this paper, or do you plan to release one? Note, all options for this question are permitted under the updated ACL preprint policy. We are collecting this information to help inform the review process. The last option is binding, i.e. you cannot change your mind later in the cycle. \n\n NB: this category is about the possibility of deanonymization, rather than any specific publication channel such as arXiv. So e.g. withdrawn publications from other conferences also count as preprints, as long as they reveal the authors' names.",
-        "order": 23
+        "order": 25
     },
     "existing_preprints": {
         "value": {
@@ -374,7 +402,7 @@ arr_submission_content = {
             }
         },
         "description": "If there are any publicly available non-anonymous preprints of this paper, please list them here (provide the URLs please).",
-        "order": 24
+        "order": 26
     },
     "preferred_venue": {
         "value": {
@@ -393,7 +421,7 @@ arr_submission_content = {
             }
         },
         "description": "If you have a venue that you are hoping to submit this paper to, please enter it here. You must enter the designated acronym from this list: https://aclrollingreview.org/dates. Note that entering a preferred venue is not a firm commitment to submit your paper to this venue, but it will help ARR and the venue chairs in planning, so we highly recommend filling in your current intentions. Please enter only your first choice.",
-        "order": 25
+        "order": 27
     },
     "visa_needs": {
         "value": {
@@ -408,7 +436,7 @@ arr_submission_content = {
             }
         },
         "description": "If this submission is successfully reviewed, committed and accepted to your target venue specified above, will the presenting author need a visa to attend the conference? This question is only to assist the program chairs with estimating the visa needs of the prospective participants.",
-        "order": 26
+        "order": 28
     },
     "country_of_origin": {
         "value": {
@@ -420,7 +448,7 @@ arr_submission_content = {
             }
         },
         "description": "If this submission is successfully reviewed, committed and accepted to your target venue specified above, and the presenting author would need a visa to attend, what is the country of their origin? This question is only to assist the program chairs with estimating the visa needs of the prospective participants. Please specify the country with the two-letter country code, e.g. 'CN' for China (https://en.wikipedia.org/wiki/List_of_ISO_3166_country_codes)",
-        "order": 27
+        "order": 29
     },
     "consent_to_share_data": {
         "value": {
@@ -435,7 +463,7 @@ arr_submission_content = {
             }
         },
         "description": "I agree for the anonymized metadata associated with my submission to be included in a publicly available dataset. This dataset WILL include scores, anonymized paper and reviewer IDs that allow grouping the reviews by paper and by reviewer, as well as acceptance decisions and other numerical and categorical metadata. This dataset WILL NOT include any textual or uniquely attributable data like names, submission titles and texts, review texts, author responses, etc. Your decision to opt-in the data does not affect the reviewing of your submission in any way.",
-        "order": 28
+        "order": 31
     },
     "consent_to_share_submission_details": {
         "value": {
@@ -449,7 +477,7 @@ arr_submission_content = {
             }
         },
         "description": "Upon submitting this paper, authors agree to allow us to share their submission details (such as title, author names, and potentially abstract) with program committees from other conference venues for the purpose of verifying compliance with submission requirements.",
-        "order": 29
+        "order": 32
     },
     "author_submission_checklist": {
         "value": {
@@ -464,7 +492,7 @@ arr_submission_content = {
             }
         },
         "description": "On behalf of all authors, I confirm that this submission adheres to ARR requirements, and that the responsible NLP checklist accompanying this submission will be completed 48h after submission deadline at the latest (the checklist task is now separate, and it will appear in the author console after making a submission). I further confirm that all authors are aware of the duty to have complete and accurate OpenReview profiles, under penalty of desk rejection. The named service contributor, if any, is aware of their duties and will complete the registration form 48h after submission deadline at the latest.\n\n Note: to help the authors avoid desk rejections, we prepared a list of common submission problems to check for: https://aclrollingreview.org/authorchecklist",
-        "order": 30
+        "order": 33
     },
     "Association_for_Computational_Linguistics_-_Blind_Submission_License_Agreement": {
         "order": 34,
@@ -498,7 +526,7 @@ responsible_nlp_checklist = {
                 "type": "string"
             }
         },
-        "description": "Did you discuss any potential ethical, societal or environmental risks of your work? \n\nThis question and those that follow are from the Responsible Research Checklist, please see this page for advice on filling it in: https://aclrollingreview.org/responsibleNLPresearch/. Please note that inappropriate or missing answers to checklist questions can be grounds for DESK REJECTION. If your answer to a given question is 'yes' or 'no', rather than 'n/a', the 'elaboration' fields MUST be filled in.\n\n Responsible NLP checklist is part of the reviewing process, and it also becomes part of the submission's record for the broader audience. It will be part of submission page if you chose to make it public as an anonymous preprint, and it be included with final publication on ACL Anthology (you will be able to provide a camera-ready version).",
+        "description": "Did you discuss any potential ethical, societal or environmental risks of your work? \n\nThis question and those that follow are from the Responsible Research Checklist, please see this page for advice on filling it in: https://aclrollingreview.org/responsibleNLPresearch/. Please note that inappropriate or missing answers to checklist questions can be grounds for DESK REJECTION. If your answer to a given question is 'yes' or 'no', rather than 'n/a', the 'elaboration' fields MUST be filled in.\n\nThe Responsible NLP Checklist is part of the reviewing process, and it also becomes part of the submission's record for the broader audience. It will be part of the submission page if you choose to make it public as an anonymous preprint, and it will be included with the final publication on the ACL Anthology (you will be able to provide a camera-ready version).",
         "order": 35
     },
     "A1_elaboration": {
@@ -683,6 +711,32 @@ responsible_nlp_checklist = {
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
         "order": 49
     },
+    "B7_synthetic_data": {
+        "value": {
+            "param": {
+                "input": "radio",
+                "enum": [
+                    "Yes",
+                    "No",
+                    "N/A"
+                ],
+                "type": "string"
+            }
+        },
+        "description": "If you created any synthetic data, or relied on LLM annotation, did you provide meaningful human validation, or a justification for why it is not needed? Overall, synthetic data is expected to be validated as correctly representing the target phenomenon, beyond a cursory check by the authors (unless there is a good reason why this is not possible or not needed in this specific case). Likewise, automated annotations should come with meaningful quality assessments, unless the same judge model was already validated in the same context.",
+        "order": 50
+    },
+    "B7_elaboration": {
+        "value": {
+            "param": {
+                "minLength": 1,
+                "type": "string",
+                "optional": True
+            }
+        },
+        "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
+        "order": 51
+    },
     "C_computational_experiments": {
         "value": {
             "param": {
@@ -695,7 +749,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Is the main goal of this work to present results of computational experiments?",
-        "order": 50
+        "order": 52
     },
     "C1_model_size_and_budget": {
         "value": {
@@ -710,7 +764,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you report the number of parameters in the models used, the total computational budget (e.g., GPU hours), and computing infrastructure used?",
-        "order": 51
+        "order": 53
     },
     "C1_elaboration": {
         "value": {
@@ -721,7 +775,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 52
+        "order": 54
     },
     "C2_experimental_setup_and_hyperparameters": {
         "value": {
@@ -736,7 +790,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you discuss the experimental setup, e.g. hyperparameter search, best-found hyperparameter values, number and selection of in-context examples?",
-        "order": 53
+        "order": 55
     },
     "C2_elaboration": {
         "value": {
@@ -747,7 +801,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 54
+        "order": 56
     },
     "C3_descriptive_statistics": {
         "value": {
@@ -762,7 +816,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you report descriptive statistics about your results (e.g., error bars around results, summary statistics from sets of experiments), and is it transparent whether you are reporting the max, mean, etc. or just a single run?",
-        "order": 55
+        "order": 57
     },
     "C3_elaboration": {
         "value": {
@@ -773,7 +827,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 56
+        "order": 58
     },
     "C4_parameters_for_packages": {
         "value": {
@@ -788,7 +842,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "If you used existing packages (e.g., for preprocessing, for normalization, or for evaluation, such as NLTK, ROUGE, LM Evaluation Harness etc.), did you report the implementation, model, and parameter settings used?",
-        "order": 57
+        "order": 59
     },
     "C4_elaboration": {
         "value": {
@@ -799,7 +853,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 58
+        "order": 60
     },
     "D_human_subjects_including_annotators": {
         "value": {
@@ -813,7 +867,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you use human annotators (e.g., crowdworkers) or research with human participants?",
-        "order": 59
+        "order": 61
     },
     "D1_instructions_given_to_participants": {
         "value": {
@@ -828,7 +882,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you report the full text of instructions given to participants, including e.g., screenshots, disclaimers of any risks to participants or annotators, etc.?",
-        "order": 60
+        "order": 62
     },
     "D1_elaboration": {
         "value": {
@@ -839,7 +893,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 61
+        "order": 63
     },
     "D2_recruitment_and_payment": {
         "value": {
@@ -854,7 +908,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you report information about how you recruited (e.g., crowdsourcing platform, students), collected consent from, and paid the participants? If applicable, did you discuss if the payment was adequate and participation free of coercion? (except the case where all annotations were provided by the authors of the submission)",
-        "order": 62
+        "order": 64
     },
     "D2_elaboration": {
         "value": {
@@ -865,7 +919,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 63
+        "order": 65
     },
     "D3_data_consent": {
         "value": {
@@ -880,7 +934,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you discuss whether and how consent was obtained from people whose data you're using/curating? (except the case where all annotations were provided by the authors of the submission)",
-        "order": 64
+        "order": 66
     },
     "D3_elaboration": {
         "value": {
@@ -891,7 +945,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 65
+        "order": 67
     },
     "D4_ethics_review_board_approval": {
         "value": {
@@ -906,7 +960,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Was the data collection protocol approved (or determined exempt) by an ethics review board in the relevant institutional framework?",
-        "order": 66
+        "order": 68
     },
     "D4_elaboration": {
         "value": {
@@ -917,7 +971,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 67
+        "order": 69
     },
     "D5_annotator_population": {
         "value": {
@@ -932,7 +986,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you report the relevant demographic and geographic characteristics of the annotator population that is the source of the data? (except the case where all annotations were provided by the authors of the submission)",
-        "order": 68
+        "order": 70
     },
     "D5_elaboration": {
         "value": {
@@ -943,7 +997,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number. For no, justify why not.",
-        "order": 69
+        "order": 71
     },    
     "E_substantive_ai_assistance_in_research_or_writing": {
         "value": {
@@ -957,7 +1011,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "Did you use AI assistants (e.g., ChatGPT, Copilot) in your research (except as a research object), coding (beyond IDE autocomplete), or writing (beyond grammar or spell-checking)?",
-        "order": 70
+        "order": 72
     },
     "E1_information_about_substantive_ai_assistance": {
         "value": {
@@ -972,7 +1026,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "If you used any AI assistants for any substantive assistance in writing (beyond grammar or spell-checking), coding (beyond IDE autocomplete), or literature search, did you include information about your use? This question does NOT apply to LLMs used as research objects.",
-        "order": 71
+        "order": 73
     },
     "E1_elaboration": {
         "value": {
@@ -983,7 +1037,7 @@ responsible_nlp_checklist = {
             }
         },
         "description": "[COMPULSORY IF YES/NO] For yes, provide a section number, or include your elaboration directly in the checklist response. For no, justify why not.",
-        "order": 72
+        "order": 74
     }    
 }
  
@@ -1037,6 +1091,7 @@ arr_author_consent_content = {
 
 hide_fields = [
     "TLDR",
+    "PDF_source_files",
     "justification_for_author_changes",
     "preferred_venue",
     "visa_needs",
