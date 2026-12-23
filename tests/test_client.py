@@ -291,7 +291,7 @@ class TestClient():
                     'authorids': { 'value': ['mbok@mail.com', 'andrew@mail.com'] },
                     'authors': { 'value': ['Melisa Bok', 'Andrew Mc'] },
                     'keywords': { 'value': ['keyword1', 'keyword2'] },
-                    'pdf': { 'value': '/pdf/22234qweoiuweroi22234qweoiuweroi12345678.pdf' },
+                    'pdf': { 'value': helpers.upload_file(author_client, invitation, 'pdf') },
                 }
             )
         )
