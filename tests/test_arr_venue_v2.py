@@ -15,7 +15,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from openreview.venue import matching
 from openreview.stages.arr_content import (
-    arr_submission_content as default_submission_content,
+    arr_submission_content,
     arr_withdrawal_content,
     hide_fields,
     hide_fields_from_public,
@@ -30,11 +30,6 @@ from openreview.stages.arr_content import (
     arr_ac_max_load_task,
     arr_sac_max_load_task
 )
-
-# The 2023 cycles remove keywords, so omit them from Additional Submission Options.
-arr_submission_content = deepcopy(default_submission_content)
-del arr_submission_content['keywords']
-
 # API2 template from ICML
 class TestARRVenueV2():
 
@@ -371,6 +366,7 @@ class TestARRVenueV2():
         # Update submission fields
         ## override file size for tests
         arr_submission_content['software']['value']['param']['maxSize'] = 50
+        arr_submission_content['PDF_source_files']['value']['param']['maxSize'] = 50
         pc_client.post_note(openreview.Note(
             invitation=f'openreview.net/Support/-/Request{request_form_note.number}/Revision',
             forum=request_form_note.id,
@@ -722,6 +718,7 @@ class TestARRVenueV2():
         # Update submission fields
         ## override file size for tests
         arr_submission_content['software']['value']['param']['maxSize'] = 50
+        arr_submission_content['PDF_source_files']['value']['param']['maxSize'] = 50
         pc_client.post_note(openreview.Note(
             invitation=f'openreview.net/Support/-/Request{request_form_note.number}/Revision',
             forum=request_form_note.id,
@@ -785,7 +782,7 @@ class TestARRVenueV2():
                 'visa_needs': { 'value': 'no' },
                 'country_of_origin': {'value': 'US'},
                 'service_contributor': {'value': ['~SomeFirstName_User1']},
-                'PDF_source_files': {'value': '/pdf/' + 'p' * 40 + '.zip'},
+                'PDF_source_files': {'value': '/attachment/' + 's' * 40 + '.zip'},
                 'consent_to_share_data': { 'value': 'yes' },
                 'consent_to_share_submission_details': { 'value': 'On behalf of all authors, we agree to the terms above to share our submission details.' },
                 "author_submission_checklist": { 'value': 'yes' },
@@ -1597,7 +1594,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
             'visa_needs': { 'value': 'no' },
             'country_of_origin': {'value': 'US'},
             'service_contributor': {'value': ['~SomeFirstName_User1']},
-            'PDF_source_files': {'value': '/pdf/' + 'p' * 40 + '.zip'},
+            'PDF_source_files': {'value': '/attachment/' + 's' * 40 + '.zip'},
             'consent_to_share_data': { 'value': 'yes' },
             'consent_to_share_submission_details': { 'value': 'On behalf of all authors, we agree to the terms above to share our submission details.' },
             "author_submission_checklist": { 'value': 'yes' },
@@ -1880,7 +1877,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
             'visa_needs': { 'value': 'no' },
             'country_of_origin': {'value': 'US'},
             'service_contributor': {'value': ['~SomeFirstName_User1']},
-            'PDF_source_files': {'value': '/pdf/' + 'p' * 40 + '.zip'},
+            'PDF_source_files': {'value': '/attachment/' + 's' * 40 + '.zip'},
             'consent_to_share_data': { 'value': 'yes' },
             'consent_to_share_submission_details': { 'value': 'On behalf of all authors, we agree to the terms above to share our submission details.' },
             "author_submission_checklist": { 'value': 'yes' },
@@ -2555,7 +2552,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                 'visa_needs': { 'value': 'no' },
                 'country_of_origin': {'value': 'US'},
                 'service_contributor': {'value': ['~SomeFirstName_User1']},
-                'PDF_source_files': {'value': '/pdf/' + 'p' * 40 + '.zip'},
+                'PDF_source_files': {'value': '/attachment/' + 's' * 40 + '.zip'},
                 'consent_to_share_data': { 'value': 'yes' },
                 'consent_to_share_submission_details': { 'value': 'On behalf of all authors, we agree to the terms above to share our submission details.' },
                 "author_submission_checklist": { 'value': 'yes' },
@@ -2900,15 +2897,11 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
         pc_client_v2=openreview.api.OpenReviewClient(username='pc@aclrollingreview.org', password=helpers.strong_password)
         request_form=pc_client.get_notes(invitation='openreview.net/Support/-/Request_Form')[1]
 
-        # Source files are restricted even before submissions close.
+        ## assert that no readers exist for any submission
         submissions = pc_client_v2.get_notes(invitation='aclweb.org/ACL/ARR/2023/August/-/Submission', sort='number:asc')
         for submission in submissions:
             assert 'readers' not in submission.content['authors']
             assert 'readers' not in submission.content['authorids']
-            assert submission.content['PDF_source_files']['readers'] == [
-                'aclweb.org/ACL/ARR/2023/August',
-                f'aclweb.org/ACL/ARR/2023/August/Submission{submission.number}/Authors'
-            ]
 
         ## close the submissions
         now = datetime.datetime.now()
@@ -3068,6 +3061,8 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
 
 
         assert submissions[1].readers == ['everyone']
+        guest_client = openreview.api.OpenReviewClient(baseurl=openreview_client.baseurl)
+        assert 'PDF_source_files' not in guest_client.get_note(submissions[1].id).content
         public_field_readers = {
             number: [
                 'aclweb.org/ACL/ARR/2023/August/Program_Chairs',
@@ -3321,7 +3316,7 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
             "visa_needs": { "value": "no" },
             'country_of_origin': {'value': 'US'},
             'service_contributor': {'value': ['~SomeFirstName_User1']},
-            'PDF_source_files': {'value': '/pdf/' + 'p' * 40 + '.zip'},
+            'PDF_source_files': {'value': '/attachment/' + 's' * 40 + '.zip'},
             "consent_to_share_data": { "value": "yes" },
             "consent_to_share_submission_details": { "value": "On behalf of all authors, we agree to the terms above to share our submission details." },
             "author_submission_checklist": { "value": "yes" },
@@ -3409,7 +3404,9 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
             if field in public_metadata_invitation.edit['note']['content'] and 'value' in value
         }
         public_revision_content['title'] = {'value': 'public metadata edit title'}
-        public_revision_content['PDF_source_files'] = {'value': '/pdf/' + 's' * 40 + '.tgz'}
+        public_revision_content['PDF_source_files'] = {'value': pc_client_v2.put_attachment(
+            os.path.join(os.path.dirname(__file__), 'data/paper.pdf.zip'), public_metadata_invitation.id, 'PDF_source_files'
+        )}
 
         public_revision_edit = pc_client_v2.post_note_edit(
             invitation=f"aclweb.org/ACL/ARR/2023/August/Submission{public_submission.number}/-/Submission_Metadata_Revision",
@@ -3423,9 +3420,13 @@ Abstract: This is an abstract 1''' in messages[0]['content']['text']
 
         updated_public_submission = openreview_client.get_note(public_submission.id)
         assert updated_public_submission.content['title']['value'] == 'public metadata edit title'
-        assert updated_public_submission.content['PDF_source_files']['value'] == public_revision_content['PDF_source_files']['value']
-        assert updated_public_submission.content['PDF_source_files']['readers'] == public_submission.content['PDF_source_files']['readers']
         assert 'public metadata edit title' in updated_public_submission.content['_bibtex']['value']
+        assert pc_client_v2.get_attachment('PDF_source_files', id=public_submission.id)
+        guest_client = openreview.api.OpenReviewClient(baseurl=openreview_client.baseurl)
+        assert 'PDF_source_files' not in guest_client.get_note(public_submission.id).content
+        with pytest.raises(openreview.OpenReviewException) as excinfo:
+            guest_client.get_attachment('PDF_source_files', id=public_submission.id)
+        assert excinfo.value.args[0]['status'] in (401, 403, 404)
 
         # Change dates
         past_start = now - datetime.timedelta(days=2)

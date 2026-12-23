@@ -101,7 +101,7 @@ arr_submission_content = {
         }
     },
     "authors": {
-        "order": 4,
+        "order": 5,
         "value": {
             "param": {
                 "type": "string[]",
@@ -111,7 +111,7 @@ arr_submission_content = {
         }
     },
     "authorids": {
-        "order": 5,
+        "order": 6,
         "description": "Search for the author profile by first, middle and last name or email address. If the profile is not found, you can add the author by completing first, middle, and last names as well as author email address.\n\n NEW SINCE OCTOBER 2026: ACL has adopted [sustainable reviewer policy](https://aclrollingreview.org/sustainable-reviewing-2026), which caps individual author submissions to 20 in a single ARR cycle (and no more than 5 as a first or joint-first author). All authors are also required to have complete and accurate OpenReview profiles. While it is possible to initially register a submission with email only, **all authors must have a valid and complete OpenReview account within 48 hours after the submission deadline. The profiles must include ORCID and (for authors with prior publication history) DBLP / ACL Anthology links. Non-complying submissions will be desk rejected.** Malicious manipulation of account information is subject to publication ethics sanctions.",
         "value": {
             "param": {
@@ -121,7 +121,7 @@ arr_submission_content = {
         }
     },
     "service_contributor": {
-        "order": 6,
+        "order": 7,
         "description": "NEW SINCE OCTOBER 2026: ACL has adopted [sustainable reviewer policy](https://aclrollingreview.org/sustainable-reviewing-2026), which caps the submissions to the available reviewing capacity. Submissions without service capacity go into a lottery for whatever spare capacity remains. To be guaranteed reviewing, please provide the OpenReview ID of the designated service contributor, willing and qualified to review. Typically it is one of the authors, but other individuals can also be nominated, **as long as they are qualified for the track of the submission**. See [here](https://aclrollingreview.org/qualifications) for qualification requirements for various service roles, as well as instructions for automated qualification checks and applying for manual verification (by December 28, 2026 (AoE) at the latest for January 2027 review cycle).\n\nA contributor can be nominated for at most two submissions. Within 48 hours of the submission deadline, each nominee must register once and confirm each nomination separately in the [January contributor console](https://openreview.net/group?id=aclweb.org/ACL/ARR/2027/January/Contributors). By confirming, they vouch for the quality of that submission. They must also complete their OpenReview profile, including ORCID, DBLP and ACL Anthology links. The deadline is January 6, 2027 at 23:59 AoE. In an emergency during review they must file an emergency declaration and provide a qualified, willing replacement. Otherwise the submissions they serve or coauthor will be desk rejected.\n\nSearch for the contributor by name or email address.",
         "value": {
             "param": {
@@ -129,16 +129,6 @@ arr_submission_content = {
                 "optional": True,
                 "deletable": True,
                 "regex": "^~\\S+$|([a-z0-9_\\-\\.]{1,}@[a-z0-9_\\-\\.]{2,}\\.[a-z]{2,},){0,}([a-z0-9_\\-\\.]{1,}@[a-z0-9_\\-\\.]{2,}\\.[a-z]{2,})"
-            }
-        }
-    },
-    "keywords": {
-        "description": "Comma separated list of keywords.",
-        "order": 7,
-        "value": {
-            "param": {
-                "type": "string[]",
-                "regex": ".+"
             }
         }
     },
@@ -169,7 +159,6 @@ arr_submission_content = {
     },
     "PDF_source_files": {
         "order": 9,
-        "readers": ["{venue_id}", "{paper_authors_id}"],
         "description": "NEW: upload one ZIP or TGZ archive of up to 200 MB containing the source files for the pdf files of this submission. Make sure to include the main .tex file, style files, bibliography and media. They do not have to be anonymized (only the paper’s authors and program chairs can access this archive). The pdf source files do not have to compile, like in arXiv submissions, but ARR will desk reject submissions if the source content differs from the submitted paper. Program chairs may consult these files when reviewing a possible desk rejection.\n\nYou can replace this archive during the 48-hour metadata grace period after the submission deadline. The main PDF and author list are frozen during this period.\n\nFor January 2027, if you used an alternative markup system such as Typst, upload the original source files and bibliography in that system. In the future, ARR does not officially support alternative templates and expects LaTeX sources for future automated checks. The Word template was discontinued in 2025.",
         "value": {
             "param": {
@@ -351,7 +340,7 @@ arr_submission_content = {
         "value": {
             "param": {
                 "type": "file",
-                "maxSize": 200,
+                "maxSize": 50,
                 "extensions": [
                     "tgz",
                     "zip"
