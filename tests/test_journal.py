@@ -696,9 +696,12 @@ class TestJournal():
         assert payment_invitation.invitations == [f'{venue_id}/-/Submission_Fee_Payment']
         assert payment_invitation.readers == [venue_id, f'{venue_id}/Paper1/Authors', support_group_id]
         assert payment_invitation.invitees == [venue_id, f'{venue_id}/Paper1/Authors', support_group_id]
-        assert payment_invitation.duedate
-        assert not payment_invitation.expdate
-        assert payment_invitation.content['amount']['value'] == 2000
+        ## the fee is due 30 days after the submission, and it can not be paid after that
+        now = datetime.datetime.now()
+        assert payment_invitation.duedate > openreview.tools.datetime_millis(now + datetime.timedelta(days = 29))
+        assert payment_invitation.duedate < openreview.tools.datetime_millis(now + datetime.timedelta(days = 31))
+        assert payment_invitation.expdate == payment_invitation.duedate
+        assert payment_invitation.edit['payment']['amount'] == 2000
         assert payment_invitation.content['currency']['value'] == 'USD'
 
         ## only the authors of the submission can pay its fee, nobody else can even see it

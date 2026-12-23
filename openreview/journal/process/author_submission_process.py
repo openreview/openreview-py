@@ -9,7 +9,7 @@ def process(client, edit, invitation):
     ## if there is a submission fee, the expertise request and the AI review invitation wait until it is paid
     if journal.get_submission_fee():
         print('Setting submission fee invitation for note:', note.id)
-        journal.invitation_builder.set_note_submission_fee_invitation(note, duedate=journal.get_due_date(weeks=2))
+        journal.invitation_builder.set_note_submission_fee_invitation(note, duedate=journal.get_due_date(days=30))
     elif journal.should_enable_ai_review():
         journal.invitation_builder.set_note_ai_review_invitation(note)
 

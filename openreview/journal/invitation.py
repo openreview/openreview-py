@@ -7963,6 +7963,7 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             'writers': [venue_id, support_group_id],
             'invitees': [venue_id, self.journal.get_authors_id(number='${3/content/noteNumber/value}'), support_group_id],
             'duedate': '${2/content/duedate/value}',
+            'expdate': '${2/content/duedate/value}',
             'process': '''def process_update(client, payment, invitation, existing_payment):
     meta_invitation = client.get_invitation(invitation.invitations[0])
     script = meta_invitation.content['process_script']['value']
