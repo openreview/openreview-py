@@ -4,8 +4,14 @@ def process(client, edit, invitation):
 
     journal = openreview.journal.Journal()
 
-    ## setup author submission invitations
     journal.setup_author_submission(note)
+
+    ## if there is a submission fee, the expertise request and the AI review invitation wait until it is paid
+    if journal.get_submission_fee():
+        print('Setting submission fee invitation for note:', note.id)
+        journal.invitation_builder.set_note_submission_fee_invitation(note, duedate=journal.get_due_date(days=30))
+    elif journal.should_enable_ai_review():
+        journal.invitation_builder.set_note_ai_review_invitation(note)
 
     author_group = client.get_group(journal.get_authors_id())
     author_email_template = author_group.content.get('new_submission_email_template_script', {}).get('value')
@@ -38,7 +44,4 @@ def process(client, edit, invitation):
             replyTo=journal.contact_info, 
             signature=journal.venue_id,
             sender=journal.get_message_sender()
-        )   
-
-    if journal.should_enable_ai_review():
-        journal.invitation_builder.set_note_ai_review_invitation(note)
+        )

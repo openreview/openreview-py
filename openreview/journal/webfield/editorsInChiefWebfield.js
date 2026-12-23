@@ -59,6 +59,7 @@ var HEADER = {
   instructions: ''
 };
 var SUBMISSION_GROUP_NAME = 'Paper';
+var SUBMISSION_FEE_PAYMENT_NAME = 'Submission_Fee_Payment';
 var RECOMMENDATION_NAME = 'Recommendation';
 var REVIEW_APPROVAL_NAME = 'Review_Approval';
 var DESK_REJECTION_APPROVAL_NAME = 'Desk_Rejection_Approval';
@@ -323,6 +324,7 @@ var getGroupMembersCount = function(groupId) {
 // roughly 60% of the prefix query's payload.
 var getPaperInvitationsById = function() {
   var parentInvitationIds = [
+    VENUE_ID + '/-/' + SUBMISSION_FEE_PAYMENT_NAME,
     VENUE_ID + '/-/' + REVIEW_APPROVAL_NAME,
     VENUE_ID + '/-/' + DESK_REJECTION_APPROVAL_NAME,
     VENUE_ID + '/-/' + REVIEW_NAME,
@@ -434,7 +436,16 @@ var loadData = function() {
         roles[edge.tail] = edge.label;
         return roles;
       }, {});
-    }) : $.Deferred().resolve({}))
+    }) : $.Deferred().resolve({})),
+    perfTrack('  payments: submission fees', Webfield2.api.getAll('/payments', { domain: VENUE_ID, count: true }, 'payments')
+    .then(function(payments) {
+      return payments.reduce(function(paymentsByNoteId, payment) {
+        if (payment.invitations[0].endsWith('/-/' + SUBMISSION_FEE_PAYMENT_NAME)) {
+          (paymentsByNoteId[payment.note] = paymentsByNoteId[payment.note] || []).push(payment);
+        }
+        return paymentsByNoteId;
+      }, {});
+    }))
   );
 
   // Attached as a side effect so the original multi-value resolution is passed
@@ -470,7 +481,8 @@ var formatData = function(
   aeInvitationIds,
   aeRecommendations,
   aeTrackById,
-  reviewerRoleById
+  reviewerRoleById,
+  paymentsByNoteId
 ) {
   var referrerUrl = encodeURIComponent('[Editors-in-Chief Console](/group?id=' + EDITORS_IN_CHIEF_ID + '#paper-status)');
 
@@ -656,6 +668,11 @@ var formatData = function(
     tBlock = perfNow();
     // Build array of tasks
     var tasks = [];
+    // Payment by Authors
+    var paymentInvitation = invitationsById[getInvitationId(number, SUBMISSION_FEE_PAYMENT_NAME)];
+    var settledPayments = (paymentsByNoteId[submission.id] || []).filter(function(payment) {
+      return payment.status === 'paid';
+    });
     // AE Recommendation by Authors
     var aeRecommendationInvitation = invitationsById[getInvitationId(number, RECOMMENDATION_NAME, ACTION_EDITOR_NAME)];
     // Review approval by AE
@@ -693,6 +710,18 @@ var formatData = function(
     var retractionApprovalNotes = getReplies(submission, RETRACTION_APPROVAL_NAME);
 
     var earlylateTaskDueDate = 0;
+
+    if (paymentInvitation) {
+      var task = {
+        id: paymentInvitation.id,
+        cdate: paymentInvitation.cdate,
+        duedate: paymentInvitation.duedate,
+        complete: settledPayments.length > 0,
+        replies: settledPayments
+      };
+      earlylateTaskDueDate = updateEarlyLateTaskDuedate(earlylateTaskDueDate, task);
+      tasks.push(task);
+    }
 
     if (aeRecommendationInvitation) {
       var recommendationCount = aeRecommendations[submission.id] || 0;
