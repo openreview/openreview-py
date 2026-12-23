@@ -441,6 +441,12 @@ Visit [this page](https://openreview.net/group?id={self.journal.get_expert_revie
                             members=[],
                             content=content)
 
+        ## templates added after the authors group was created are added to existing journals too; the
+        ## EICs may have edited the templates already in the group, so those are kept as they are
+        if 'decision_reject_released_authors_email_template_script' not in (authors_group.content or {}):
+            authors_group.content = authors_group.content or {}
+            authors_group.content['decision_reject_released_authors_email_template_script'] = { 'value': author_decision_reject_released_authors_email_template }
+
         with open(os.path.join(os.path.dirname(__file__), 'webfield/authorsWebfield.js')) as f:
             content = f.read()
             content = content.replace("var VENUE_ID = '';", "var VENUE_ID = '" + venue_id + "';")

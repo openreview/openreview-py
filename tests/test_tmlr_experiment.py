@@ -444,7 +444,7 @@ note: replies to this email will go to the AE, {assigned_action_editor}.
                 'abstract': {'value': 'Experiment paper abstract'},
                 'authors': {'value': ['SomeFirstName User', 'Eve Garcia']},
                 'authorids': {'value': ['~SomeFirstName_User1', '~Eve_Garcia1']},
-                'pdf': {'value': '/pdf/' + 'p' * 40 + '.pdf'},
+                'pdf': {'value': helpers.upload_file(test_client, 'TMLRE/-/Submission', 'pdf')},
                 'competing_interests': {'value': 'None beyond the authors normal conflict of interests'},
                 'human_subjects_reporting': {'value': 'Not applicable'},
                 'submission_length': {'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -548,7 +548,7 @@ note: replies to this email will go to the AE, {assigned_action_editor}.
                 'abstract': {'value': 'Abstract of a paper that will be desk rejected'},
                 'authors': {'value': ['SomeFirstName User', 'Eve Garcia']},
                 'authorids': {'value': ['~SomeFirstName_User1', '~Eve_Garcia1']},
-                'pdf': {'value': '/pdf/' + 'p' * 40 + '.pdf'},
+                'pdf': {'value': helpers.upload_file(test_client, 'TMLRE/-/Submission', 'pdf')},
                 'competing_interests': {'value': 'None beyond the authors normal conflict of interests'},
                 'human_subjects_reporting': {'value': 'Not applicable'},
                 'submission_length': {'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -936,7 +936,7 @@ note: replies to this email will go to the AE, {assigned_action_editor}.
                 'authors': {'value': ['SomeFirstName User', 'Eve Garcia']},
                 'authorids': {'value': ['~SomeFirstName_User1', '~Eve_Garcia1']},
                 'abstract': {'value': 'Experiment paper abstract'},
-                'pdf': {'value': '/pdf/' + 'p' * 40 + '.pdf'},
+                'pdf': {'value': helpers.upload_file(test_client, f'{venue_id}/Paper1/-/Camera_Ready_Revision', 'pdf')},
                 'competing_interests': {'value': 'None beyond the authors normal conflict of interests'},
                 'human_subjects_reporting': {'value': 'Not applicable'},
             }))

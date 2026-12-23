@@ -200,7 +200,7 @@ Please follow this link: https://openreview.net/forum?id={submission_id}&noteId=
                     'title': { 'value': 'Paper 1 Title' },
                     'authors': { 'value': ['Celeste MartinezEleven']},
                     'authorids': { 'value': ['~Celeste_MartinezEleven1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(author_client, 'TestVenue.cc/-/提交', 'pdf') },
                     'keywords': {'value': ['aa'] }
                 }
             ))
@@ -226,7 +226,7 @@ Please follow this link: https://openreview.net/forum?id={submission_id}&noteId=
                     'title': { 'value': 'Paper 1 Title UPDATED' },
                     'authors': { 'value': ['Celeste MartinezEleven', 'Celeste MartinezTwelve']},
                     'authorids': { 'value': ['~Celeste_MartinezEleven1', '~Celeste_MartinezTwelve1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(author_client, 'TestVenue.cc/-/提交', 'pdf') },
                     'keywords': {'value': ['aa'] }
                 }
             ))
@@ -249,7 +249,7 @@ Please follow this link: https://openreview.net/forum?id={submission_id}&noteId=
                         'title': { 'value': 'Paper 2 Title' },
                         'authors': { 'value': ['Celeste MartinezEleven', 'Melisa BokEleven']},
                         'authorids': { 'value': ['~Celeste_MartinezEleven1', 'melisa@maileleven.com']},
-                        'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                        'pdf': {'value': helpers.upload_file(author_client, 'TestVenue.cc/-/提交', 'pdf') },
                         'keywords': {'value': ['aa'] }
                     }
                 ))
@@ -263,7 +263,7 @@ Please follow this link: https://openreview.net/forum?id={submission_id}&noteId=
                         'title': { 'value': 'Paper 2 Title' },
                         'authors': { 'value': ['Celeste MartinezEleven', 'Melisa BokEleven']},
                         'authorids': { 'value': ['~Celeste_MartinezEleven1', '~Melisa_BokEleven1']},
-                        'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                        'pdf': {'value': helpers.upload_file(author_client, 'TestVenue.cc/-/提交', 'pdf') },
                         'keywords': {'value': ['aa'] }
                     }
                 ))            
@@ -278,7 +278,7 @@ Please follow this link: https://openreview.net/forum?id={submission_id}&noteId=
                         'title': { 'value': 'Paper 2 Title' },
                         'authors': { 'value': ['Celeste MartinezEleven', 'Melisa BokEleven']},
                         'authorids': { 'value': ['~Celeste_MartinezEleven1', '~Melisa_BokEleven1']},
-                        'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                        'pdf': {'value': helpers.upload_file(author_client, 'TestVenue.cc/-/提交', 'pdf') },
                         'keywords': {'value': ['aa'] }
                     }
                 ))
@@ -332,7 +332,7 @@ Please follow this link: https://openreview.net/forum?id={submission_id}&noteId=
                     'title': { 'value': 'Paper 3 Title' },
                     'authors': { 'value': ['Celeste MartinezEleven']},
                     'authorids': { 'value': ['~Celeste_MartinezEleven1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(pc_client, 'TestVenue.cc/-/提交', 'pdf') },
                     'keywords': {'value': ['aa'] }
                 }
             ))
@@ -989,7 +989,7 @@ Please note that responding to this email will direct your reply to testvenue@co
                     'title': { 'value': 'Paper 1 Title REVISED AGAIN' },
                     'authors': { 'value': ['Celeste MartinezEleven']},
                     'authorids': { 'value': ['~Celeste_MartinezEleven1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(author_client, 'TestVenue.cc/提交1/-/Camera_Ready_Revision', 'pdf') },
                     'keywords': {'value': ['aa'] }
                 }
             ))

@@ -673,7 +673,7 @@ class TestJournal():
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight', 'Andrew McCallum']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1', '~Andrew_McCallumm1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
                     #'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
@@ -963,15 +963,16 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
 
 
         ## Update submission 1
+        revised_supplementary = helpers.upload_file(test_client, 'TMLR/Paper1/-/Revision', 'supplementary_material', 'zip')
         updated_submission_note_1 = test_client.post_note_edit(invitation='TMLR/Paper1/-/Revision',
             signatures=['TMLR/Paper1/Authors'],
             note=Note(
                 content={
                     'title': { 'value': 'Paper title UPDATED' },
-                    'supplementary_material': { 'value': '/attachment/' + 'z' * 40 +'.zip'},
+                    'supplementary_material': { 'value': revised_supplementary},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
-                    'pdf': { 'value': '/pdf/22234qweoiuweroi22234qweoiuweroi12345678.pdf' },
+                    'pdf': { 'value': helpers.upload_file(test_client, 'TMLR/Paper1/-/Revision', 'pdf') },
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
                 }
             ))
@@ -990,7 +991,7 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
         assert note.content['title']['value'] == 'Paper title UPDATED'
         assert note.content['venue']['value'] == 'Submitted to TMLR'
         assert note.content['venueid']['value'] == 'TMLR/Submitted'
-        assert note.content['supplementary_material']['value'] == '/attachment/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.zip'
+        assert note.content['supplementary_material']['value'] == revised_supplementary
         assert note.content['supplementary_material']['readers'] == ["TMLR", "TMLR/Paper1/Action_Editors", "TMLR/Paper1/Reviewers", "TMLR/Paper1/Authors"]
         assert note.content['authorids']['value'] == ['~SomeFirstName_User1', '~Melissa_Eight1', '~Andrew_McCallumm1']
         assert note.content['authorids']['readers'] == ['TMLR', 'TMLR/Paper1/Action_Editors', 'TMLR/Paper1/Authors']
@@ -1012,8 +1013,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                         'authorids': { 'value': ['~SomeFirstName_User1', '~Celeste_Ana_Martinez1']},
                         'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                         'human_subjects_reporting': { 'value': 'Not applicable'},
-                        'pdf': { 'value': '/pdf/22234qweoiuweroi22234qweoiuweroi12345678.pdf' },
-                        'beyond_pdf': { 'value': '/attachment/22234qweoiuweroi22234qweoiuweroi12345678.zip' },
+                        'pdf': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                        'beyond_pdf': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'beyond_pdf', 'zip') },
                         'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
                     }
                 ))
@@ -1028,8 +1029,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                                             'authorids': { 'value': ['~SomeFirstName_User1', '~Celeste_Ana_Martinez1']},
                                             'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                                             'human_subjects_reporting': { 'value': 'Not applicable'},
-                                            'pdf': { 'value': '/pdf/22234qweoiuweroi22234qweoiuweroi12345678.pdf' },
-                                            'beyond_pdf': { 'value': '/attachment/22234qweoiuweroi22234qweoiuweroi12345678.zip' },
+                                            'pdf': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                                            'beyond_pdf': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'beyond_pdf', 'zip') },
                                             'submission_length': { 'value': 'Beyond PDF submission (pageless, webpage-style content)'}
                                         }
                                     ))
@@ -1058,7 +1059,7 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                                             'authorids': { 'value': ['~SomeFirstName_User1', '~Andrew_McCallumm1']},
                                             'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                                             'human_subjects_reporting': { 'value': 'Not applicable'},
-                                            'pdf': { 'value': '/pdf/22234qweoiuweroi22234qweoiuweroi12345678.pdf' },
+                                            'pdf': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
                                             'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
                                         }
                                     ))
@@ -1274,10 +1275,10 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
             note=Note(
                 content={
                     'title': { 'value': 'Paper title UPDATED' },
-                    'supplementary_material': { 'value': '/attachment/' + 'z' * 40 +'.zip'},
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/Paper1/-/Revision', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests VERSION 2'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
-                    'pdf': { 'value': '/pdf/22234qweoiuweroi22234qweoiuweroi12345678.pdf' },
+                    'pdf': { 'value': helpers.upload_file(test_client, 'TMLR/Paper1/-/Revision', 'pdf') },
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
                 }
             ))
@@ -2553,10 +2554,10 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
             note=Note(
                 content={
                     'title': { 'value': 'Paper title UPDATED' },
-                    'supplementary_material': { 'value': '/attachment/' + 'z' * 40 +'.zip'},
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/Paper1/-/Revision', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests VERSION 3'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
-                    'pdf': { 'value': '/pdf/22234qweoiuweroi22234qweoiuweroi12345678.pdf' },
+                    'pdf': { 'value': helpers.upload_file(test_client, 'TMLR/Paper1/-/Revision', 'pdf') },
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
                 }
             ))
@@ -3134,8 +3135,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'authors': { 'value': ['Melissa Eight', 'SomeFirstName User', 'Andrew McCallum'] },
                     'authorids': { 'value': ['~Melissa_Eight1', '~SomeFirstName_User1', '~Andrew_McCallumm1'] },
                     'abstract': { 'value': 'Paper abstract' },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, f'{venue_id}/Paper1/-/Camera_Ready_Revision', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, f'{venue_id}/Paper1/-/Camera_Ready_Revision', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'video': { 'value': 'https://youtube.com/dfenxkw'}
@@ -3374,8 +3375,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'authors': { 'value': ['Melissa Eight', 'SomeFirstName User', 'Celeste Ana Martinez', 'Andrew McCallum'] },
                     'authorids': { 'value': ['~Melissa_Eight1', '~SomeFirstName_User1', '~Celeste_Ana_Martinez1', '~Andrew_McCallumm1'] },
                     'abstract': { 'value': 'Paper abstract' },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(raia_client, f'{venue_id}/Paper1/-/EIC_Revision', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(raia_client, f'{venue_id}/Paper1/-/EIC_Revision', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'video': { 'value': 'https://youtube.com/dfenxkw'},
@@ -3546,8 +3547,8 @@ note={Retracted after acceptance}
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'}
@@ -4304,8 +4305,8 @@ note={Rejected}
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight', 'Raia Hadsell']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1', '~Raia_Hadsell1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(raia_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(raia_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -4695,8 +4696,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -5067,8 +5068,8 @@ note={Withdrawn}
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'}
@@ -5217,8 +5218,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'}
@@ -5405,8 +5406,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -5530,8 +5531,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'},
@@ -5638,7 +5639,7 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
             note=Note(
                 content={
                     'title': { 'value': 'Paper title 4' },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/Paper10/-/Revision', 'pdf') },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'},
@@ -5687,8 +5688,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': authors},
                     'authorids': { 'value': authorids},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'},
@@ -5756,8 +5757,8 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Long submission (more than 12 pages of main content)'}
@@ -5877,7 +5878,7 @@ note={Under review}
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight', 'Hugo Larochelle']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1', '~Hugo_Larochelle1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
                     #'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
@@ -6229,8 +6230,8 @@ note={Under review}
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight', 'Hugo Larochelle']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1', '~Hugo_Larochelle1']},
                     'abstract': { 'value': 'Paper abstract' },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, f'{venue_id}/Paper13/-/Camera_Ready_Revision', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, f'{venue_id}/Paper13/-/Camera_Ready_Revision', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'video': { 'value': 'https://youtube.com/dfenxkw'}
@@ -6279,8 +6280,8 @@ note={}
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight', 'Hugo Larochelle']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1', '~Hugo_Larochelle1']},
                     'abstract': { 'value': 'Paper abstract' },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(raia_client, f'{venue_id}/Paper13/-/EIC_Revision', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(raia_client, f'{venue_id}/Paper13/-/EIC_Revision', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'video': { 'value': 'https://youtube.com/dfenxkw'}
@@ -6411,7 +6412,7 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melissa Eight', 'Hugo Larochelle']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1', '~Hugo_Larochelle1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'TMLR/-/Submission', 'pdf') },
                     #'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
@@ -6781,7 +6782,7 @@ Please note that responding to this email will direct your reply to tmlr@jmlr.or
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['Celeste Blocked', 'Melissa Eight']},
                     'authorids': { 'value': ['~Celeste_Blocked1', '~Melissa_Eight1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(blocked_client, 'TMLR/-/Submission', 'pdf') },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -6821,3 +6822,194 @@ Link: https://openreview.net/forum?id={submission_id}
 
 Please note that responding to this email will direct your reply to tmlr@jmlr.org.
 '''
+
+    def test_release_authors_on_rejection(self, journal, openreview_client, helpers):
+
+        ## the earlier tests use nearly all of the submissions that test@mail.com can post in an hour before the API
+        ## asks for human verification, so the papers of this test are submitted by their other author
+        melissa_client = OpenReviewClient(username='melissa@maileight.com', password=helpers.strong_password)
+        raia_client = OpenReviewClient(username='raia@mail.com', password=helpers.strong_password)
+        samy_client = OpenReviewClient(username='samy@bengio.com', password=helpers.strong_password)
+
+        def submit_paper(title):
+            submission_note = melissa_client.post_note_edit(invitation='TMLR/-/Submission',
+                signatures=['~Melissa_Eight1'],
+                note=Note(
+                    content={
+                        'title': { 'value': title },
+                        'abstract': { 'value': 'Paper abstract' },
+                        'authors': { 'value': ['SomeFirstName User', 'Melissa Eight']},
+                        'authorids': { 'value': ['~SomeFirstName_User1', '~Melissa_Eight1']},
+                        'pdf': {'value': helpers.upload_file(melissa_client, 'TMLR/-/Submission', 'pdf') },
+                        'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
+                        'human_subjects_reporting': { 'value': 'Not applicable'},
+                        'submission_length': { 'value': 'Regular submission (no more than 12 pages of main content)'}
+                    }
+                ))
+
+            helpers.await_queue_edit(openreview_client, edit_id=submission_note['id'])
+            return openreview_client.get_note(submission_note['note']['id'])
+
+        ## a paper can only get a reject decision after it is under review, which makes the submission public
+        def reject_paper(note):
+            paper_assignment_edge = raia_client.post_edge(openreview.api.Edge(invitation='TMLR/Action_Editors/-/Assignment',
+                readers=['TMLR', 'TMLR/Editors_In_Chief', '~Samy_Bengio1'],
+                writers=['TMLR', 'TMLR/Editors_In_Chief'],
+                signatures=['TMLR/Editors_In_Chief'],
+                head=note.id,
+                tail='~Samy_Bengio1',
+                weight=1
+            ))
+
+            helpers.await_queue_edit(openreview_client, edit_id=paper_assignment_edge.id)
+
+            samy_anon_groups = samy_client.get_groups(prefix=f'TMLR/Paper{note.number}/Action_Editor_.*', signatory='~Samy_Bengio1')
+            assert len(samy_anon_groups) == 1
+
+            under_review_note = samy_client.post_note_edit(invitation=f'TMLR/Paper{note.number}/-/Review_Approval',
+                signatures=[samy_anon_groups[0].id],
+                note=Note(
+                    content={
+                        'under_review': { 'value': 'Appropriate for Review' }
+                    }
+                ))
+
+            helpers.await_queue_edit(openreview_client, edit_id=under_review_note['id'])
+
+            edits = openreview_client.get_note_edits(note.id, invitation='TMLR/-/Under_Review')
+            helpers.await_queue_edit(openreview_client, edit_id=edits[0].id)
+
+            ## the submission is public and the authors are still anonymous
+            note = openreview_client.get_note(note.id)
+            assert note.content['venueid']['value'] == 'TMLR/Under_Review'
+            assert note.readers == ['everyone']
+            assert note.content['authors']['readers'] == ['TMLR', f'TMLR/Paper{note.number}/Action_Editors', f'TMLR/Paper{note.number}/Authors']
+
+            ## the decision process posts this edit when the EICs approve a reject decision
+            rejected_edit = openreview_client.post_note_edit(invitation='TMLR/-/Rejected',
+                signatures=['TMLR'],
+                note=Note(
+                    id=note.id,
+                    content={
+                        '_bibtex': { 'value': journal.get_bibtex(note, journal.rejected_venue_id, anonymous=True) }
+                    }
+                ))
+
+            helpers.await_queue_edit(openreview_client, edit_id=rejected_edit['id'])
+            return openreview_client.get_note(note.id)
+
+        ## this paper is submitted before the start date and rejected after it, so its authors are not released on rejection
+        older_note = submit_paper('Paper title submitted before the start date')
+
+        ## papers submitted from now on release their authors on rejection
+        journal_request = openreview_client.get_note(journal.request_form_id)
+        settings = journal_request.content['settings']['value']
+        settings['release_authors_on_rejection_start_date'] = openreview.tools.datetime_millis(datetime.datetime.now())
+
+        request_form = openreview_client.post_note_edit(invitation=f'openreview.net/Support/Journal_Request{journal_request.number}/-/Revision',
+            signatures = ['openreview.net/Support'],
+            note = Note(
+                id=journal_request.id,
+                signatures = ['openreview.net/Support'],
+                content = {
+                    'official_venue_name': journal_request.content['official_venue_name'],
+                    'abbreviated_venue_name' : journal_request.content['abbreviated_venue_name'],
+                    'contact_info': journal_request.content['contact_info'],
+                    'support_role': journal_request.content['support_role'],
+                    'editors': journal_request.content['editors'],
+                    'website': journal_request.content['website'],
+                    'settings': { 'value': settings }
+                    }
+            ))
+        helpers.await_queue_edit(openreview_client, request_form['id'])
+
+        ## the authors group was created before the released authors template existed, setup adds it
+        authors_group = openreview_client.get_group('TMLR/Authors')
+        assert 'decision_reject_released_authors_email_template_script' in authors_group.content
+        assert 'decision_reject_email_template_script' in authors_group.content
+
+        note = submit_paper('Paper title released on rejection')
+        note_id = note.id
+        assert older_note.cdate < settings['release_authors_on_rejection_start_date']
+        assert note.cdate >= settings['release_authors_on_rejection_start_date']
+        assert note.content['authors']['readers'] == ['TMLR', f'TMLR/Paper{note.number}/Action_Editors', f'TMLR/Paper{note.number}/Authors']
+
+        Journal.update_affinity_scores(openreview.api.OpenReviewClient(username='openreview.net', password=helpers.strong_password), support_group_id='openreview.net/Support')
+
+        note = reject_paper(note)
+
+        ## the authors are told their names are now visible instead of being invited to reveal them
+        messages = journal.client.get_messages(to = 'test@mail.com', subject = f'[TMLR] Decision for your TMLR submission {note.number}: Paper title released on rejection')
+        assert len(messages) == 1
+        assert messages[0]['content']['text'] == f'''Hi SomeFirstName User,
+
+We are sorry to inform you that, based on the evaluation of the reviewers and the recommendation of the assigned Action Editor, your TMLR submission "{note.number}: Paper title released on rejection" is rejected.
+
+To know more about the decision, please follow this link: https://openreview.net/forum?id={note_id}
+
+The action editor might have indicated that they would be willing to consider a significantly revised version of the manuscript. If so, a revised submission will need to be entered as a new submission, that must also provide a link to this previously rejected submission as well as a description of the changes made since.
+
+Your submission will remain publicly available on OpenReview and, following the TMLR policy for rejected submissions, the names of its authors are now visible on its OpenReview page.
+
+For more details and guidelines on the TMLR review process, visit jmlr.org/tmlr.
+
+The TMLR Editors-in-Chief
+
+
+Please note that responding to this email will direct your reply to tmlr@jmlr.org.
+'''
+
+        assert note.invitations[-2:] == ['TMLR/-/Rejected', 'TMLR/-/Authors_Release']
+        assert len(openreview_client.get_note_edits(note_id=note_id, invitation='TMLR/-/Authors_Release')) == 1
+        assert note.content['venueid']['value'] == 'TMLR/Rejected'
+        assert note.readers == ['everyone']
+        assert note.content['authors'].get('readers') == ['everyone']
+        assert note.content['authorids'].get('readers') == ['everyone']
+        assert note.content['_bibtex']['value'] == '''@article{
+user''' + str(datetime.datetime.fromtimestamp(note.cdate/1000).year) + '''paper,
+title={Paper title released on rejection},
+author={SomeFirstName User and Melissa Eight},
+journal={Submitted to Transactions on Machine Learning Research},
+year={''' + str(datetime.datetime.today().year) + '''},
+url={https://openreview.net/forum?id=''' + note_id + '''},
+note={Rejected}
+}'''
+
+        ## the authors are already released, so there is nothing left for the authors or the EICs to choose
+        assert not openreview.tools.get_invitation(openreview_client, f'TMLR/Paper{note.number}/-/Authors_De-Anonymization')
+        assert not openreview.tools.get_invitation(openreview_client, f'TMLR/Paper{note.number}/-/Authors_De-Anonymization_By_EICs')
+
+        ## the start date is set, but the older paper was submitted before it: its authors stay anonymous
+        older_note = reject_paper(older_note)
+        assert older_note.invitations[-1] == 'TMLR/-/Rejected'
+        assert not openreview_client.get_note_edits(note_id=older_note.id, invitation='TMLR/-/Authors_Release')
+        assert older_note.content['venueid']['value'] == 'TMLR/Rejected'
+        assert older_note.readers == ['everyone']
+        assert older_note.content['authors']['readers'] == ['TMLR', f'TMLR/Paper{older_note.number}/Action_Editors', f'TMLR/Paper{older_note.number}/Authors']
+        assert older_note.content['authorids']['readers'] == ['TMLR', f'TMLR/Paper{older_note.number}/Action_Editors', f'TMLR/Paper{older_note.number}/Authors']
+        assert 'author={Anonymous}' in older_note.content['_bibtex']['value']
+
+        ## the authors get the original rejection email, which invites them to reveal their names
+        messages = journal.client.get_messages(to = 'test@mail.com', subject = f'[TMLR] Decision for your TMLR submission {older_note.number}: Paper title submitted before the start date')
+        assert len(messages) == 1
+        assert messages[0]['content']['text'] == f'''Hi SomeFirstName User,
+
+We are sorry to inform you that, based on the evaluation of the reviewers and the recommendation of the assigned Action Editor, your TMLR submission "{older_note.number}: Paper title submitted before the start date" is rejected.
+
+To know more about the decision, please follow this link: https://openreview.net/forum?id={older_note.id}
+
+The action editor might have indicated that they would be willing to consider a significantly revised version of the manuscript. If so, a revised submission will need to be entered as a new submission, that must also provide a link to this previously rejected submission as well as a description of the changes made since.
+
+In any case, your submission will remain publicly available on OpenReview. You may decide to reveal your identity and deanonymize your submission on the OpenReview page. Doing so will however preclude you from submitting any revised version of the manuscript to TMLR.
+
+For more details and guidelines on the TMLR review process, visit jmlr.org/tmlr.
+
+The TMLR Editors-in-Chief
+
+
+Please note that responding to this email will direct your reply to tmlr@jmlr.org.
+'''
+
+        ## the authors and the EICs can still choose to release the authors
+        assert openreview_client.get_invitation(f'TMLR/Paper{older_note.number}/-/Authors_De-Anonymization')
+        assert openreview_client.get_invitation(f'TMLR/Paper{older_note.number}/-/Authors_De-Anonymization_By_EICs')

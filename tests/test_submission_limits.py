@@ -87,6 +87,7 @@ class TestSubmissionLimits():
 
         helpers.create_user('hvauthor@hvtest.cc', 'HVAuthor', 'One')
         author_client = OpenReviewClient(username='hvauthor@hvtest.cc', password=helpers.strong_password)
+        pdf_url = helpers.upload_file(author_client, 'HVTest.cc/2025/Conference/-/Submission', 'pdf')
 
         # first submission succeeds (within the limit)
         first_edit = author_client.post_note_edit(
@@ -98,7 +99,7 @@ class TestSubmissionLimits():
                     'title': { 'value': 'First HV Paper' },
                     'abstract': { 'value': 'First abstract' },
                     'authors': { 'value': [{ 'fullname': 'HVAuthor One', 'username': '~HVAuthor_One1', 'institutions': [{ 'domain': 'hvtest.cc', 'country': 'US', 'name': 'hvtest.cc' }] }] },
-                    'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+                    'pdf': { 'value': pdf_url },
                     'keywords': { 'value': ['kw'] },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
@@ -118,7 +119,7 @@ class TestSubmissionLimits():
                         'title': { 'value': 'Second HV Paper' },
                         'abstract': { 'value': 'Second abstract' },
                         'authors': { 'value': [{ 'fullname': 'HVAuthor One', 'username': '~HVAuthor_One1', 'institutions': [{ 'domain': 'hvtest.cc', 'country': 'US', 'name': 'hvtest.cc' }] }] },
-                        'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+                        'pdf': { 'value': pdf_url },
                         'keywords': { 'value': ['kw'] },
                         'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                         'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
@@ -143,6 +144,7 @@ class TestSubmissionLimits():
 
         helpers.create_user('maxreplies@hvtest.cc', 'MaxReplies', 'One')
         author_client = OpenReviewClient(username='maxreplies@hvtest.cc', password=helpers.strong_password)
+        pdf_url = helpers.upload_file(author_client, 'HVTest.cc/2025/Conference/-/Submission', 'pdf')
 
         # first submission succeeds
         first_edit = author_client.post_note_edit(
@@ -154,7 +156,7 @@ class TestSubmissionLimits():
                     'title': { 'value': 'First MaxReplies Paper' },
                     'abstract': { 'value': 'First abstract' },
                     'authors': { 'value': [{ 'fullname': 'MaxReplies One', 'username': '~MaxReplies_One1', 'institutions': [{ 'domain': 'hvtest.cc', 'country': 'US', 'name': 'hvtest.cc' }] }] },
-                    'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+                    'pdf': { 'value': pdf_url },
                     'keywords': { 'value': ['kw'] },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
@@ -174,7 +176,7 @@ class TestSubmissionLimits():
                         'title': { 'value': 'Second MaxReplies Paper' },
                         'abstract': { 'value': 'Second abstract' },
                         'authors': { 'value': [{ 'fullname': 'MaxReplies One', 'username': '~MaxReplies_One1', 'institutions': [{ 'domain': 'hvtest.cc', 'country': 'US', 'name': 'hvtest.cc' }] }] },
-                        'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+                        'pdf': { 'value': pdf_url },
                         'keywords': { 'value': ['kw'] },
                         'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                         'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
@@ -198,6 +200,7 @@ class TestSubmissionLimits():
 
         helpers.create_user('maxreplies3@hvtest.cc', 'MaxReplies', 'Three')
         author_client = OpenReviewClient(username='maxreplies3@hvtest.cc', password=helpers.strong_password)
+        pdf_url = helpers.upload_file(author_client, 'HVTest.cc/2025/Conference/-/Submission', 'pdf')
 
         # first three submissions succeed (within the limit)
         for i in range(3):
@@ -210,7 +213,7 @@ class TestSubmissionLimits():
                         'title': { 'value': f'MaxReplies Three Paper {i + 1}' },
                         'abstract': { 'value': f'Abstract {i + 1}' },
                         'authors': { 'value': [{ 'fullname': 'MaxReplies Three', 'username': '~MaxReplies_Three1', 'institutions': [{ 'domain': 'hvtest.cc', 'country': 'US', 'name': 'hvtest.cc' }] }] },
-                        'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+                        'pdf': { 'value': pdf_url },
                         'keywords': { 'value': ['kw'] },
                         'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                         'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
@@ -230,7 +233,7 @@ class TestSubmissionLimits():
                         'title': { 'value': 'MaxReplies Three Paper 4' },
                         'abstract': { 'value': 'Abstract 4' },
                         'authors': { 'value': [{ 'fullname': 'MaxReplies Three', 'username': '~MaxReplies_Three1', 'institutions': [{ 'domain': 'hvtest.cc', 'country': 'US', 'name': 'hvtest.cc' }] }] },
-                        'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+                        'pdf': { 'value': pdf_url },
                         'keywords': { 'value': ['kw'] },
                         'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                         'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
@@ -251,6 +254,7 @@ class TestSubmissionLimits():
 
         helpers.create_user('racecondition@hvtest.cc', 'RaceCondition', 'One')
         author_client = OpenReviewClient(username='racecondition@hvtest.cc', password=helpers.strong_password)
+        pdf_url = helpers.upload_file(author_client, 'HVTest.cc/2025/Conference/-/Submission', 'pdf')
 
         def submit(title):
             return author_client.post_note_edit(
@@ -262,7 +266,7 @@ class TestSubmissionLimits():
                         'title': { 'value': title },
                         'abstract': { 'value': 'Concurrent abstract' },
                         'authors': { 'value': [{ 'fullname': 'RaceCondition One', 'username': '~RaceCondition_One1', 'institutions': [{ 'domain': 'hvtest.cc', 'country': 'US', 'name': 'hvtest.cc' }] }] },
-                        'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+                        'pdf': { 'value': pdf_url },
                         'keywords': { 'value': ['kw'] },
                         'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                         'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
@@ -300,3 +304,27 @@ class TestSubmissionLimits():
         # 11th upload within the window must trigger human verification
         with pytest.raises(openreview.OpenReviewException, match=r'Human verification required'):
             author_client.put_attachment(pdf_path, 'HVTest.cc/2025/Conference/-/Submission', 'pdf')
+
+    def test_upload_file_helper_passes_human_verification(self, helpers):
+        helpers.create_user('hvhelper@hvtest.cc', 'HVHelper', 'One')
+        author_client = OpenReviewClient(username='hvhelper@hvtest.cc', password=helpers.strong_password)
+
+        pdf_path = os.path.join(os.path.dirname(__file__), 'data/paper.pdf')
+        for _ in range(10):
+            author_client.put_attachment(pdf_path, 'HVTest.cc/2025/Conference/-/Submission', 'pdf')
+
+        url = helpers.upload_file(author_client, 'HVTest.cc/2025/Conference/-/Submission', 'pdf')
+
+        assert url.startswith('/pdf/')
+        assert 'cf-turnstile-token' not in author_client.headers
+
+    def test_upload_file_helper_reuses_upload_per_user(self, helpers):
+        helpers.create_user('hvreuse@hvtest.cc', 'HVReuse', 'One')
+        helpers.create_user('hvreusetwo@hvtest.cc', 'HVReuse', 'Two')
+        first_client = OpenReviewClient(username='hvreuse@hvtest.cc', password=helpers.strong_password)
+        second_client = OpenReviewClient(username='hvreusetwo@hvtest.cc', password=helpers.strong_password)
+
+        url = helpers.upload_file(first_client, 'HVTest.cc/2025/Conference/-/Submission', 'pdf')
+
+        assert helpers.upload_file(first_client, 'HVTest.cc/2025/Conference/-/Submission', 'pdf') == url
+        assert helpers.upload_file(second_client, 'HVTest.cc/2025/Conference/-/Submission', 'pdf') != url

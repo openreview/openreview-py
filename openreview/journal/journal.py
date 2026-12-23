@@ -563,6 +563,16 @@ class Journal(object):
         if self.are_reviews_released_on_decision() and not self.should_skip_official_recommendation():
             raise openreview.OpenReviewException('The review_release setting decision_posted requires skip_official_recommendation, the official recommendation stage needs the reviews to be released')
 
+        ## the fields can be default or additional submission fields, but the setting must be a list: a single
+        ## field name given as a string would otherwise be read one character at a time and remove nothing
+        revision_fields_only_if_submitted = self.get_revision_fields_only_if_submitted()
+        if not isinstance(revision_fields_only_if_submitted, list) or not all(isinstance(field, str) and field for field in revision_fields_only_if_submitted):
+            raise openreview.OpenReviewException(f'Invalid revision_fields_only_if_submitted setting: {revision_fields_only_if_submitted}. It must be a list of field names.')
+
+        release_authors_start_date = self.get_release_authors_on_rejection_start_date()
+        if release_authors_start_date is not None and (isinstance(release_authors_start_date, bool) or not isinstance(release_authors_start_date, (int, float))):
+            raise openreview.OpenReviewException(f'Invalid release_authors_on_rejection_start_date setting: {release_authors_start_date}. It must be a timestamp in milliseconds.')
+
         if not self.secret_key:
             ## create the secret key the first time the journal is set up; it is stored
             ## in the venue group content by the group builder, never edited and only
@@ -956,6 +966,9 @@ class Journal(object):
     def get_submission_additional_fields(self):
         return self.settings.get('submission_additional_fields', {})
 
+    def get_revision_fields_only_if_submitted(self):
+        return self.settings.get('revision_fields_only_if_submitted', [])
+
     def get_review_additional_fields(self):
         return self.settings.get('review_additional_fields', {})
 
@@ -982,6 +995,45 @@ class Journal(object):
 
     def should_release_authors(self):
         return self.is_submission_public() and self.are_authors_anonymous()
+
+    def get_release_authors_on_rejection_start_date(self):
+        return self.settings.get('release_authors_on_rejection_start_date', None)
+
+    def should_release_authors_on_rejection(self, submission):
+        ## papers submitted on or after the start date have their authors released when they are rejected,
+        ## older papers keep the author and EIC de-anonymization invitations so the authors can choose
+        start_date = self.get_release_authors_on_rejection_start_date()
+        return self.should_release_authors() and start_date is not None and submission.cdate >= start_date
+
+    def are_authors_released(self, submission):
+        ## the Authors_Release invitation allows one edit per submission, posted when the authors are released
+        return len(self.client.get_note_edits(note_id=submission.id, invitation=self.get_authors_release_id())) > 0
+
+    def release_authors(self, submission):
+        """Make the author names of a submission public and update its BibTeX with them.
+
+        Authors and EICs can each release the authors, and rejection releases them for papers
+        submitted after the release_authors_on_rejection_start_date setting, so this does nothing
+        when the authors are already released: the Authors_Release invitation allows one edit per submission.
+
+        :param submission: The submission whose authors are released.
+        :type submission: openreview.api.Note
+        """
+        if self.are_authors_released(submission):
+            print('Authors already released')
+            return
+
+        print('Release authors')
+        return self.client.post_note_edit(invitation=self.get_authors_release_id(),
+            signatures=[self.venue_id],
+            note=openreview.api.Note(id=submission.id,
+                content={
+                    '_bibtex': {
+                        'value': self.get_bibtex(submission, submission.content.get('venueid', {}).get('value'), anonymous=False)
+                    }
+                }
+            )
+        )
 
     def get_author_submission_readers(self, number):
         if self.are_authors_anonymous():
