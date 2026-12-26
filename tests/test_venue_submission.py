@@ -947,6 +947,13 @@ Please note that responding to this email will direct your reply to testvenue@co
         assert len(decision) == 1
         assert 'Accept (Oral)' == decision[0].content['decision']['value']
 
+        results, errors = venue.post_decisions(b'999,Reject\n1,Accept (Oral),Updated comment\n')
+        assert len(results) == 1
+        assert errors == {"['999', 'Reject']": "Paper 999 not found. Please check the submitted paper numbers."}
+        updated = openreview_client.get_notes(invitation=venue.id + '/提交1/-/Decision')
+        assert [note.id for note in updated] == [decision[0].id]
+        assert updated[0].content['comment']['value'] == 'Updated comment'
+
     def test_post_decision_stage(self, venue, openreview_client):
 
         venue.post_decision_stage()

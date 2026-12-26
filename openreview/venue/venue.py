@@ -7,8 +7,6 @@ import datetime
 import requests
 import heapq
 from io import StringIO
-from multiprocessing import cpu_count
-from concurrent.futures import ThreadPoolExecutor
 from tqdm import tqdm
 import editdistance
 import openreview
@@ -1038,7 +1036,7 @@ class Venue(object):
 
         Parses a CSV with rows of ``paper_number,decision[,comment]`` and posts
         a decision note for each submission. Existing decisions are updated
-        in place. Runs concurrently with up to 6 worker threads.
+        in place. Uses the default concurrency of ``tools.concurrent_requests``.
 
         If a request form exists and an API v1 client is provided, posts a
         Decision_Upload_Status note to the request forum summarizing how many
@@ -1075,7 +1073,6 @@ class Venue(object):
 
             paper_number = int(paper_number)
 
-            print(f"Posting Decision {decision} for Paper {paper_number}")
             paper_note = paper_notes.get(paper_number, None)
             if not paper_note:
                 raise openreview.OpenReviewException(
@@ -1110,28 +1107,14 @@ class Venue(object):
                     )
                 )
 
-            print(f"Decision posted for Paper {paper_number}")
-
-        futures = []
-        futures_param_mapping = {}
-        gathering_responses = tqdm(total=len(decisions_data), desc='Gathering Responses')
+        responses = tools.concurrent_requests(post_decision, decisions_data, desc='Posting decisions', return_exceptions=True)
         results = []
         errors = {}
-
-        with ThreadPoolExecutor(max_workers=min(6, cpu_count() - 1)) as executor:
-            for _decision in decisions_data:
-                _future = executor.submit(post_decision, _decision)
-                futures.append(_future)
-                futures_param_mapping[_future] = str(_decision)
-
-            for future in futures:
-                gathering_responses.update(1)
-                try:
-                    results.append(future.result())
-                except Exception as e:
-                    errors[futures_param_mapping[future]] = e.args[0] if isinstance(e, openreview.OpenReviewException) else repr(e)
-
-            gathering_responses.close()
+        for row, response in zip(decisions_data, responses):
+            if isinstance(response, Exception):
+                errors[str(row)] = response.args[0] if isinstance(response, openreview.OpenReviewException) else repr(response)
+            else:
+                results.append(response)
 
         error_status = ''
         if errors:
