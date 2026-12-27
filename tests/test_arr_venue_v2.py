@@ -1928,7 +1928,7 @@ reviewerextra2@aclrollingreview.com, Reviewer ARRExtraTwo
                 'contact_email': 'editors@aclrollingreview.org',
                 'Venue Start Date': '2023/08/01',
                 'Submission Start Date': (now - datetime.timedelta(days=10)).strftime('%Y/%m/%d'),
-                'Submission Deadline': (now + datetime.timedelta(seconds=10)).strftime('%Y/%m/%d'),
+                'Submission Deadline': (now - datetime.timedelta(days=1)).strftime('%Y/%m/%d'),
                 'publication_chairs':'No, our venue does not have Publication Chairs',  
                 'Location': 'Virtual',
                 'submission_reviewer_assignment': 'Automatic',
