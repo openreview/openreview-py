@@ -350,7 +350,6 @@ note={under review}
         assert matching_invitation.cdate == abstract_date_ms
 
         ## close full paper submission
-        now = datetime.datetime.now()
         abstract_date = now - datetime.timedelta(days=2)
         due_date = now - datetime.timedelta(days=1)
         pc_client.post_note(openreview.Note(
