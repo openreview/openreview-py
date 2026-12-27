@@ -234,7 +234,7 @@ class TestICLRConference():
         ## close abstract submission
         now = datetime.datetime.now()
         start_date = now - datetime.timedelta(days=2)
-        abstract_date = now - datetime.timedelta(minutes=28)
+        abstract_date = now - datetime.timedelta(days=1)
         due_date = now + datetime.timedelta(days=3)        
         pc_client.post_note(openreview.Note(
             content={
@@ -352,7 +352,7 @@ note={under review}
         ## close full paper submission
         now = datetime.datetime.now()
         abstract_date = now - datetime.timedelta(days=2)
-        due_date = now - datetime.timedelta(minutes=28)        
+        due_date = now - datetime.timedelta(days=1)
         pc_client.post_note(openreview.Note(
             content={
                 'title': 'International Conference on Learning Representations',
