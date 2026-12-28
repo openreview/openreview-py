@@ -944,9 +944,7 @@ class TestTools():
 
         guest_client = openreview.api.OpenReviewClient()
 
-        with pytest.raises(openreview.OpenReviewException) as openReviewError:
-            openreview.tools.get_group(guest_client, '~Super_User1')
-        assert openReviewError.value.args[0].get('name') == 'ForbiddenError'
+        assert openreview.tools.get_group(guest_client, '~Super_User1') is None
 
     def test_get_profiles_as_dict(self, openreview_client, test_client):
         
