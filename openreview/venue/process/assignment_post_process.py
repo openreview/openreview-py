@@ -40,6 +40,12 @@ def process_update(client, edge, invitation, existing_edge):
         print(f'Remove member {edge.tail} from {group.id}')
         client.remove_members_from_group(group.id, edge.tail)
 
+        ## The member keeps their anonymous group, so the invitations that take it, e.g. their AI chat, are deleted;
+        ## assigning them again creates them again
+        anon_group_id = group.anon_ids_by_member.get(edge.tail)
+        if anon_group_id:
+            openreview.tools.delete_committee_member_invitations(client, venue_id, reviewers_id, anon_group_id)
+
         if sync_sac_id and sync_sac_id.format(number=note.number) not in edge.signatures:
             print(f'Remove member from SAC group')
             assignments = client.get_edges(invitation=sac_assignment_id, head=edge.tail)
@@ -50,7 +56,7 @@ def process_update(client, edge, invitation, existing_edge):
 
     if not edge.ddate and edge.tail not in group.members:
         print(f'Add member {edge.tail} to {group.id}')
-        client.add_members_to_group(group.id, edge.tail)
+        group = client.add_members_to_group(group.id, edge.tail)
         client.add_members_to_group(reviewers_id, edge.tail)
 
         if sync_sac_id:
@@ -79,3 +85,10 @@ Thank you,
 {signature}'''
 
         client.post_message(subject, recipients, message, invitation=meta_invitation_id, signature=venue_id, parentGroup=group.id, replyTo=contact, sender=sender)
+
+        ## The invitations of the new member that take its anonymous group, e.g. its AI chat, when they are active
+        ## already; the members assigned before get them on the activation date, and a member assigned again gets
+        ## theirs created again
+        anon_group_id = group.anon_ids_by_member.get(edge.tail)
+        if anon_group_id:
+            openreview.tools.create_committee_member_invitations(client, note, reviewers_id, anon_group_id)

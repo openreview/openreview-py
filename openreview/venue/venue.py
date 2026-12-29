@@ -64,6 +64,7 @@ class Venue(object):
         self.comment_stage = None
         self.decision_stage = None
         self.custom_stage = None
+        self.submission_fee_stage = None
         self.submission_revision_stage = None
         self.registration_stages = []
         self.use_area_chairs = False
@@ -168,6 +169,10 @@ class Venue(object):
             self.senior_area_chair_identity_readers = [openreview.stages.IdentityReaders.PROGRAM_CHAIRS, openreview.stages.IdentityReaders.SENIOR_AREA_CHAIRS_ASSIGNED]
 
         self.release_role_participation = request_note.content.get('release_role_participation', {}).get('value', True)
+
+        if request_note.content.get('publication_chairs_support', {}).get('value'):
+            self.use_publication_chairs = True
+            preferred_email_groups.append(self.get_publication_chairs_id())
 
         self.preferred_emails_groups = preferred_email_groups
         self.automatic_reviewer_assignment = True
@@ -873,6 +878,28 @@ class Venue(object):
 
         self.invitation_builder.set_chat_invitation()
 
+    def create_llm_chat_stage(self, committee_id, llm_models=None):
+        """Create the AI assistant chats of a committee, the reviewers or the area chairs.
+
+        Creates the group that signs the answers, the super invitation ``<committee_id>/-/LLM_Interaction``, which
+        creates a chat for every committee member assigned to a submission on its activation date, its Dates,
+        Settings and Process invitations, and the forum tab of the committee's chats. The program chairs then
+        configure the chats and set the activation date in the UI.
+
+        It is meant to be called once per committee. Calling it again starts fresh: the super invitation is replaced
+        with the activation date, the settings, the process script and the models of a new stage. The existing chats
+        are kept and the forum tab is replaced.
+
+        :param committee_id: id of the committee, e.g. ``venue.get_reviewers_id()`` or ``venue.get_area_chairs_id()``
+        :type committee_id: str
+        :param llm_models: gateway models the program chairs can choose instead of the default ones, e.g. models on
+            the venue's own provider keys. The first one is the default model of the chats. The names of Claude
+            models must contain ``claude`` to use prompt caching, otherwise every message pays the full price of the
+            PDF.
+        :type llm_models: list[str], optional
+        """
+        return self.invitation_builder.set_llm_chat_invitation(committee_id, llm_models=llm_models)
+
     def create_decision_stage(self):
         """Create the decision invitation for program chairs to post accept/reject decisions.
 
@@ -912,7 +939,11 @@ class Venue(object):
             if not openreview.tools.get_invitation(self.client, reply_to_invitation_id):
                 raise openreview.OpenReviewException(f'Cannot create custom stage {self.custom_stage.name}: reply_to invitation {reply_to_invitation_id} does not exist. Pass the name of an existing stage, e.g. "Official_Review"')
         return self.invitation_builder.set_custom_stage_invitation()
-    
+
+    def create_submission_fee_stage(self):
+        """Create the submission fee step defined in ``self.submission_fee_stage``, the fee waiver invitation that settles its fees of 0, and the payment revision invitation through which OpenReview support changes the status of a payment by hand."""
+        return self.invitation_builder.set_submission_fee_invitation()
+
     def create_ethics_review_stage(self):
         """Create the ethics review pipeline including flagging, reviewer groups, and matching.
 

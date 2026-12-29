@@ -2025,7 +2025,7 @@ Please note that responding to this email will direct your reply to pc@icml.cc.
         header = selenium.find_element(By.ID, 'header')
         assert 'Reviewer Assignment Browser:' in header.text
 
-        url = header.find_element(By.ID, 'edge_browser_url')
+        url = header.find_element(By.PARTIAL_LINK_TEXT, 'Reviewer Assignments')
         assert url
         assert url.get_attribute('href') == 'http://localhost:3030/edges/browse?start=ICML.cc/2023/Conference/Area_Chairs/-/Assignment,tail:~AC_ICMLOne1&traverse=ICML.cc/2023/Conference/Reviewers/-/Proposed_Assignment,label:reviewer-matching&edit=ICML.cc/2023/Conference/Reviewers/-/Proposed_Assignment,label:reviewer-matching;ICML.cc/2023/Conference/Reviewers/-/Invite_Assignment&browse=ICML.cc/2023/Conference/Reviewers/-/Aggregate_Score,label:reviewer-matching;ICML.cc/2023/Conference/Reviewers/-/Affinity_Score;ICML.cc/2023/Conference/Reviewers/-/Bid;ICML.cc/2023/Conference/Reviewers/-/Custom_Max_Papers,head:ignore&hide=ICML.cc/2023/Conference/Reviewers/-/Conflict&maxColumns=2&preferredEmailInvitationId=ICML.cc/2023/Conference/-/Preferred_Emails&version=2&referrer=[Area%20Chairs%20Console](/group?id=ICML.cc/2023/Conference/Area_Chairs)'
 
@@ -2351,7 +2351,7 @@ Please note that responding to this email will direct your reply to pc@icml.cc.
         header = selenium.find_element(By.ID, 'header')
         assert 'Reviewer Assignment Browser:' in header.text
 
-        url = header.find_element(By.ID, 'edge_browser_url')
+        url = header.find_element(By.PARTIAL_LINK_TEXT, 'Reviewer Assignments')
         assert url
         assert url.get_attribute('href') == 'http://localhost:3030/edges/browse?start=ICML.cc/2023/Conference/Area_Chairs/-/Assignment,tail:~AC_ICMLTwo1&traverse=ICML.cc/2023/Conference/Reviewers/-/Assignment&edit=ICML.cc/2023/Conference/Reviewers/-/Invite_Assignment&browse=ICML.cc/2023/Conference/Reviewers/-/Affinity_Score;ICML.cc/2023/Conference/Reviewers/-/Bid;ICML.cc/2023/Conference/Reviewers/-/Custom_Max_Papers,head:ignore&hide=ICML.cc/2023/Conference/Reviewers/-/Conflict&maxColumns=2&preferredEmailInvitationId=ICML.cc/2023/Conference/-/Preferred_Emails&version=2&referrer=[Area%20Chairs%20Console](/group?id=ICML.cc/2023/Conference/Area_Chairs)'
 
@@ -6317,7 +6317,7 @@ Best,
                     'abstract': accepted_submissions[0].content['abstract'],
                     'authors': {'value': accepted_submissions[0].content['authors']['value']},
                     'authorids': {'value': accepted_submissions[0].content['authorids']['value']},
-                    'pdf': { 'value': '/pdf/' + 'p' * 40 +'.pdf' }
+                    'pdf': { 'value': helpers.upload_file(author_client, 'ICML.cc/2023/Conference/Submission1/-/Camera_Ready_Revision', 'pdf') }
                 }
             ))
         helpers.await_queue_edit(openreview_client, edit_id=revision_edit['id'])
@@ -6538,7 +6538,7 @@ Best,
                     'abstract': { 'value': accepted_submissions[0].content['abstract']['value'] + ' UPDATED'},
                     'authors': {'value': accepted_submissions[0].content['authors']['value']},
                     'authorids': {'value': accepted_submissions[0].content['authorids']['value']},
-                    'pdf': { 'value': '/pdf/' + 'p' * 40 +'.pdf' }
+                    'pdf': { 'value': helpers.upload_file(author_client, 'ICML.cc/2023/Conference/Submission1/-/Camera_Ready_Revision', 'pdf') }
                 }
             ))
         helpers.await_queue_edit(openreview_client, edit_id=revision_edit['id'])

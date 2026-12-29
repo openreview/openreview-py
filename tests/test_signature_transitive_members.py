@@ -67,7 +67,7 @@ class TestSignatureTransitiveMembers():
                     'title': { 'value': 'Paper 1 Title' },
                     'authors': { 'value': ['Author Identity One']},
                     'authorids': { 'value': ['~Author_Identity_One1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(author_client, 'TestIdentityVenue.cc/-/Submission', 'pdf') },
                     'keywords': {'value': ['aa'] }
                 }
             ))

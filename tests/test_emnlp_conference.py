@@ -816,7 +816,9 @@ url={https://openreview.net/forum?id='''
             )
         )
 
-        helpers.await_queue_edit(openreview_client, 'EMNLP/2023/Conference/-/Desk_Rejection-0-1', count=4)
+        # one fewer run than request form revisions: the revision that only moved the abstract deadline no longer changes
+        # the Desk_Rejection invitation (its expdate counts from the submission deadline), so its edit process did not run
+        helpers.await_queue_edit(openreview_client, 'EMNLP/2023/Conference/-/Desk_Rejection-0-1', count=3)
         invitation = openreview_client.get_invitation('EMNLP/2023/Conference/Submission1/-/Desk_Rejection')
         assert invitation.invitees == [
             'EMNLP/2023/Conference/Program_Chairs',

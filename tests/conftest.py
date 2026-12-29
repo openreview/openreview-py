@@ -1,4 +1,5 @@
 import openreview
+import os
 import pytest
 import inspect
 import sys
@@ -15,8 +16,18 @@ from selenium.common.exceptions import TimeoutException
 from selenium.common.exceptions import UnexpectedAlertPresentException
 from urllib.parse import urlparse, parse_qs
 
+## The API's CI config uses Cloudflare's always-passing test secret, which accepts any token; this is the one openreview-api's own tests send:
+## https://developers.cloudflare.com/turnstile/reference/testing/
+ALWAYS_PASSING_TURNSTILE_TOKEN = '1x00000000000000000000AA'
+
+UPLOAD_FIXTURES = {
+    'pdf': os.path.join(os.path.dirname(__file__), 'data/paper.pdf'),
+    'zip': os.path.join(os.path.dirname(__file__), 'data/paper.pdf.zip'),
+}
+
 class Helpers:
     strong_password = 'Or$3cur3P@ssw0rd'
+    uploaded_files = {}
 
     ## Epoch milliseconds, UTC, matching what the API expects at registration. Anybody under 18 is
     ## flagged a minor and always routed to moderation, so the default has to be clearly an adult.
@@ -41,7 +52,7 @@ class Helpers:
         return Helpers._default_dob
 
     @staticmethod
-    def create_user(email, first, last, alternates=[], institution=None, fullname=None, dblp_url=None, dob=None):
+    def create_user(email, first, last, alternates=[], institution=None, fullname=None, dblp_url=None, dob=None, country='US'):
 
         fullname = f'{first} {last}' if fullname is None else fullname
         dob = Helpers.default_dob() if dob is None else dob
@@ -77,16 +88,15 @@ class Helpers:
         ## institution accepts a list when the profile needs more than one affiliation, e.g.
         ## when the email domain is an institution on its own and must be declared in the
         ## history for the profile to be saved. An alternate email on a different
-        ## institutional domain has to be listed here too, otherwise the save is rejected
+        ## institutional domain has to be listed here too, otherwise the save is rejected. Each
+        ## entry needs a name and a domain, and the domain doubles as the name; a submission
+        ## author's institution must equal one of these entries field by field
         institutions = institution if isinstance(institution, list) and institution else [institution if institution else email.split('@')[1]]
         profile_content['history'] = [{
             'position': 'PhD Student',
             'start': 2017,
             'end': None,
-            'institution': {
-                'country': 'US',
-                'domain': domain,
-            }
+            'institution': { 'country': country, 'domain': domain, 'name': domain }
         } for domain in institutions]
         res = client.activate_user(email, profile_content)
         assert res, "Res i none"
@@ -95,6 +105,26 @@ class Helpers:
     @staticmethod
     def get_user(email):
         return openreview.api.OpenReviewClient(baseurl = 'http://localhost:3001', username = email, password = Helpers.strong_password)
+
+    @staticmethod
+    def upload_file(client, invitation, field, extension='pdf'):
+        key = (client.profile.id, invitation, field, extension)
+        if key not in Helpers.uploaded_files:
+            Helpers.uploaded_files[key] = Helpers.put_attachment(client, UPLOAD_FIXTURES[extension], invitation, field)
+        return Helpers.uploaded_files[key]
+
+    @staticmethod
+    def put_attachment(client, file_path, invitation, field):
+        try:
+            return client.put_attachment(file_path, invitation, field)
+        except openreview.OpenReviewException as e:
+            if 'Human verification required' not in str(e):
+                raise
+        client.headers['cf-turnstile-token'] = ALWAYS_PASSING_TURNSTILE_TOKEN
+        try:
+            return client.put_attachment(file_path, invitation, field)
+        finally:
+            del client.headers['cf-turnstile-token']
 
     @staticmethod
     def await_queue(super_client=None, queue_names=None):

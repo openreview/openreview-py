@@ -17,7 +17,13 @@ def process(client, invitation):
         days_late = days_late_map.get(str(date_index), abs((now - duedate).days))
     else:
         days_late = abs((now - duedate).days)
-    
+
+    reply_to = journal.contact_info
+    if assigned_action_editor:
+        preferred_email_edges = client.get_edges(invitation=journal.get_preferred_emails_invitation_id(), head=assigned_action_editor.split(',')[0], domain=journal.venue_id)
+        if preferred_email_edges:
+            reply_to = preferred_email_edges[0].tail
+
     ## send email to reviewers
     print('send email to reviewers', late_invitees)
     is_ack = invitation.id.endswith('Assignment/Acknowledgement')
@@ -41,7 +47,7 @@ We thank you for your cooperation.
 
 The {journal.short_name} Editors-in-Chief
 ''',
-        replyTo=assigned_action_editor if assigned_action_editor else journal.contact_info,
+        replyTo=reply_to,
         signature=journal.venue_id,
         sender=journal.get_message_sender()
     )

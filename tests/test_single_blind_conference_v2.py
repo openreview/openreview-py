@@ -134,7 +134,7 @@ class TestSingleBlindVenueV2():
                     'abstract': { 'value': 'test abstract' },
                     'authors': { 'value': ['SingleBlind Author']},
                     'authorids': { 'value': ['~SingleBlind_Author1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(author_client, f'{venue_id}/-/Submission', 'pdf') },
                     'keywords': {'value': ['aa'] }
                 }
             ))
@@ -150,7 +150,7 @@ class TestSingleBlindVenueV2():
                     'abstract': { 'value': 'test abstract' },
                     'authors': { 'value': ['SingleBlind Author', 'Celeste Martinez']},
                     'authorids': { 'value': ['~SingleBlind_Author1', 'celestev2@mail.com']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(author_client, f'{venue_id}/-/Submission', 'pdf') },
                     'keywords': {'value': ['aa'] }
                 }
             ))
@@ -167,7 +167,7 @@ class TestSingleBlindVenueV2():
                         'abstract': { 'value': 'test abstract' },
                         'authors': { 'value': ['SingleBlind Author', 'Emilia Rubio']},
                         'authorids': { 'value': ['~SingleBlind_Author1', 'émiliav2@mail.com']}, # Accent in email
-                        'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                        'pdf': {'value': helpers.upload_file(author_client, f'{venue_id}/-/Submission', 'pdf') },
                         'keywords': {'value': ['aa'] }
                     }
                 ))
@@ -181,7 +181,7 @@ class TestSingleBlindVenueV2():
                     'abstract': { 'value': 'test abstract' },
                     'authors': { 'value': ['SingleBlind Author', 'Emilia Rubio']},
                     'authorids': { 'value': ['~SingleBlind_Author1', 'emiliav2@mail.com']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(author_client, f'{venue_id}/-/Submission', 'pdf') },
                     'keywords': {'value': ['aa'] }
                 }
             ))

@@ -240,6 +240,23 @@ For more details and guidelines on the {short_name} review process, visit {websi
 The {short_name} Editors-in-Chief
 '''
 
+## sent instead of author_decision_reject_email_template when the authors are released on rejection,
+## see the release_authors_on_rejection_start_date setting
+author_decision_reject_released_authors_email_template = '''Hi {{{{fullname}}}},
+
+We are sorry to inform you that, based on the evaluation of the reviewers and the recommendation of the assigned Action Editor, your {short_name} submission "{submission_number}: {submission_title}" is rejected.
+
+To know more about the decision, please follow this link: https://openreview.net/forum?id={submission_id}
+
+The action editor might have indicated that they would be willing to consider a significantly revised version of the manuscript. If so, a revised submission will need to be entered as a new submission, that must also provide a link to this previously rejected submission as well as a description of the changes made since.
+
+Your submission will remain publicly available on OpenReview and, following the {short_name} policy for rejected submissions, the names of its authors are now visible on its OpenReview page.
+
+For more details and guidelines on the {short_name} review process, visit {website}.
+
+The {short_name} Editors-in-Chief
+'''
+
 author_desk_reject_email_template = '''Hi {{{{fullname}}}},
 
 We are sorry to inform you that, after consideration by the {role}, your {short_name} submission "{submission_number}: {submission_title}" has been rejected without further review.

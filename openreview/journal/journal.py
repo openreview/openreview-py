@@ -193,6 +193,9 @@ class Journal(object):
     def get_survey_invitation_id(self, number=None):
         return self.__get_invitation_id(name='Survey', number=number)
 
+    def get_submission_fee_invitation_id(self, number=None):
+        return self.__get_invitation_id(name='Submission_Fee_Payment', number=number)
+
     def get_release_comment_id(self, number=None):
         return self.__get_invitation_id(name='Comment_Release', number=number)
 
@@ -560,6 +563,20 @@ class Journal(object):
         if self.are_reviews_released_on_decision() and not self.should_skip_official_recommendation():
             raise openreview.OpenReviewException('The review_release setting decision_posted requires skip_official_recommendation, the official recommendation stage needs the reviews to be released')
 
+        ## the fields can be default or additional submission fields, but the setting must be a list: a single
+        ## field name given as a string would otherwise be read one character at a time and remove nothing
+        revision_fields_only_if_submitted = self.get_revision_fields_only_if_submitted()
+        if not isinstance(revision_fields_only_if_submitted, list) or not all(isinstance(field, str) and field for field in revision_fields_only_if_submitted):
+            raise openreview.OpenReviewException(f'Invalid revision_fields_only_if_submitted setting: {revision_fields_only_if_submitted}. It must be a list of field names.')
+
+        release_authors_start_dates = {
+            'release_authors_on_rejection_start_date': self.get_release_authors_on_rejection_start_date(),
+            'release_authors_on_withdrawal_start_date': self.get_release_authors_on_withdrawal_start_date()
+        }
+        for setting_name, start_date in release_authors_start_dates.items():
+            if start_date is not None and (isinstance(start_date, bool) or not isinstance(start_date, (int, float))):
+                raise openreview.OpenReviewException(f'Invalid {setting_name} setting: {start_date}. It must be a timestamp in milliseconds.')
+
         if not self.secret_key:
             ## create the secret key the first time the journal is set up; it is stored
             ## in the venue group content by the group builder, never edited and only
@@ -748,15 +765,16 @@ class Journal(object):
         return self.client.post_edge(edge)
 
     def setup_author_submission(self, note):
-        """Process a new submission by creating per-paper groups, invitations, and expertise requests.
+        """Process a new submission by creating per-paper groups, invitations and expertise requests.
 
         Creates submission-specific groups (authors, AEs, reviewers), and posts
         invitations for revision, withdrawal, desk rejection, official comments,
-        and reviewer messaging. Triggers asynchronous expertise computation for
-        both action editors and reviewers.
+        and reviewer messaging. Triggers the expertise computation for both action
+        editors and reviewers, unless the journal has a submission fee: in that case
+        the payment process requests it once the fee is paid.
 
         Side effects: creates per-paper groups and invitations, requests expertise
-        jobs from the OpenReview expertise API.
+        jobs from the OpenReview expertise API when there is no submission fee.
 
         :param note: The newly submitted note.
         :type note: openreview.api.Note
@@ -768,9 +786,21 @@ class Journal(object):
         self.invitation_builder.set_note_desk_rejection_invitation(note)
         self.invitation_builder.set_note_comment_invitation(note, public=False)
         self.invitation_builder.set_note_reviewer_message_invitation(note)
+        ## Requested here and not in author_submission_process: deployed journals keep the process script they were set up with,
+        ## and that script relies on this method to request the expertise
+        if not self.get_submission_fee():
+            self.request_submission_expertise(note)
+        print('Finished setup author submission data.')
+
+    def request_submission_expertise(self, note):
+        """Triggers asynchronous expertise computation for both action editors and reviewers.
+
+        :param note: The submission note for which expertise is requested.
+        :type note: openreview.api.Note
+        """
         self.assignment.request_expertise(note, self.get_action_editors_id())
         self.assignment.request_expertise(note, self.get_reviewers_id())
-        print('Finished setup author submission data.')
+        print(f'Requested expertise for submission {note.number}')
 
     def setup_under_review_submission(self, note):
         """Transition a submission to 'Under Review' status by enabling review-phase invitations.
@@ -870,6 +900,9 @@ class Journal(object):
             return False
         return len(self.client.get_notes(invitation=self.get_ai_review_id(number=submission.number), limit=1)) > 0
 
+    def get_submission_fee(self):
+        return self.settings.get('submission_fee', False)
+
     def get_email_template(self, group, key, has_ai_review=False):
         ## Use the AI review variant of the template (e.g. official_recommendation_starts_ai_review_email_template_script)
         ## when the submission has an AI review and the venue defined that variant in the group content
@@ -937,6 +970,9 @@ class Journal(object):
     def get_submission_additional_fields(self):
         return self.settings.get('submission_additional_fields', {})
 
+    def get_revision_fields_only_if_submitted(self):
+        return self.settings.get('revision_fields_only_if_submitted', [])
+
     def get_review_additional_fields(self):
         return self.settings.get('review_additional_fields', {})
 
@@ -963,6 +999,56 @@ class Journal(object):
 
     def should_release_authors(self):
         return self.is_submission_public() and self.are_authors_anonymous()
+
+    def get_release_authors_on_rejection_start_date(self):
+        return self.settings.get('release_authors_on_rejection_start_date', None)
+
+    def should_release_authors_on_rejection(self, submission):
+        ## papers submitted on or after the start date have their authors released when they are rejected,
+        ## older papers keep the author and EIC de-anonymization invitations so the authors can choose
+        start_date = self.get_release_authors_on_rejection_start_date()
+        return self.should_release_authors() and start_date is not None and submission.cdate >= start_date
+
+    def get_release_authors_on_withdrawal_start_date(self):
+        return self.settings.get('release_authors_on_withdrawal_start_date', None)
+
+    def should_release_authors_on_withdrawal(self, submission):
+        ## papers submitted on or after the start date have their authors released when they are withdrawn. A paper
+        ## can be withdrawn before it is under review, while it is still private: its authors are not released, because
+        ## the release edit is public and its BibTeX has the title and the authors of a paper that nobody can see
+        start_date = self.get_release_authors_on_withdrawal_start_date()
+        return self.should_release_authors() and start_date is not None and submission.cdate >= start_date and 'everyone' in submission.readers
+
+    def are_authors_released(self, submission):
+        ## the Authors_Release invitation allows one edit per submission, posted when the authors are released
+        return len(self.client.get_note_edits(note_id=submission.id, invitation=self.get_authors_release_id())) > 0
+
+    def release_authors(self, submission):
+        """Make the author names of a submission public and update its BibTeX with them.
+
+        Authors and EICs can each release the authors, and rejection and withdrawal release them for
+        papers submitted after the release_authors_on_rejection_start_date and
+        release_authors_on_withdrawal_start_date settings, so this does nothing when the authors are
+        already released: the Authors_Release invitation allows one edit per submission.
+
+        :param submission: The submission whose authors are released.
+        :type submission: openreview.api.Note
+        """
+        if self.are_authors_released(submission):
+            print('Authors already released')
+            return
+
+        print('Release authors')
+        return self.client.post_note_edit(invitation=self.get_authors_release_id(),
+            signatures=[self.venue_id],
+            note=openreview.api.Note(id=submission.id,
+                content={
+                    '_bibtex': {
+                        'value': self.get_bibtex(submission, submission.content.get('venueid', {}).get('value'), anonymous=False)
+                    }
+                }
+            )
+        )
 
     def get_author_submission_readers(self, number):
         if self.are_authors_anonymous():

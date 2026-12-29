@@ -112,17 +112,17 @@ class TestFullSubmissionAuthorsLock():
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                             },
                             {
                                 'fullname': 'AuthorOne FLOCK',
                                 'username': '~AuthorOne_FLOCK1',
-                                'institutions': [{ 'domain': 'flock.cc', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'flock.cc', 'country': 'US', 'name': 'flock.cc' }]
                             },
                             {
                                 'fullname': 'AuthorTwo FLOCK',
                                 'username': '~AuthorTwo_FLOCK1',
-                                'institutions': [{ 'domain': 'flock.cc', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'flock.cc', 'country': 'US', 'name': 'flock.cc' }]
                             }
                         ]
                     },
@@ -157,12 +157,12 @@ class TestFullSubmissionAuthorsLock():
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                                 },
                                 {
                                     'fullname': 'Rejected Flock',
                                     'username': '~Rejected_Flock1',
-                                    'institutions': [{ 'domain': 'flock.cc', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'flock.cc', 'country': 'US', 'name': 'flock.cc' }]
                                 },
                             ]
                         },

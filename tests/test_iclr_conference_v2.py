@@ -198,7 +198,7 @@ class TestICLRConference():
                     'authorids': { 'value': ['~SomeFirstName_User1', 'peter@mail.com', 'andrew@' + domains[i % 10]] },
                     'authors': { 'value': ['SomeFirstName User', 'Peter SomeLastName', 'Andrew Mc'] },
                     'keywords': { 'value': ['machine learning', 'nlp'] },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'ICLR.cc/2024/Conference/-/Submission', 'pdf') },
                 }
             )
             if i == 1 or i == 11:
@@ -234,7 +234,7 @@ class TestICLRConference():
         ## close abstract submission
         now = datetime.datetime.now()
         start_date = now - datetime.timedelta(days=2)
-        abstract_date = now - datetime.timedelta(minutes=28)
+        abstract_date = now - datetime.timedelta(days=1)
         due_date = now + datetime.timedelta(days=3)        
         pc_client.post_note(openreview.Note(
             content={
@@ -350,9 +350,8 @@ note={under review}
         assert matching_invitation.cdate == abstract_date_ms
 
         ## close full paper submission
-        now = datetime.datetime.now()
         abstract_date = now - datetime.timedelta(days=2)
-        due_date = now - datetime.timedelta(minutes=28)        
+        due_date = now - datetime.timedelta(days=1)
         pc_client.post_note(openreview.Note(
             content={
                 'title': 'International Conference on Learning Representations',
@@ -382,7 +381,9 @@ note={under review}
         helpers.await_queue()
         helpers.await_queue_edit(openreview_client, 'ICLR.cc/2024/Conference/-/Post_Submission-0-1', count=3)
         helpers.await_queue_edit(openreview_client, 'ICLR.cc/2024/Conference/-/Withdrawal-0-1', count=2)
-        helpers.await_queue_edit(openreview_client, 'ICLR.cc/2024/Conference/-/Desk_Rejection-0-1', count=3)
+        # the earlier revision only moved the abstract deadline, which no longer changes the Desk_Rejection invitation
+        # (its expdate counts from the submission deadline), so that revision did not run its edit process
+        helpers.await_queue_edit(openreview_client, 'ICLR.cc/2024/Conference/-/Desk_Rejection-0-1', count=2)
         helpers.await_queue_edit(openreview_client, 'ICLR.cc/2024/Conference/-/Full_Submission-0-1', count=3)
 
         # Author can't revise license after paper deadline

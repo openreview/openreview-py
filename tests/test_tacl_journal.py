@@ -100,8 +100,8 @@ class TestTACLJournal():
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melisa Andersen']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melisa_Andersen1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TACL/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TACL/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'}
                 }
@@ -133,15 +133,16 @@ class TestTACLJournal():
 
 
         ## Update submission 1
+        revised_supplementary = helpers.upload_file(test_client, 'TACL/Paper1/-/Revision', 'supplementary_material', 'zip')
         updated_submission_note_1 = test_client.post_note_edit(invitation='TACL/Paper1/-/Revision',
             signatures=['TACL/Paper1/Authors'],
             note=Note(
                 content={
                     'title': { 'value': 'Paper title UPDATED' },
-                    'supplementary_material': { 'value': '/attachment/' + 'z' * 40 +'.zip'},
+                    'supplementary_material': { 'value': revised_supplementary},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
-                    'pdf': { 'value': '/pdf/22234qweoiuweroi22234qweoiuweroi12345678.pdf' }
+                    'pdf': { 'value': helpers.upload_file(test_client, 'TACL/Paper1/-/Revision', 'pdf') }
                 }
             ))
         helpers.await_queue_edit(openreview_client, edit_id=updated_submission_note_1['id'])
@@ -156,7 +157,7 @@ class TestTACLJournal():
         assert note.content['title']['value'] == 'Paper title UPDATED'
         assert note.content['venue']['value'] == 'Submitted to TACL'
         assert note.content['venueid']['value'] == 'TACL/Submitted'
-        assert note.content['supplementary_material']['value'] == '/attachment/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.zip'
+        assert note.content['supplementary_material']['value'] == revised_supplementary
         assert note.content['authorids']['value'] == ['~SomeFirstName_User1', '~Melisa_Andersen1']
         assert note.content['authorids']['readers'] == ['TACL', 'TACL/Paper1/Action_Editors', 'TACL/Paper1/Authors']
 
@@ -605,8 +606,8 @@ Please note that responding to this email will direct your reply to graham@mails
                     'authors': { 'value': ['Melisa Andersen', 'SomeFirstName User'] },
                     'authorids': { 'value': ['~Melisa_Andersen1', '~SomeFirstName_User1'] },
                     'abstract': { 'value': 'Paper abstract' },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TACL/Paper1/-/Camera_Ready_Revision', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TACL/Paper1/-/Camera_Ready_Revision', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'video': { 'value': 'https://youtube.com/dfenxkw'}
@@ -708,8 +709,8 @@ note={Featured Certification, Reproducibility Certification}
                     'authors': { 'value': ['Melisa Andersen', 'SomeFirstName User'] },
                     'authorids': { 'value': ['~Melisa_Andersen1', '~SomeFirstName_User1'] },
                     'abstract': { 'value': 'Paper abstract UPDATED' },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(brian_client, 'TACL/Paper1/-/EIC_Revision', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(brian_client, 'TACL/Paper1/-/EIC_Revision', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'video': { 'value': 'https://youtube.com/dfenxkw'}
@@ -808,8 +809,8 @@ note={Featured Certification, Reproducibility Certification}
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Melisa Andersen']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Melisa_Andersen1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'TACL/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'TACL/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'}
                 }

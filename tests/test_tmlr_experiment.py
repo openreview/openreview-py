@@ -380,6 +380,47 @@ note: replies to this email will go to the AE, {assigned_action_editor}.
         assert 'discussion_starts_email_template_script' in author_group.content
         assert 'official_recommendation_starts_email_template_script' in author_group.content
 
+    def test_ai_review_invitation_preserved(self, journal, openreview_client, helpers):
+        venue_id = journal.venue_id
+
+        ## In the live site, the post process that calls the AI review service and the API key it reads are added
+        ## directly to the AI_Review super invitation. This script stands in for it without calling any service
+        ai_review_post_process = '''def process(client, edit, invitation):
+    note = client.get_note(edit.content['noteId']['value'])
+    print(f"AI review requested for {note.id} with key {invitation.content['experiment_api_key']['value']}")
+'''
+
+        openreview_client.post_invitation_edit(
+            invitations=f'{venue_id}/-/Edit',
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            invitation=openreview.api.Invitation(
+                id=f'{venue_id}/-/AI_Review',
+                content={
+                    'experiment_api_key': {
+                        'value': 'test_api_key',
+                        'readers': [venue_id]
+                    }
+                },
+                post_processes=[
+                    {
+                        'script': ai_review_post_process
+                    }
+                ]
+            )
+        )
+
+        ## Running the setup again, as editing the journal request form does, must keep the post process and the content
+        journal.invitation_builder.set_ai_review_invitation()
+
+        invitation = openreview_client.get_invitation(f'{venue_id}/-/AI_Review')
+        assert len(invitation.post_processes) == 1
+        assert invitation.post_processes[0]['script'] == ai_review_post_process
+        assert invitation.content['experiment_api_key']['value'] == 'test_api_key'
+        assert invitation.content['experiment_api_key']['readers'] == [venue_id]
+        assert 'noteId' in invitation.edit['content']
+
     def test_invite_action_editors(self, journal, openreview_client, helpers):
         openreview_client.add_members_to_group('TMLRE/Action_Editors', ['~Alice_Johnson1'])
         group = openreview_client.get_group('TMLRE/Action_Editors')
@@ -403,7 +444,7 @@ note: replies to this email will go to the AE, {assigned_action_editor}.
                 'abstract': {'value': 'Experiment paper abstract'},
                 'authors': {'value': ['SomeFirstName User', 'Eve Garcia']},
                 'authorids': {'value': ['~SomeFirstName_User1', '~Eve_Garcia1']},
-                'pdf': {'value': '/pdf/' + 'p' * 40 + '.pdf'},
+                'pdf': {'value': helpers.upload_file(test_client, 'TMLRE/-/Submission', 'pdf')},
                 'competing_interests': {'value': 'None beyond the authors normal conflict of interests'},
                 'human_subjects_reporting': {'value': 'Not applicable'},
                 'submission_length': {'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -422,6 +463,12 @@ note: replies to this email will go to the AE, {assigned_action_editor}.
         assert author_group.members == ['~SomeFirstName_User1', '~Eve_Garcia1']
 
         assert openreview_client.get_invitation(f'{venue_id}/Paper1/-/AI_Review')
+
+        ## creating the paper AI_Review invitation runs the post process of the super invitation, which requests the AI review
+        helpers.await_queue_edit(openreview_client, invitation=f'{venue_id}/-/AI_Review')
+        process_logs = openreview_client.get_process_logs(invitation=f'{venue_id}/-/AI_Review')
+        assert len(process_logs) == 1
+        assert f'AI review requested for {note_id} with key test_api_key' in '\n'.join(process_logs[0]['log'])
 
         lele_client = OpenReviewClient(username='lele@mail.com', password=helpers.strong_password)
 
@@ -501,7 +548,7 @@ note: replies to this email will go to the AE, {assigned_action_editor}.
                 'abstract': {'value': 'Abstract of a paper that will be desk rejected'},
                 'authors': {'value': ['SomeFirstName User', 'Eve Garcia']},
                 'authorids': {'value': ['~SomeFirstName_User1', '~Eve_Garcia1']},
-                'pdf': {'value': '/pdf/' + 'p' * 40 + '.pdf'},
+                'pdf': {'value': helpers.upload_file(test_client, 'TMLRE/-/Submission', 'pdf')},
                 'competing_interests': {'value': 'None beyond the authors normal conflict of interests'},
                 'human_subjects_reporting': {'value': 'Not applicable'},
                 'submission_length': {'value': 'Regular submission (no more than 12 pages of main content)'}
@@ -889,7 +936,7 @@ note: replies to this email will go to the AE, {assigned_action_editor}.
                 'authors': {'value': ['SomeFirstName User', 'Eve Garcia']},
                 'authorids': {'value': ['~SomeFirstName_User1', '~Eve_Garcia1']},
                 'abstract': {'value': 'Experiment paper abstract'},
-                'pdf': {'value': '/pdf/' + 'p' * 40 + '.pdf'},
+                'pdf': {'value': helpers.upload_file(test_client, f'{venue_id}/Paper1/-/Camera_Ready_Revision', 'pdf')},
                 'competing_interests': {'value': 'None beyond the authors normal conflict of interests'},
                 'human_subjects_reporting': {'value': 'Not applicable'},
             }))

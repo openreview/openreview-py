@@ -1,6 +1,8 @@
 #!/bin/bash
 # PreToolUse hook: verifies Docker is available before run.py commands
 
+export PATH="$PATH:/usr/local/bin"
+
 INPUT=$(cat)
 COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
 

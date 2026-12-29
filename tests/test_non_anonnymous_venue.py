@@ -74,7 +74,7 @@ class TestNonAnonymousVenue():
                     'title': { 'value': 'Paper 1 Title' },
                     'authors': { 'value': ['Ana MartinezEleven']},
                     'authorids': { 'value': ['~Ana_MartinezEleven1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(author_client, 'TestNonAnonymousVenue.cc/-/Submission', 'pdf') },
                     'keywords': {'value': ['aa'] }
                 }
             ))

@@ -1354,7 +1354,7 @@ Program Chairs
                         'abstract': { 'value': 'test abstract' },
                         'authors': { 'value': ['VenueTwo Author']},
                         'authorids': { 'value': ['venue_author_v2@mail.com']},
-                        'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                        'pdf': {'value': helpers.upload_file(author_client, f'{venue_id}/-/Submission', 'pdf') },
                         'keywords': {'value': ['aa'] }
                     }
                 ))
@@ -1369,7 +1369,7 @@ Program Chairs
                         'abstract': { 'value': 'test abstract' },
                         'authors': { 'value': ['VenueTwo Author']},
                         'authorids': { 'value': ['~VenueTwo_Author1']},
-                        'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                        'pdf': {'value': helpers.upload_file(author_client, f'{venue_id}/-/Submission', 'pdf') },
                         'keywords': {'value': [''] }
                     }
                 ))
@@ -1383,7 +1383,7 @@ Program Chairs
                     'abstract': { 'value': 'test abstract' },
                     'authors': { 'value': ['VenueTwo Author']},
                     'authorids': { 'value': ['~VenueTwo_Author1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(author_client, f'{venue_id}/-/Submission', 'pdf') },
                     'keywords': {'value': ['aa'] }
                 }
             ))
@@ -1417,7 +1417,7 @@ Program Chairs
                     'abstract': { 'value': 'test abstract' },
                     'authors': { 'value': ['VenueThree Author', 'VenueTwo Author']},
                     'authorids': { 'value': ['~VenueThree_Author1', '~VenueTwo_Author1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(author_client2, f'{venue_id}/-/Submission', 'pdf') },
                     'keywords': {'value': ['aa'] }
                 }
         ))
@@ -1450,7 +1450,7 @@ Program Chairs
                     'abstract': { 'value': 'test abstract 3' },
                     'authors': { 'value': ['VenueFour Author']},
                     'authorids': { 'value': ['~VenueFour_Author1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(author_client, 'V2.cc/2030/Conference/-/Submission', 'pdf') },
                     'keywords': {'value': ['keyword1', 'keyword2'] }
                 }
         ))
@@ -3607,7 +3607,7 @@ Please refer to the documentation for instructions on how to run the matcher: ht
                     'abstract': { 'value': 'revised abstract 3' },
                     'authors': { 'value': ['VenueFour Author', 'VenueThree Author'] },
                     'authorids': { 'value': ['~VenueFour_Author1', '~VenueThree_Author1'] },
-                    'pdf': { 'value': '/pdf/' + 'p' * 40 +'.pdf' }
+                    'pdf': { 'value': helpers.upload_file(author_client, 'V2.cc/2030/Conference/Submission3/-/Revision', 'pdf') }
                 }
             ))
         helpers.await_queue_edit(openreview_client, edit_id=revision_edit['id'])
@@ -3962,7 +3962,7 @@ Best,
 
         # post revision for a submission
         author_client = OpenReviewClient(username='venue_author_v2@mail.com', password=helpers.strong_password)
-        with pytest.raises(openreview.OpenReviewException):
+        with pytest.raises(openreview.OpenReviewException, match=r'submission_type'):
             updated_submission = author_client.post_note_edit(invitation='V2.cc/2030/Conference/Submission1/-/Camera_Ready_Revision',
                 signatures=['V2.cc/2030/Conference/Submission1/Authors'],
                 note=Note(
@@ -3971,7 +3971,7 @@ Best,
                         'abstract': { 'value': 'test abstract' },
                         'authors': { 'value': ['VenueTwo Author', 'Andrew McCallum'] },
                         'authorids': { 'value': ['~VenueTwo_Author1', 'mccallum@gmail.com'] },
-                        'pdf': { 'value': '/pdf/' + 'p' * 40 +'.pdf' }
+                        'pdf': { 'value': helpers.upload_file(author_client, 'V2.cc/2030/Conference/Submission1/-/Camera_Ready_Revision', 'pdf') }
                     }
                 ))
 

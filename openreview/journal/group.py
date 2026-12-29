@@ -73,8 +73,11 @@ class GroupBuilder(object):
             'contact': { 'value': self.journal.contact_info },
             'message_sender': { 'value': self.journal.get_message_sender() },
             'submission_id': { 'value': self.journal.get_author_submission_id() },
+            'submission_venue_id': { 'value': self.journal.submitted_venue_id },
             'under_review_venue_id': { 'value': self.journal.under_review_venue_id },
             'decision_pending_venue_id': { 'value': self.journal.decision_pending_venue_id },
+            'withdrawn_venue_id': { 'value': self.journal.withdrawn_venue_id },
+            'desk_rejected_venue_id': { 'value': self.journal.desk_rejected_venue_id },
             'preferred_emails_invitation_id': { 'value': self.journal.get_preferred_emails_invitation_id() }
         }
 
@@ -437,6 +440,12 @@ Visit [this page](https://openreview.net/group?id={self.journal.get_expert_revie
                             signatories=[venue_id],
                             members=[],
                             content=content)
+
+        ## templates added after the authors group was created are added to existing journals too; the
+        ## EICs may have edited the templates already in the group, so those are kept as they are
+        if 'decision_reject_released_authors_email_template_script' not in (authors_group.content or {}):
+            authors_group.content = authors_group.content or {}
+            authors_group.content['decision_reject_released_authors_email_template_script'] = { 'value': author_decision_reject_released_authors_email_template }
 
         with open(os.path.join(os.path.dirname(__file__), 'webfield/authorsWebfield.js')) as f:
             content = f.read()

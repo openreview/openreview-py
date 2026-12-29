@@ -22,7 +22,7 @@ return {
     properties: {
         header: {
             title: 'Ethics Chair Console',
-            instructions: `<p class="dark">This page provides information and status updates for ${domain.content.subtitle?.value}. It will be regularly updated as the conference progresses, so please check back frequently.</p><br><strong>Assignment Browser:</strong><a id="edge_browser_url" href="` + edgeBrowserLink + `"> Modify Ethics Reviewers Assignments</a>`
+            instructions: `<p class="dark">This page provides information and status updates for ${domain.content.subtitle?.value}. It will be regularly updated as the conference progresses, so please check back frequently.</p><br><strong>Assignment Browser:</strong><a href="` + edgeBrowserLink + `"> Modify Ethics Reviewers Assignments</a>`
         },
         venueId: domain.id,
         ethicsChairsName: domain.content.ethics_chairs_name?.value,

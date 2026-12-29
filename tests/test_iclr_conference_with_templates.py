@@ -407,17 +407,17 @@ For more details, please check the following links:
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                             },
                             {
                                 'fullname': f'Eddie {domain_name}',
                                 'username': f'~Eddie_{domain_name}1',
-                                'institutions': [{ 'domain': eddie_domain, 'country': 'US' }]
+                                'institutions': [{ 'domain': eddie_domain, 'country': 'US', 'name': eddie_domain }]
                             }
                         ]
                     },
                     'keywords': { 'value': ['machine learning', 'nlp'] },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'ICLR.cc/2026/Conference/-/Submission', 'pdf') },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
                     'reciprocal_reviewing': { 'value': ['~SomeFirstName_User1'] }
@@ -427,7 +427,7 @@ For more details, please check the following links:
                 note.content['authors']['value'].append({
                     'fullname': 'SAE ICLROne',
                     'username': '~SAE_ICLROne1',
-                    'institutions': [{ 'domain': 'iclr.cc', 'country': 'US' }]
+                    'institutions': [{ 'domain': 'iclr.cc', 'country': 'US', 'name': 'iclr.cc' }]
                 })
 
             test_client.post_note_edit(invitation='ICLR.cc/2026/Conference/-/Submission',
@@ -460,12 +460,12 @@ For more details, please check the following links:
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                                 }
                             ]
                         },
                         'keywords': { 'value': ['machine learning', 'nlp'] },
-                        'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                        'pdf': {'value': helpers.upload_file(test_client, 'ICLR.cc/2026/Conference/-/Submission', 'pdf') },
                         'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                         'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
                         'reciprocal_reviewing': { 'value': ['~ProgramChair_ICLROne1'] }
@@ -690,7 +690,7 @@ For more details, please check the following links:
                 signatures=['ICLR.cc/2026/Conference/Submission2/Authors'],
                 note=openreview.api.Note(
                     license='CC BY 4.0',
-                    content={ **full_submission_content, 'authors': { 'value': [authors[1], authors[0], {'fullname': 'SAE ICLRTwo', 'username': '~SAE_ICLRTwo1', 'institutions': [{ 'domain': 'iclr.cc', 'country': 'US' }]}] } }
+                    content={ **full_submission_content, 'authors': { 'value': [authors[1], authors[0], {'fullname': 'SAE ICLRTwo', 'username': '~SAE_ICLRTwo1', 'institutions': [{ 'domain': 'iclr.cc', 'country': 'US', 'name': 'iclr.cc' }]}] } }
                 ))
 
     def test_SAC_bidding(self, client, openreview_client, helpers, test_client, request_page, selenium):
@@ -1133,6 +1133,11 @@ For more details, please check the following links:
             groupby='id'
         )) == 6
 
+        assert openreview_client.get_invitation('ICLR.cc/2026/Conference/Reviewers/-/Conflict').date_processes[0]['timeout'] == openreview.tools.MAX_PROCESS_TIMEOUT
+        assert openreview_client.get_invitation('ICLR.cc/2026/Conference/Reviewers/-/Affinity_Score').date_processes[0]['timeout'] == openreview.tools.MAX_PROCESS_TIMEOUT
+        for invitation_id in ['ICLR.cc/2026/Conference/-/Withdrawal', 'ICLR.cc/2026/Conference/Reviewers/-/Submission_Group']:
+            assert not any('timeout' in date_process for date_process in openreview_client.get_invitation(invitation_id).date_processes)
+
     def test_bidding_stages(self, client, openreview_client, helpers):
 
         pc_client = openreview.api.OpenReviewClient(username='programchair@iclr.cc', password=helpers.strong_password)
@@ -1378,26 +1383,17 @@ For more details, please check the following links:
             {
                 'fullname': 'SomeFirstName User',
                 'username': '~SomeFirstName_User1',
-                'institutions': [{
-                    'domain': 'mail.com',
-                    'country': 'US'
-                }]
+                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
             },
             {
                 'fullname': 'Eddie Amazon',
                 'username': '~Eddie_Amazon1',
-                'institutions': [{
-                    'domain': 'amazon.com',
-                    'country': 'US'
-                }]
+                'institutions': [{ 'domain': 'amazon.com', 'country': 'US', 'name': 'amazon.com' }]
             },
             {
                 'fullname': 'SAE ICLROne',
                 'username': '~SAE_ICLROne1',
-                'institutions': [{
-                    'domain': 'iclr.cc',
-                    'country': 'US'
-                }]
+                'institutions': [{ 'domain': 'iclr.cc', 'country': 'US', 'name': 'iclr.cc' }]
             }
         ]
 
@@ -1472,22 +1468,22 @@ For more details, please check the following links:
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                                 },
                                 {
                                     'fullname': f'Eddie Amazon',
                                     'username': f'~Eddie_Amazon1',
-                                    'institutions': [{ 'domain': 'amazon.com', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'amazon.com', 'country': 'US', 'name': 'amazon.com' }]
                                 },
                                 {
                                     'fullname': 'SAE ICLROne',
                                     'username': '~SAE_ICLROne1',
-                                    'institutions': [{ 'domain': 'iclr.cc', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'iclr.cc', 'country': 'US', 'name': 'iclr.cc' }]
                                 },
                                 {
                                     'fullname': 'Eddie Google',
                                     'username': '~Eddie_Google1',
-                                    'institutions': [{ 'domain': 'google.com', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'google.com', 'country': 'US', 'name': 'google.com' }]
                                 }
                             ]
                         }
@@ -1507,12 +1503,12 @@ For more details, please check the following links:
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                                 },
                                 {
                                     'fullname': f'Eddie Amazon',
                                     'username': f'~Eddie_Amazon1',
-                                    'institutions': [{ 'domain': 'amazon.com', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'amazon.com', 'country': 'US', 'name': 'amazon.com' }]
                                 }
                             ]
                         }
@@ -1532,17 +1528,17 @@ For more details, please check the following links:
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                                 },
                                 {
                                     'fullname': 'SAE ICLROne',
                                     'username': '~SAE_ICLROne1',
-                                    'institutions': [{ 'domain': 'iclr.cc', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'iclr.cc', 'country': 'US', 'name': 'iclr.cc' }]
                                 },
                                 {
                                     'fullname': 'Eddie Google',
                                     'username': '~Eddie_Google1',
-                                    'institutions': [{ 'domain': 'google.com', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'google.com', 'country': 'US', 'name': 'google.com' }]
                                 }
                             ]
                         }
@@ -1560,17 +1556,17 @@ For more details, please check the following links:
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                             },
                             {
                                 'fullname': f'Eddie Amazon',
                                 'username': f'~Eddie_Amazon1',
-                                'institutions': [{ 'domain': 'amazon.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'amazon.com', 'country': 'US', 'name': 'amazon.com' }]
                             },
                             {
                                 'fullname': 'SAE ICLROne',
                                 'username': '~SAE_ICLROne1',
-                                'institutions': [{ 'domain': 'iclr.cc', 'country': 'US' }, { 'domain': 'smith.edu', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'iclr.cc', 'country': 'US', 'name': 'iclr.cc' }, { 'domain': 'smith.edu', 'country': 'US', 'name': 'smith.edu' }]
                             }
                         ]
                     }
@@ -1584,7 +1580,7 @@ For more details, please check the following links:
         submission_authors.append({
             'fullname': 'Eddie Umass',
             'username': '~Eddie_Umass1',
-            'institutions': [{'domain': 'umass.edu', 'country': 'US'}]
+            'institutions': [{ 'domain': 'umass.edu', 'country': 'US', 'name': 'umass.edu' }]
         })
 
         # edit the submission authors as a PC, check authors can update the submission with the new author list
@@ -1618,22 +1614,22 @@ For more details, please check the following links:
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                             },
                             {
                                 'fullname': f'Eddie Amazon',
                                 'username': f'~Eddie_Amazon1',
-                                'institutions': [{ 'domain': 'amazon.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'amazon.com', 'country': 'US', 'name': 'amazon.com' }]
                             },
                             {
                                 'fullname': 'SAE ICLROne',
                                 'username': '~SAE_ICLROne1',
-                                'institutions': [{ 'domain': 'smith.edu', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'smith.edu', 'country': 'US', 'name': 'smith.edu' }]
                             },
                             {
                                 'fullname': 'Eddie Umass',
                                 'username': '~Eddie_Umass1',
-                                'institutions': [{'domain': 'umass.edu', 'country': 'US'}]
+                                'institutions': [{ 'domain': 'umass.edu', 'country': 'US', 'name': 'umass.edu' }]
                             }
                         ]
                     }
@@ -1703,22 +1699,22 @@ For more details, please check the following links:
                             {
                                 'fullname': 'Eddie Umass',
                                 'username': '~Eddie_Umass1',
-                                'institutions': [{'domain': 'umass.edu', 'country': 'US'}]
+                                'institutions': [{ 'domain': 'umass.edu', 'country': 'US', 'name': 'umass.edu' }]
                             },
                             {
                                 'fullname': 'SAE ICLROne',
                                 'username': '~SAE_ICLROne1',
-                                'institutions': [{ 'domain': 'smith.edu', 'country': 'US' }, { 'domain': 'iclr.cc', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'smith.edu', 'country': 'US', 'name': 'smith.edu' }, { 'domain': 'iclr.cc', 'country': 'US', 'name': 'iclr.cc' }]
                             },
                             {
                                 'fullname': f'Eddie New',
                                 'username': f'~Eddie_New1',
-                                'institutions': [{ 'domain': 'amazon.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'amazon.com', 'country': 'US', 'name': 'amazon.com' }]
                             },
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                             }
                         ]
                     }
@@ -1732,25 +1728,25 @@ For more details, please check the following links:
             {
                 'fullname': 'Eddie Umass',
                 'username': '~Eddie_Umass1',
-                'institutions': [{ 'domain': 'umass.edu', 'country': 'US' }]
+                'institutions': [{ 'domain': 'umass.edu', 'country': 'US', 'name': 'umass.edu' }]
             },
             {
                 'fullname': 'SAE ICLROne',
                 'username': '~SAE_ICLROne1',
                 'institutions': [
-                    { 'domain': 'smith.edu', 'country': 'US' },
-                    { 'domain': 'iclr.cc', 'country': 'US' }
+                    { 'domain': 'smith.edu', 'country': 'US', 'name': 'smith.edu' },
+                    { 'domain': 'iclr.cc', 'country': 'US', 'name': 'iclr.cc' }
                 ]
             },
             {
                 'fullname': 'Eddie New',
                 'username': '~Eddie_New1',
-                'institutions': [{ 'domain': 'amazon.com', 'country': 'US' }]
+                'institutions': [{ 'domain': 'amazon.com', 'country': 'US', 'name': 'amazon.com' }]
             },
             {
                 'fullname': 'SomeFirstName User',
                 'username': '~SomeFirstName_User1',
-                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
             }
         ]
 
@@ -2943,18 +2939,19 @@ note={under review}
         assert invitation.edit['readers'] == ['everyone']
 
         # author uploads a new PDF
+        revised_pdf = helpers.upload_file(test_client, 'ICLR.cc/2026/Conference/Submission1/-/Rebuttal_Revision', 'pdf')
         revision_edit = test_client.post_note_edit(
             invitation='ICLR.cc/2026/Conference/Submission1/-/Rebuttal_Revision',
             signatures=['ICLR.cc/2026/Conference/Submission1/Authors'],
             note=openreview.api.Note(
                 content={
-                    'pdf': { 'value': '/pdf/' + 'q' * 40 +'.pdf' }
+                    'pdf': { 'value': revised_pdf }
                 }
             ))
         helpers.await_queue_edit(openreview_client, edit_id=revision_edit['id'])
 
         submission = openreview_client.get_notes(invitation='ICLR.cc/2026/Conference/-/Submission', sort='number:asc')[0]
-        assert submission.content['pdf']['value'] == '/pdf/' + 'q' * 40 +'.pdf'
+        assert submission.content['pdf']['value'] == revised_pdf
 
         # a reviewer can see the revision to compare the different versions
         reviewer_client = openreview.api.OpenReviewClient(username='reviewer_one@iclr.cc', password=helpers.strong_password)
@@ -3771,3 +3768,76 @@ url={https://openreview.net/forum?id='''
         valid_bibtex = valid_bibtex + submissions[2].forum + '''}
 }'''
         assert submissions[2].content['_bibtex']['value'] == valid_bibtex
+
+    def test_reviewer_role_and_review_count_tags(self, client, openreview_client, helpers):
+
+        pc_client = openreview.api.OpenReviewClient(username='programchair@iclr.cc', password=helpers.strong_password)
+
+        assert pc_client.get_invitation('ICLR.cc/2026/Conference/-/Reviewer')
+        assert pc_client.get_invitation('ICLR.cc/2026/Conference/-/Reviewer/Dates')
+
+        pc_client.post_invitation_edit(
+            invitations='ICLR.cc/2026/Conference/-/Reviewer/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(datetime.datetime.now()) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ICLR.cc/2026/Conference/-/Reviewer-0-1', count=2)
+
+        tags = openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/-/Reviewer')
+        assert [tag.profile for tag in tags] == ['~Reviewer_ICLROne1']
+
+        assert pc_client.get_invitation('ICLR.cc/2026/Conference/Reviewers/-/Review_Count')
+        assert pc_client.get_invitation('ICLR.cc/2026/Conference/Reviewers/-/Review_Count/Dates')
+
+        for name in ['Review_Count', 'Review_Assignment_Count', 'Review_Days_Late_Sum']:
+            invitation = openreview_client.get_invitation(f'ICLR.cc/2026/Conference/Reviewers/-/{name}')
+            assert invitation.type == 'Tag'
+            assert invitation.edit['profile'] == { 'param': { 'regex': '~.*' } }
+
+        openreview_client.remove_members_from_group('ICLR.cc/2026/Conference/Reviewers', ['~Reviewer_ICLROne1'])
+        assert '~Reviewer_ICLROne1' not in openreview_client.get_group('ICLR.cc/2026/Conference/Reviewers').members
+
+        pc_client.post_invitation_edit(
+            invitations='ICLR.cc/2026/Conference/Reviewers/-/Review_Count/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(datetime.datetime.now()) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ICLR.cc/2026/Conference/Reviewers/-/Review_Count-0-1', count=2)
+
+        tags = openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/Reviewers/-/Review_Count')
+        assert len(tags) == 1
+        assert tags[0].profile == '~Reviewer_ICLROne1'
+        assert tags[0].weight == 1
+        assert tags[0].signature == 'ICLR.cc/2026/Conference'
+        assert tags[0].readers == ['ICLR.cc/2026/Conference', 'ICLR.cc/2026/Conference/Reviewers/Review_Count/Readers', '~Reviewer_ICLROne1']
+        assert tags[0].writers == ['ICLR.cc/2026/Conference']
+
+        reviews =openreview_client.get_notes(invitation='ICLR.cc/2026/Conference/Submission2/-/Official_Review')
+        assert len(reviews) == 1
+        review_signature = reviews[0].signatures[0]
+        assert openreview_client.get_group(review_signature).members == ['~Reviewer_ICLROne1']
+
+        openreview_client.remove_members_from_group(review_signature, ['~Reviewer_ICLROne1'])
+        assert openreview_client.get_group(review_signature).members == []
+
+        pc_client.post_invitation_edit(
+            invitations='ICLR.cc/2026/Conference/-/Reviewer/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(datetime.datetime.now()) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ICLR.cc/2026/Conference/-/Reviewer-0-1', count=3)
+
+        assert openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/-/Reviewer') == []
+
+        pc_client.post_invitation_edit(
+            invitations='ICLR.cc/2026/Conference/Reviewers/-/Review_Count/Dates',
+            content={
+                'activation_date': { 'value': openreview.tools.datetime_millis(datetime.datetime.now()) }
+            }
+        )
+        helpers.await_queue_edit(openreview_client, edit_id='ICLR.cc/2026/Conference/Reviewers/-/Review_Count-0-1', count=3)
+
+        assert openreview_client.get_tags(invitation='ICLR.cc/2026/Conference/Reviewers/-/Review_Count') == []

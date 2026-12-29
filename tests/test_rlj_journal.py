@@ -498,8 +498,8 @@ class TestRLJJournal():
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Mia Grant', 'Iris Bauer']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Mia_Grant1', '~Iris_Bauer1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'RLJ/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'RLJ/-/Submission', 'supplementary_material', 'zip')},
                     'is_revision': { 'value': 'No' },
                     'human_subjects_reporting': { 'value': 'N/A' },
                     'disclosure_of_funding': { 'value': 'N/A' }
@@ -805,8 +805,8 @@ class TestRLJJournal():
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Mia Grant', 'Iris Bauer']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Mia_Grant1', '~Iris_Bauer1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'RLJ/Paper1/-/Camera_Ready_Revision', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'RLJ/Paper1/-/Camera_Ready_Revision', 'supplementary_material', 'zip')},
                     'is_revision': { 'value': 'No' },
                     'human_subjects_reporting': { 'value': 'N/A' },
                     'disclosure_of_funding': { 'value': 'N/A' }

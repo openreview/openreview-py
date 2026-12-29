@@ -329,7 +329,7 @@ class TestKDDConference():
                     'authors': { 'value': ['SomeFirstName User', 'Peter SomeLastName', 'Adriana Mc'] },
                     'keywords': { 'value': ['machine learning', 'nlp'] },
                     'corresponding_author': { 'value': '~SomeFirstName_User1'},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'KDD.org/2026/Research_Track_August/Submission1/-/Full_Submission', 'pdf') },
                 }
             ))
         

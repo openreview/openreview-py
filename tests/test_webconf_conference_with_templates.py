@@ -205,13 +205,13 @@ class TestWebConfTracks():
                                 {
                                     'fullname': 'SomeFirstName User',
                                     'username': '~SomeFirstName_User1',
-                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                    'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                                 }
                             ]
                         },
                         'track': { 'value': track },
                         'keywords': { 'value': ['web', track.lower()] },
-                        'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+                        'pdf': { 'value': helpers.upload_file(test_client, f'{VENUE_ID}/-/Submission', 'pdf') },
                         'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                         'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' }
                     }
@@ -348,7 +348,7 @@ class TestWebConfTracks():
             header = selenium.find_element(By.ID, 'header')
             assert 'Reviewer Assignment Browser:' in header.text
 
-            href = header.find_element(By.ID, 'edge_browser_url').get_attribute('href')
+            href = header.find_element(By.PARTIAL_LINK_TEXT, 'Reviewer Assignments').get_attribute('href')
             assert f'start={VENUE_ID}/{ac_role}/-/Assignment,tail:~{track}AC_WebConf1' in href
             assert f'traverse={VENUE_ID}/{track}_Reviewers/-/Assignment' in href
 

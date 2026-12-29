@@ -128,6 +128,8 @@ class InvitationBuilder(object):
         if self.journal.should_enable_ai_review():
             self.set_ai_review_invitation()
             self.set_survey_invitation()
+        if self.journal.get_submission_fee():
+            self.set_submission_fee_invitation()
     
     def get_super_process_content(self, field_name):
         return '''def process(client, edit, invitation):
@@ -248,7 +250,7 @@ class InvitationBuilder(object):
 
         return self.post_invitation_edit(invitation, replacement=True)
 
-    def save_super_invitation(self, invitation_id, invitation_content, edit_content, invitation):
+    def save_super_invitation(self, invitation_id, invitation_content, edit_content, invitation, webfield=None, post_processes=None):
         venue_id = self.venue_id
 
         invitation = Invitation(id=invitation_id,
@@ -257,11 +259,13 @@ class InvitationBuilder(object):
             writers=[venue_id],
             signatures=[venue_id],
             content=invitation_content,
+            web=webfield,
+            post_processes=post_processes,
             edit={
                 'signatures': [venue_id],
                 'readers': [venue_id],
                 'writers': [venue_id],
-                'content': edit_content,   
+                'content': edit_content,
                 'invitation': invitation,
                 'replacement': True
             }
@@ -2970,6 +2974,14 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
         editors_in_chief_id = self.journal.get_editors_in_chief_id()
         withdrawal_invitation_id = self.journal.get_withdrawal_id()
 
+        ## tell the authors before they withdraw that their names will be released. The form is created when the paper is
+        ## submitted, before it is known if it will be public, so the notice says which papers it applies to
+        confirmation_description = 'Please confirm to withdraw.'
+        release_authors_start_date = self.journal.get_release_authors_on_withdrawal_start_date()
+        if self.journal.should_release_authors() and release_authors_start_date is not None:
+            formatted_start_date = datetime.datetime.fromtimestamp(release_authors_start_date / 1000, tz=datetime.timezone.utc).strftime('%B %d, %Y %H:%M UTC')
+            confirmation_description += f' If your submission was submitted on or after {formatted_start_date} and is publicly visible on OpenReview, withdrawing it will also make the names of all its authors publicly visible.'
+
         invitation_content = {
             'process_script': {
                 'value': self.get_process_content('process/withdrawal_submission_process.py')
@@ -3025,7 +3037,7 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                                     'input': 'checkbox'
                                 }
                             },
-                            'description': 'Please confirm to withdraw.',
+                            'description': confirmation_description,
                             'order': 1
                         },
                         'comment': {
@@ -5335,15 +5347,39 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
 
     def set_note_revision_invitation(self, note):
 
-        return self.client.post_invitation_edit(invitations=self.journal.get_revision_id(),
-            content={ 
-                'noteId': { 'value': note.id }, 
+        edit = self.client.post_invitation_edit(invitations=self.journal.get_revision_id(),
+            content={
+                'noteId': { 'value': note.id },
                 'noteNumber': { 'value': note.number }
             },
             readers=[self.journal.venue_id],
             writers=[self.journal.venue_id],
             signatures=[self.journal.venue_id]
-        )        
+        )
+        self.remove_unsubmitted_revision_fields(self.journal.get_revision_id(number=note.number), note)
+        return edit
+
+    def remove_unsubmitted_revision_fields(self, invitation_id, note):
+        ## Fields added to the submission form after a paper was submitted are only asked again in its
+        ## revision forms when the submission has them, so authors of older papers are not asked to add them.
+        missing_fields = [field for field in self.journal.get_revision_fields_only_if_submitted() if field not in note.content]
+        if not missing_fields:
+            return
+
+        venue_id = self.journal.venue_id
+        return self.client.post_invitation_edit(invitations=self.journal.get_meta_invitation_id(),
+            readers=[venue_id],
+            writers=[venue_id],
+            signatures=[venue_id],
+            invitation=Invitation(
+                id=invitation_id,
+                edit={
+                    'note': {
+                        'content': { field: { 'delete': True } for field in missing_fields }
+                    }
+                }
+            )
+        )
 
     def release_submission_history(self, note):
 
@@ -6477,9 +6513,9 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
         self.save_super_invitation(self.journal.get_camera_ready_revision_id(), invitation_content, edit_content, invitation)
 
     def set_note_camera_ready_revision_invitation(self, note, duedate):
-        return self.client.post_invitation_edit(invitations=self.journal.get_camera_ready_revision_id(),
-            content={ 
-                'noteId': { 'value': note.id }, 
+        edit = self.client.post_invitation_edit(invitations=self.journal.get_camera_ready_revision_id(),
+            content={
+                'noteId': { 'value': note.id },
                 'noteNumber': { 'value': note.number },
                 'duedate': { 'value': openreview.tools.datetime_millis(duedate)}
             },
@@ -6487,6 +6523,8 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             writers=[self.journal.venue_id],
             signatures=[self.journal.venue_id]
         )
+        self.remove_unsubmitted_revision_fields(self.journal.get_camera_ready_revision_id(number=note.number), note)
+        return edit
 
     def set_camera_ready_verification_invitation(self):
         venue_id = self.journal.venue_id
@@ -6800,15 +6838,17 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
         self.save_super_invitation(self.journal.get_eic_revision_id(), invitation_content, edit_content, invitation)
 
     def set_note_eic_revision_invitation(self, note):
-        return self.client.post_invitation_edit(invitations=self.journal.get_eic_revision_id(),
-            content={ 
-                'noteId': { 'value': note.id }, 
+        edit = self.client.post_invitation_edit(invitations=self.journal.get_eic_revision_id(),
+            content={
+                'noteId': { 'value': note.id },
                 'noteNumber': { 'value': note.number }
             },
             readers=[self.journal.venue_id],
             writers=[self.journal.venue_id],
             signatures=[self.journal.venue_id]
         )
+        self.remove_unsubmitted_revision_fields(self.journal.get_eic_revision_id(number=note.number), note)
+        return edit
 
     def set_authors_deanonymization_invitation(self):
         venue_id = self.journal.venue_id
@@ -6944,7 +6984,8 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
         self.save_super_invitation(self.journal.get_eic_author_deanonymization_id(), invitation_content, edit_content, invitation)
 
     def set_note_authors_deanonymization_invitation(self, note):
-        if self.journal.should_release_authors():
+        ## once the authors are released there is nothing left for the authors to choose
+        if self.journal.should_release_authors() and not self.journal.are_authors_released(note):
             return self.client.post_invitation_edit(invitations=self.journal.get_authors_deanonymization_id(),
                 content={ 
                     'noteId': { 'value': note.id }, 
@@ -6956,7 +6997,8 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             )
 
     def set_note_eic_author_deanonymization_invitation(self, note):
-        if self.journal.should_release_authors():
+        ## once the authors are released there is nothing left for the EICs to choose
+        if self.journal.should_release_authors() and not self.journal.are_authors_released(note):
             return self.client.post_invitation_edit(invitations=self.journal.get_eic_author_deanonymization_id(),
                     content={
                         'noteId': { 'value': note.id },
@@ -7395,7 +7437,7 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                     'writers': [venue_id],
                     'invitees': [ venue_id, self.journal.get_action_editors_id('${3/content/noteNumber/value}')],
                     'message': {
-                        'replyTo': { 'param': { 'regex': r'~.*|([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,},){0,}([a-z0-9_\-\.]{2,}@[a-z0-9_\-\.]{2,}\.[a-z]{2,})', 'optional': True } },
+                        'replyTo': { 'param': { 'regex': r'([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,},){0,}([a-z0-9_\-\.]+@[a-z0-9_\-\.]+\.[a-z]{2,})', 'optional': True } },
                         'subject': { 'param': { 'minLength': 1 } },
                         'message': { 'param': { 'minLength': 1 } },
                         'groups': { 'param': { 'inGroup': self.journal.get_reviewers_id('${5/content/noteNumber/value}') } },
@@ -7593,7 +7635,13 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
             }
         }
 
-        self.save_super_invitation(ai_review_invitation_id, {}, edit_content, invitation)
+        ## The post process that calls the AI review service, and the content it reads, are added directly to this super
+        ## invitation in the live site: keep them, because saving the super invitation replaces it completely
+        existing_invitation = openreview.tools.get_invitation(self.client, ai_review_invitation_id)
+        invitation_content = existing_invitation.content if existing_invitation and existing_invitation.content else {}
+        post_processes = existing_invitation.post_processes if existing_invitation else None
+
+        self.save_super_invitation(ai_review_invitation_id, invitation_content, edit_content, invitation, post_processes=post_processes)
 
         invitation = {
             'id': self.journal.get_release_ai_review_id(number='${2/content/noteNumber/value}'),
@@ -7863,6 +7911,101 @@ If you have questions please contact the Editors-In-Chief: {self.journal.get_edi
                 'cdate': { 'value': openreview.tools.datetime_millis(cdate) },
                 'duedate': { 'value': openreview.tools.datetime_millis(duedate) },
                 'content': { 'value': content }
+            },
+            readers=[self.journal.venue_id],
+            writers=[self.journal.venue_id],
+            signatures=[self.journal.venue_id]
+        )
+
+    def set_submission_fee_invitation(self):
+
+        venue_id = self.journal.venue_id
+        submission_fee_invitation_id = self.journal.get_submission_fee_invitation_id()
+        support_group_id = self.journal.get_support_group()
+
+        invitation_content = {
+            'process_script': {
+                'value': self.get_process_content('process/submission_fee_payment_process.py')
+            }
+        }
+
+        edit_content = {
+            'noteId': {
+                'value': {
+                    'param': {
+                        'type': 'string'
+                    }
+                }
+            },
+            'noteNumber': {
+                'value': {
+                    'param': {
+                        'type': 'integer'
+                    }
+                }
+            },
+            'duedate': {
+                'value': {
+                    'param': {
+                        'type': 'integer'
+                    }
+                }
+            }
+        }
+
+        with open(os.path.join(os.path.dirname(__file__), '../venue/webfield/submissionFeesWebfield.js')) as webfield_reader:
+            webfield_content = webfield_reader.read()
+
+        invitation = {
+            'id': self.journal.get_submission_fee_invitation_id(number='${2/content/noteNumber/value}'),
+            'signatures': [venue_id],
+            'readers': [venue_id, self.journal.get_authors_id(number='${3/content/noteNumber/value}'), support_group_id],
+            'writers': [venue_id, support_group_id],
+            'invitees': [venue_id, self.journal.get_authors_id(number='${3/content/noteNumber/value}'), support_group_id],
+            'duedate': '${2/content/duedate/value}',
+            'expdate': '${2/content/duedate/value}',
+            'process': '''def process_update(client, payment, invitation, existing_payment):
+    meta_invitation = client.get_invitation(invitation.invitations[0])
+    script = meta_invitation.content['process_script']['value']
+    funcs = {
+        'openreview': openreview
+    }
+    exec(script, funcs)
+    funcs['process_update'](client, payment, invitation, existing_payment)''',
+            'content': {
+                'currency': {
+                    'value': 'USD'
+                },
+                'terms': {
+                    'value': 'I agree to the [OpenReview Terms of Use](https://openreview.net/legal/terms) and understand that submission fees are non-refundable.'
+                }
+            },
+            'edit': {
+                'signature': { 'param': { 'const': support_group_id } },
+                'readers': [venue_id, self.journal.get_authors_id(number='${4/content/noteNumber/value}'), support_group_id],
+                'writers': [support_group_id],
+                'payment':{
+                    'note': '${4/content/noteId/value}',
+                    'amount': self.journal.get_submission_fee(),
+                    'currency': 'USD',
+                    'status': { 'param': { 'enum': ['pending', 'paid', 'waived', 'refunded', 'disputed', 'expired'] } },
+                    'signature': { 'param': { 'regex': f'~.*|{support_group_id}' } },
+                    'readers': [venue_id, self.journal.get_authors_id(number='${5/content/noteNumber/value}'), support_group_id],
+                    'writers': [support_group_id],
+                    'transactionId': { 'param': { 'regex': '.*', 'optional': True } }
+                }
+            }
+        }
+
+        self.save_super_invitation(submission_fee_invitation_id, invitation_content, edit_content, invitation, webfield_content)
+
+    def set_note_submission_fee_invitation(self, note, duedate):
+
+        return self.client.post_invitation_edit(invitations=self.journal.get_submission_fee_invitation_id(),
+            content={
+                'noteId': { 'value': note.id },
+                'noteNumber': { 'value': note.number },
+                'duedate': { 'value': openreview.tools.datetime_millis(duedate) }
             },
             readers=[self.journal.venue_id],
             writers=[self.journal.venue_id],

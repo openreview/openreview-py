@@ -84,6 +84,21 @@ class TestJMLRJournal():
         openreview_client.add_members_to_group('JMLR/Action_Editors', ['~Xukun_JMLR1', '~Melisa_JMLR1', '~Celeste_JMLR1'])
         openreview_client.add_members_to_group('JMLR/Reviewers', ['~Carlos_JMLR1', '~Andrew_JMLR1', '~Hugo_JMLR1', '~Rachel_JMLR1'])
 
+        helpers.await_queue_edit(openreview_client, edit_id='JMLR/-/Preferred_Emails-0-0', count=1)
+
+        openreview_client.post_invitation_edit(
+            invitations='JMLR/-/Edit',
+            signatures=['~Super_User1'],
+            invitation=openreview.api.Invitation(
+                id='JMLR/-/Preferred_Emails',
+                cdate=openreview.tools.datetime_millis(datetime.datetime.now()) + 2000,
+            )
+        )
+
+        helpers.await_queue_edit(openreview_client, edit_id='JMLR/-/Preferred_Emails-0-0', count=2)
+
+        assert openreview_client.get_edges(invitation='JMLR/-/Preferred_Emails', head='~Celeste_JMLR1')[0].tail == 'celeste@jmlr.com'
+
         invitation = openreview_client.get_invitation('JMLR/-/Submission')
         assert invitation.edit['note']['content']['track']['value']['param']['enum'] == ['Regular', 'MLOSS']
         assert invitation.edit['note']['content']['track']['value']['param']['default'] == 'Regular'
@@ -163,8 +178,8 @@ class TestJMLRJournal():
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Celeste Azul']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Celeste_Azul1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip'},
+                    'pdf': {'value': helpers.upload_file(test_client, 'JMLR/-/Submission', 'pdf') },
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'JMLR/-/Submission', 'supplementary_material', 'zip')},
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'},
                     'track': { 'value': 'Regular' }
@@ -563,7 +578,7 @@ Please note that responding to this email will direct your reply to editor@jmlr.
             'abstract': { 'value': 'Open source software abstract' },
             'authors': { 'value': ['SomeFirstName User']},
             'authorids': { 'value': ['~SomeFirstName_User1']},
-            'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+            'pdf': {'value': helpers.upload_file(test_client, 'JMLR/-/Submission', 'pdf') },
             'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
             'human_subjects_reporting': { 'value': 'Not applicable'}
         }
@@ -639,7 +654,7 @@ Please note that responding to this email will direct your reply to editor@jmlr.
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User']},
                     'authorids': { 'value': ['~SomeFirstName_User1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'JMLR/-/Submission', 'pdf') },
                     'previous_JMLR_submission_url': { 'value': f'https://openreview.net/forum?id={previous_submission.id}&noteId={previous_submission.id}' },
                     'changes_since_last_submission': { 'value': 'Addressed the reviewers comments' },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
@@ -654,13 +669,13 @@ Please note that responding to this email will direct your reply to editor@jmlr.
         ## The link must point to a JMLR submission that shares at least one author with the resubmission
         invalid_link_error = 'The previous JMLR submission URL must link to a JMLR submission that shares at least one author with this submission'
 
-        def resubmission_content(previous_submission_id, author_name='SomeFirstName User', author_id='~SomeFirstName_User1'):
+        def resubmission_content(previous_submission_id, pdf_url, author_name='SomeFirstName User', author_id='~SomeFirstName_User1'):
             return {
                 'title': { 'value': 'Paper title resubmitted' },
                 'abstract': { 'value': 'Paper abstract' },
                 'authors': { 'value': [author_name] },
                 'authorids': { 'value': [author_id] },
-                'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                'pdf': {'value': pdf_url },
                 'previous_JMLR_submission_url': { 'value': f'https://openreview.net/forum?id={previous_submission_id}' },
                 'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                 'human_subjects_reporting': { 'value': 'Not applicable'},
@@ -676,7 +691,7 @@ Please note that responding to this email will direct your reply to editor@jmlr.
             with pytest.raises(openreview.OpenReviewException, match=invalid_link_error):
                 test_client.post_note_edit(invitation='JMLR/-/Submission',
                     signatures=['~SomeFirstName_User1'],
-                    note=Note(content=resubmission_content(invalid_previous_submission_id)))
+                    note=Note(content=resubmission_content(invalid_previous_submission_id, helpers.upload_file(test_client, 'JMLR/-/Submission', 'pdf'))))
 
         ## A submission that belongs to other authors
         helpers.create_user('peter@jmlrthree.com', 'Peter', 'JMLR')
@@ -684,10 +699,10 @@ Please note that responding to this email will direct your reply to editor@jmlr.
         with pytest.raises(openreview.OpenReviewException, match=invalid_link_error):
             peter_client.post_note_edit(invitation='JMLR/-/Submission',
                 signatures=['~Peter_JMLR1'],
-                note=Note(content=resubmission_content(previous_submission.id, author_name='Peter JMLR', author_id='~Peter_JMLR1')))
+                note=Note(content=resubmission_content(previous_submission.id, helpers.upload_file(peter_client, 'JMLR/-/Submission', 'pdf'), author_name='Peter JMLR', author_id='~Peter_JMLR1')))
 
         ## The link is also validated in the revisions, the authors are taken from the submission
-        revision_content = resubmission_content(resubmission_id)
+        revision_content = resubmission_content(resubmission_id, helpers.upload_file(test_client, f'JMLR/Paper{resubmission_number}/-/Revision', 'pdf'))
         del revision_content['authors']
         del revision_content['authorids']
         del revision_content['track']

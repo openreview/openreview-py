@@ -452,17 +452,17 @@ For more details, please check the following links:
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                             },
                             {
                                 'fullname': f'Leonardo {domain_name}',
                                 'username': f'~Leonardo_{domain_name}1',
-                                'institutions': [{ 'domain': leonardo_domain, 'country': 'US' }]
+                                'institutions': [{ 'domain': leonardo_domain, 'country': 'US', 'name': leonardo_domain }]
                             }
                         ]
                     },
                     'keywords': { 'value': ['computer vision'] },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(test_client, 'EFGH.cc/2025/Conference/-/Submission', 'pdf') },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
                 }
@@ -472,14 +472,14 @@ For more details, please check the following links:
                 note.content['authors']['value'].append({
                     'fullname': 'ReviewerOne EFGH',
                     'username': '~ReviewerOne_EFGH1',
-                    'institutions': [{ 'domain': 'efgh.cc', 'country': 'US' }]
+                    'institutions': [{ 'domain': 'efgh.cc', 'country': 'US', 'name': 'efgh.cc' }]
                 })
 
             if i == 7:
                 note.content['authors']['value'].append({
                     'fullname': 'ACOne EFGH',
                     'username': '~ACOne_EFGH1',
-                    'institutions': [{ 'domain': 'efgh.cc', 'country': 'US' }]
+                    'institutions': [{ 'domain': 'efgh.cc', 'country': 'US', 'name': 'efgh.cc' }]
                 })
 
             test_client.post_note_edit(invitation='EFGH.cc/2025/Conference/-/Submission',
@@ -1038,7 +1038,7 @@ For more details, please check the following links:
         header = selenium.find_element(By.ID, 'header')
         assert 'Reviewer Assignment Browser:' in header.text
 
-        url = header.find_element(By.ID, 'edge_browser_url')
+        url = header.find_element(By.PARTIAL_LINK_TEXT, 'Reviewer Assignments')
         assert url
         assert url.get_attribute('href') == 'http://localhost:3030/edges/browse?start=EFGH.cc/2025/Conference/Action_Editors/-/Assignment,tail:~ACOne_EFGH1&traverse=EFGH.cc/2025/Conference/Reviewers/-/Proposed_Assignment,label:rev-matching-1&edit=EFGH.cc/2025/Conference/Reviewers/-/Proposed_Assignment,label:rev-matching-1;EFGH.cc/2025/Conference/Reviewers/-/Invite_Assignment&browse=EFGH.cc/2025/Conference/Reviewers/-/Aggregate_Score,label:rev-matching-1;EFGH.cc/2025/Conference/Reviewers/-/Affinity_Score;EFGH.cc/2025/Conference/Reviewers/-/Bid;EFGH.cc/2025/Conference/Reviewers/-/Custom_Max_Papers,head:ignore&hide=EFGH.cc/2025/Conference/Reviewers/-/Conflict&maxColumns=2&preferredEmailInvitationId=EFGH.cc/2025/Conference/-/Preferred_Emails&version=2&referrer=[Action%20Editors%20Console](/group?id=EFGH.cc/2025/Conference/Action_Editors)'
 
@@ -1077,7 +1077,7 @@ For more details, please check the following links:
         header = selenium.find_element(By.ID, 'header')
         assert 'Reviewer Assignment Browser:' in header.text
 
-        url = header.find_element(By.ID, 'edge_browser_url')
+        url = header.find_element(By.PARTIAL_LINK_TEXT, 'Reviewer Assignments')
         assert url
         assert url.get_attribute('href') == 'http://localhost:3030/edges/browse?start=EFGH.cc/2025/Conference/Action_Editors/-/Assignment,tail:~ACOne_EFGH1&traverse=EFGH.cc/2025/Conference/Reviewers/-/Assignment&edit=EFGH.cc/2025/Conference/Reviewers/-/Invite_Assignment&browse=EFGH.cc/2025/Conference/Reviewers/-/Affinity_Score;EFGH.cc/2025/Conference/Reviewers/-/Bid;EFGH.cc/2025/Conference/Reviewers/-/Custom_Max_Papers,head:ignore&hide=EFGH.cc/2025/Conference/Reviewers/-/Conflict&maxColumns=2&preferredEmailInvitationId=EFGH.cc/2025/Conference/-/Preferred_Emails&version=2&referrer=[Action%20Editors%20Console](/group?id=EFGH.cc/2025/Conference/Action_Editors)'
 

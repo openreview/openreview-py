@@ -130,12 +130,12 @@ class TestAssignCommitteeOpenDeadline():
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                             }
                         ]
                     },
                     'keywords': { 'value': ['key'] },
-                    'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+                    'pdf': { 'value': helpers.upload_file(test_client, 'XYZ.cc/2025/Conference/-/Submission', 'pdf') },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
                 }

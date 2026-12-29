@@ -1330,7 +1330,7 @@ set-theoretic relationships. Queries involving set-theoretic constraints can be
 efficiently computed directly on the embedding space by performing geometric
 operations on the representations. We empirically demonstrate the superiority
 of box embeddings over vector-based neural methods on both simple and complex
-item recommendation queries by up to 30 \% overall.
+item recommendation queries by up to 30 \\% overall.
 </summary>
     <author>
       <name>Shib Dasgupta</name>
@@ -1359,7 +1359,7 @@ item recommendation queries by up to 30 \% overall.
                         'value': 'A Geometric Approach to Personalized Recommendation with Set-Theoretic Constraints Using Box Embeddings'
                     },
                     'abstract': {
-                        'value': 'Personalized item recommendation typically suffers from data sparsity, which is most often addressed by learning vector representations of users and items via low-rank matrix factorization. While this effectively densifies the matrix by assuming users and movies can be represented by linearly dependent latent features, it does not capture more complicated interactions. For example, vector representations struggle with set-theoretic relationships, such as negation and intersection, e.g. recommending a movie that is "comedy and action, but not romance". In this work, we formulate the problem of personalized item recommendation as matrix completion where rows are set-theoretically dependent. To capture this set-theoretic dependence we represent each user and attribute by a hyper-rectangle or box (i.e. a Cartesian product of intervals). Box embeddings can intuitively be understood as trainable Venn diagrams, and thus not only inherently represent similarity (via the Jaccard index), but also naturally and faithfully support arbitrary set-theoretic relationships. Queries involving set-theoretic constraints can be efficiently computed directly on the embedding space by performing geometric operations on the representations. We empirically demonstrate the superiority of box embeddings over vector-based neural methods on both simple and complex item recommendation queries by up to 30 \% overall.'
+                        'value': 'Personalized item recommendation typically suffers from data sparsity, which is most often addressed by learning vector representations of users and items via low-rank matrix factorization. While this effectively densifies the matrix by assuming users and movies can be represented by linearly dependent latent features, it does not capture more complicated interactions. For example, vector representations struggle with set-theoretic relationships, such as negation and intersection, e.g. recommending a movie that is "comedy and action, but not romance". In this work, we formulate the problem of personalized item recommendation as matrix completion where rows are set-theoretically dependent. To capture this set-theoretic dependence we represent each user and attribute by a hyper-rectangle or box (i.e. a Cartesian product of intervals). Box embeddings can intuitively be understood as trainable Venn diagrams, and thus not only inherently represent similarity (via the Jaccard index), but also naturally and faithfully support arbitrary set-theoretic relationships. Queries involving set-theoretic constraints can be efficiently computed directly on the embedding space by performing geometric operations on the representations. We empirically demonstrate the superiority of box embeddings over vector-based neural methods on both simple and complex item recommendation queries by up to 30 \\% overall.'
                     },
                     'authors': {
                         'value': [
@@ -3694,7 +3694,7 @@ The OpenReview Team.
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Paul Alternate Last']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Paul_Alternate_Last1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(paul_client, 'CABJ/-/Submission', 'pdf') },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'}
                 }
@@ -3720,7 +3720,7 @@ The OpenReview Team.
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Paul Alternate Last']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Paul_Alternate_Last1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(paul_client, 'CABJ/-/Submission', 'pdf') },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'}
                 }
@@ -3800,7 +3800,7 @@ note={}
                     'authors': { 'value': ['SomeFirstName User', 'Paul Alternate Last', 'Ana Alternate Last']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Paul_Alternate_Last1', '~Ana_Alternate_Last1']},
                     'keywords': { 'value': ['data', 'mining']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' }
+                    'pdf': {'value': helpers.upload_file(test_client, 'ACMM.org/2023/Conference/-/Submission', 'pdf') }
                 }
             ))
         
@@ -4081,17 +4081,17 @@ The OpenReview Team.
                             {
                                 'fullname': 'SomeFirstName User',
                                 'username': '~SomeFirstName_User1',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                             },
                             {
                                 'fullname': 'Marie Alternate Last',
                                 'username': '~Marie_Alternate_Last1',
-                                'institutions': [{ 'domain': 'google.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'google.com', 'country': 'US', 'name': 'google.com' }]
                             }
                         ]
                     },
                     'keywords': { 'value': ['name', 'removal'] },
-                    'pdf': { 'value': '/pdf/' + 'p' * 40 + '.pdf' },
+                    'pdf': { 'value': helpers.upload_file(marie_client, 'UNAME.org/2026/Conference/-/Submission', 'pdf') },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' }
                 }
@@ -4135,12 +4135,12 @@ The OpenReview Team.
                                     {
                                         'fullname': 'SomeFirstName User',
                                         'username': '~SomeFirstName_User1',
-                                        'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                        'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                                     },
                                     {
                                         'fullname': 'Marie Alternate Last',
                                         'username': '~Marie_Alternate_Last1',
-                                        'institutions': [{ 'domain': 'google.com', 'country': 'US' }]
+                                        'institutions': [{ 'domain': 'google.com', 'country': 'US', 'name': 'google.com' }]
                                     }
                                 ]
                             }
@@ -4279,17 +4279,17 @@ The OpenReview Team.
                             {
                                 'fullname': 'Marie Last',
                                 'username': '~Marie_Last1',
-                                'institutions': [{ 'domain': 'google.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'google.com', 'country': 'US', 'name': 'google.com' }]
                             },
                             {
                                 'fullname': 'Sofia Author',
                                 'username': 'sofia@profile.org',
-                                'institutions': [{ 'domain': 'mail.com', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'mail.com', 'country': 'US', 'name': 'mail.com' }]
                             }
                         ]
                     },
                     'keywords': { 'value': ['email', 'replacement'] },
-                    'pdf': { 'value': '/pdf/' + 'q' * 40 + '.pdf' },
+                    'pdf': { 'value': helpers.upload_file(marie_client, 'UNAME.org/2026/Conference/-/Submission', 'pdf') },
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' }
                 }
@@ -4505,7 +4505,7 @@ The OpenReview Team.
                     'abstract': { 'value': 'Paper abstract' },
                     'authors': { 'value': ['SomeFirstName User', 'Mara Last']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Mara_Last1']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(mara_client_v2, 'CABJ/-/Submission', 'pdf') },
                     'competing_interests': { 'value': 'None beyond the authors normal conflict of interests'},
                     'human_subjects_reporting': { 'value': 'Not applicable'}
                 }
@@ -4891,7 +4891,7 @@ The OpenReview Team.
                     'authors': { 'value': ['SomeFirstName User', 'Paul Last', 'Harold Last']},
                     'authorids': { 'value': ['~SomeFirstName_User1', '~Paul_Last1', 'alternate_harold@profile.org']},
                     'keywords': { 'value': ['data', 'mining']},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' }                    
+                    'pdf': {'value': helpers.upload_file(harold_client_v2, 'ACMM.org/2023/Conference/-/Submission', 'pdf') }                    
                 }
             ))
         
@@ -5190,7 +5190,7 @@ The OpenReview Team.
                     'authorids': { 'value': ['~Clara_Last1', 'test@mail.com'] },
                     'keywords': { 'value': ['data', 'mining']},
                     'TLDR': { 'value': 'TL;DR'},
-                    'pdf': {'value': '/pdf/' + 'p' * 40 +'.pdf' },
+                    'pdf': {'value': helpers.upload_file(clara_client, 'openreview.net/Anonymous_Preprint/-/Submission', 'pdf') },
                     'abstract': { 'value': 'Paper abstract' },
                 },
                 license = 'CC BY-SA 4.0'   
@@ -5371,6 +5371,7 @@ The OpenReview Team.
             'institution': {
                 'country': 'US',
                 'domain': 'google.com',
+                'name': 'Google'
             }
         }]
         res = guest.activate_user('confirm_alternate@mail.com', profile_content)
@@ -5457,6 +5458,7 @@ The OpenReview Team.
             guest = openreview.api.OpenReviewClient(baseurl='http://localhost:3001')
             res = guest.register_user(email=email, fullname=f'{first} {last}', password=helpers.strong_password, dob = helpers.default_dob())
             username = res.get('id')
+            domain = email.split('@')[1]
             profile_content = {
                 'names': [{ 'fullname': f'{first} {last}', 'username': username, 'preferred': True }],
                 'emails': [email],
@@ -5467,7 +5469,7 @@ The OpenReview Team.
                     'position': 'PhD Student',
                     'start': 2017,
                     'end': None,
-                    'institution': { 'country': 'US', 'domain': email.split('@')[1] }
+                    'institution': { 'country': 'US', 'domain': domain, 'name': domain }
                 }]
             }
             guest.activate_user(email, profile_content)
@@ -5893,7 +5895,8 @@ The OpenReview Team.
         front_path = tmp_path / 'id_front.pdf'
         back_path = tmp_path / 'id_back.pdf'
         shutil.copyfile(pdf_path, front_path)
-        shutil.copyfile(pdf_path, back_path)
+        with open(pdf_path, 'rb') as f:
+            back_path.write_bytes(f.read() + b'\n%id-back\n')
 
         guest_client = openreview.api.OpenReviewClient(baseurl='http://localhost:3001')
         guest_client.post_profile_document(str(front_path), link['token'], 'identity')

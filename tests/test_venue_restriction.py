@@ -105,11 +105,11 @@ class TestVenueRestriction():
                             {
                                 'fullname': 'Author Restrict',
                                 'username': '~Author_Restrict1',
-                                'institutions': [{ 'domain': 'restrict.cc', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'restrict.cc', 'country': 'US', 'name': 'restrict.cc' }]
                             }
                         ]
                     },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 + '.pdf'},
+                    'pdf': {'value': helpers.upload_file(author_client, 'RESTRICT.cc/2025/Conference/-/Submission', 'pdf')},
                     'keywords': {'value': ['testing', 'venue restriction']},
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },
@@ -204,11 +204,11 @@ class TestVenueRestriction():
                             {
                                 'fullname': 'Program ChairRestrict',
                                 'username': '~Program_ChairRestrict1',
-                                'institutions': [{ 'domain': 'restrict.cc', 'country': 'US' }]
+                                'institutions': [{ 'domain': 'restrict.cc', 'country': 'US', 'name': 'restrict.cc' }]
                             }
                         ]
                     },
-                    'pdf': {'value': '/pdf/' + 'p' * 40 + '.pdf'},
+                    'pdf': {'value': helpers.upload_file(pc_client, 'RESTRICT.cc/2025/Conference/-/Submission', 'pdf')},
                     'keywords': {'value': ['testing', 'venue restriction']},
                     'email_sharing': { 'value': 'We authorize the sharing of all author emails with Program Chairs.' },
                     'data_release': { 'value': 'We authorize the release of our submission and author names to the public in the event of acceptance.' },

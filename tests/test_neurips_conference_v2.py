@@ -1187,7 +1187,7 @@ Please note that responding to this email will direct your reply to pc@neurips.c
             signatures=['NeurIPS.cc/2023/Conference/Submission4/Authors'],
             note=openreview.api.Note(
                 content={
-                    'supplementary_material': { 'value': '/attachment/' + 's' * 40 +'.zip' }
+                    'supplementary_material': { 'value': helpers.upload_file(test_client, 'NeurIPS.cc/2023/Conference/Submission4/-/Supplementary_Material', 'supplementary_material', 'zip') }
                 }
             ))
         helpers.await_queue_edit(openreview_client, edit_id=revision_note['id'])
@@ -2448,7 +2448,7 @@ Please note that responding to this email will direct your reply to pc@neurips.c
                 replyto = submissions[0].id,
                 content={
                     'rebuttal': { 'value': 'This is a rebuttal reply to a submission.' },
-                    'pdf': { 'value': '/attachment/' + 's' * 40 +'.pdf' }
+                    'pdf': { 'value': helpers.upload_file(test_client, 'NeurIPS.cc/2023/Conference/Submission1/-/Author_Rebuttal', 'pdf') }
                 }
             )
         )
