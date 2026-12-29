@@ -30,7 +30,7 @@ defusedxml==0.7.1
     # via nbconvert
 deprecated==1.3.1
     # via openreview-py (pyproject.toml)
-docutils==0.22.4
+docutils==0.23.1
     # via
     #   nbsphinx
     #   sphinx
