@@ -1060,8 +1060,6 @@ hide_fields_from_public = [
     "reassignment_request_reviewers",
     "justification_for_not_keeping_action_editor_or_reviewers",
     "author_submission_checklist",
-    "justification_for_author_changes",
-    "existing_preprints",
     # "A1_potential_risks",
     # "A1_elaboration",
     # "B_use_or_create_scientific_artifacts",
