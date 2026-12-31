@@ -336,7 +336,16 @@ class InvitationBuilder(object):
         return self.venue_invitation_builder.set_submission_change_invitation(name, activation_date)
 
     def set_pc_submission_revision_invitation(self):
-        return self.venue_invitation_builder.set_pc_submission_revision_invitation()
+        try:
+            existing = self.client.get_invitation(self.venue.get_pc_submission_revision_id())
+            post_processes = existing.post_processes
+        except openreview.OpenReviewException as exc:
+            error = exc.args[0] if exc.args else None
+            if not isinstance(error, dict) or error.get('name') != 'NotFoundError':
+                raise
+            post_processes = None
+
+        return self.venue_invitation_builder.set_pc_submission_revision_invitation(post_processes=post_processes)
 
     def set_submission_message_invitation(self):
         return self.venue_invitation_builder.set_submission_message_invitation()
