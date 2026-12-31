@@ -117,8 +117,22 @@ def process(client, invitation):
                     }
             return updated_content
 
+        ## the ethics release of the replies, e.g. Official_Review_Ethics_Release, adds the ethics committee to the readers
+        ## of the replies of the submissions flagged for ethics review, and unflagging a submission removes it. Setting the
+        ## readers of the replies to the readers of the paper invitation keeps the ethics committee in the replies the
+        ## release edited, which have its id in their invitations; the replies of an invitation without ethics release,
+        ## such as the ethics reviews, get the readers of their invitation
+        ethics_release_id = f'{invitation.id}_Ethics_Release'
+        ethics_readers = []
+        if ethics_chairs_id and ethics_reviewers_name and forum_note.content.get('flagged_for_ethics_review', {}).get('value'):
+            ethics_readers = [ethics_chairs_id, f'{venue_id}/{submission_name}{forum_note.number}/{ethics_reviewers_name}']
+
         for note in notes:
             final_invitation_readers = list(dict.fromkeys([note.signatures[0] if 'signatures' in r else r for r in invitation_readers]))
+            ## in the order the reply has them, so a reply whose readers don't change isn't edited; an invitation without
+            ## readers doesn't set the readers of its replies
+            if final_invitation_readers and ethics_release_id in note.invitations:
+                final_invitation_readers += [r for r in note.readers if r in ethics_readers and r not in final_invitation_readers]
             edit_readers = list(dict.fromkeys([note.signatures[0] if 'signatures' in r else r for r in paper_invitation.edit.get('readers',[])]))
             if len(edit_readers) == 1 and '{2/note/readers}' in edit_readers[0]:
                 edit_readers = final_invitation_readers
@@ -207,7 +221,17 @@ def process(client, invitation):
         if paper_invitation.edit and paper_invitation.edit.get('note'):
             update_note_readers(note, paper_invitation)
 
+        ## the edit above replaces the paper invitation, dropping the edit that added the ethics committee to it; add
+        ## the ethics committee again when the submission is flagged for ethics review
+        if add_ethics_committee and openreview.tools.should_match_invitation_source(client, ethics_participation_invitation, forumNote, domain=domain, check_edit=False):
+            openreview.tools.add_ethics_committee_to_paper_invitation(client, ethics_participation_invitation, paper_invitation, forumNote.number, domain)
+
         return paper_invitation.id
+
+    ## the ethics participation step of the paper invitations, e.g. Official_Comment_Ethics_Participation, lets the
+    ## ethics committee of the flagged submissions participate in them once it is active
+    ethics_participation_invitation = openreview.tools.get_invitation(client, f'{invitation.id}_Ethics_Participation')
+    add_ethics_committee = bool(ethics_participation_invitation and ethics_participation_invitation.is_active())
 
     notes = get_children_notes()
 
