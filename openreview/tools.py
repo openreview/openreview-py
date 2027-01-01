@@ -1406,6 +1406,25 @@ def datetime_millis(dt):
 
     return dt
 
+def get_venue_start_date_millis(start_date):
+    """
+    Converts the start date stored in a venue group to milliseconds. Venues deployed from the legacy
+    request forms store it as text, e.g. "Dec 01 2023", and the ones from the new request forms in milliseconds.
+
+    :param start_date: The value of the start_date content field of the venue group
+    :type start_date: int or str
+
+    :return: The start date in milliseconds, or None if the venue has no valid start date, e.g. "TBD"
+    :rtype: int
+    """
+    if isinstance(start_date, int):
+        return start_date
+
+    try:
+        return datetime_millis(datetime.datetime.strptime(start_date, '%b %d %Y'))
+    except (TypeError, ValueError):
+        return None
+
 def recruit_reviewer(client, user, first,
     hash_seed,
     recruit_reviewers_id,

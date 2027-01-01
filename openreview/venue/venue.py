@@ -208,18 +208,8 @@ class Venue(object):
         }
     
     def get_edges_archive_date(self):
-        archive_date = datetime.datetime.now()
-        if isinstance(self.start_date, int):
-            return self.start_date + (60*60*1000*24*7*52) ## archive edges after 1 year
-
-        if self.start_date:
-            try:
-                archive_date = datetime.datetime.strptime(self.start_date, '%b %d %Y')
-            except ValueError:
-                print(f'Error parsing venue date {self.start_date}')
-
-        return openreview.tools.datetime_millis(archive_date + datetime.timedelta(weeks=52)) ## archive edges after 1 year
-        
+        start_date = openreview.tools.get_venue_start_date_millis(self.start_date) or openreview.tools.datetime_millis(datetime.datetime.now())
+        return start_date + (60*60*1000*24*7*52) ## archive edges after 1 year
 
     def get_committee_name(self, committee_id, pretty=False):
         name = committee_id.split('/')[-1]
