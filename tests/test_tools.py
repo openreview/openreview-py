@@ -1275,3 +1275,13 @@ class TestTools():
     def test_percentile_float_data(self):
         data = [0.1, 0.2, 0.3, 0.4, 0.5]
         assert openreview.tools.percentile(data, 50) == pytest.approx(0.3)
+
+    @pytest.mark.parametrize('start_date, expected', [
+        (1830215870754, 1830215870754),
+        ('Dec 01 2023', datetime.datetime(2023, 12, 1)),
+        ('TBD', None),
+        ('', None),
+        (None, None),
+    ])
+    def test_get_venue_start_date_millis(self, start_date, expected):
+        assert openreview.tools.get_venue_start_date_millis(start_date) == openreview.tools.datetime_millis(expected)

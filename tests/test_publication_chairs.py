@@ -314,7 +314,8 @@ class TestPublicationChairs():
         tags = openreview_client.get_tags(invitation=f'{venue_id}/-/Publication_Chair')
         assert len(tags) == 1
         assert tags[0].profile == '~PublicationChair_PUBC1'
-        assert datetime.datetime.fromtimestamp(tags[0].cdate / 1000).year == 2026
+        venue_start_date = openreview_client.get_group(venue_id).content['start_date']['value']
+        assert tags[0].cdate == venue_start_date
 
     def test_camera_ready_revision_keeps_pdf_readers(self, openreview_client, helpers):
 

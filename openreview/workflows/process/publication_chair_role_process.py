@@ -7,13 +7,8 @@ def process(client, invitation):
     print('Compute roles for publication chairs', invitation.id)
     domain = client.get_group(invitation.domain)
     venue_start_date = domain.content.get('start_date', {}).get('value')
-    tag_cdate = datetime.datetime.now()
-    if venue_start_date:
-        try:
-            tag_cdate = datetime.datetime.strptime(venue_start_date, '%b %d %Y')
-        except Exception as e:
-            print(f'Error parsing venue start date: {e}')
-    print('Create tag cdate based on venue start date:', tag_cdate)    
+    cdate = openreview.tools.get_venue_start_date_millis(venue_start_date) or openreview.tools.datetime_millis(datetime.datetime.now())
+    print('Create tag cdate based on venue start date:', cdate)
     publication_chairs_id = domain.content.get('publication_chairs_id', {}).get('value')
 
     if not publication_chairs_id:
@@ -30,7 +25,6 @@ def process(client, invitation):
     all_profiles = openreview.tools.get_profiles(client, list(publication_chairs_members), as_dict=True)
 
     tags_by_profile = {}
-    cdate = openreview.tools.datetime_millis(tag_cdate)
 
     for profile_id, profile in all_profiles.items():
         if not profile:
