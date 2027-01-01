@@ -76,13 +76,13 @@ commands:
             # Make token available to subsequent steps
             echo "export GITHUB_TOKEN=$TOKEN" >> $BASH_ENV
   setup-python:
-    description: "Select the requested Python version (latest patch) via pyenv on the VM"
+    description: "Select the requested Python version (latest patch) via pyenv on the VM, caching any version pyenv has to compile"
     parameters:
       python-version:
         type: string
     steps:
       - run:
-          name: Select Python << parameters.python-version >>
+          name: Resolve Python << parameters.python-version >>
           command: |
             REQUESTED="<< parameters.python-version >>"
             # Machine images manage Python through pyenv. `pyenv install` needs a full
@@ -91,7 +91,6 @@ commands:
             # patch (preferring one already present on the image).
             if echo "$REQUESTED" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
               PY_VERSION="$REQUESTED"
-              pyenv install -s "$PY_VERSION"
             else
               PY_VERSION=$(pyenv versions --bare | grep -E "^${REQUESTED}\.[0-9]+$" | sort -V | tail -1 || true)
               if [ -z "$PY_VERSION" ]; then
@@ -100,12 +99,38 @@ commands:
                   echo "ERROR: could not resolve a ${REQUESTED}.x version from pyenv" >&2
                   exit 1
                 fi
-                pyenv install -s "$PY_VERSION"
               fi
+            fi
+            if pyenv versions --bare | grep -qxF "$PY_VERSION"; then SOURCE=image; else SOURCE=build; fi
+            . /etc/os-release
+            echo "$PY_VERSION $SOURCE $ID-$VERSION_ID" > /tmp/python-cache-key
+            echo "export PY_VERSION=$PY_VERSION" >> "$BASH_ENV"
+            mkdir -p ~/pyenv-cache
+      # Compiling a version the image lacks takes ~90s per node, so the build is cached
+      # outside pyenv's tree and symlinked back into it.
+      - restore_cache:
+          keys:
+            - v1-python-{{ arch }}-{{ checksum "/tmp/python-cache-key" }}
+      - run:
+          name: Select Python << parameters.python-version >>
+          command: |
+            VERSIONS_DIR="$(pyenv root)/versions"
+            if [ ! -e "$VERSIONS_DIR/$PY_VERSION" ]; then
+              if [ ! -d ~/pyenv-cache/"$PY_VERSION" ]; then
+                pyenv install "$PY_VERSION"
+                mv "$VERSIONS_DIR/$PY_VERSION" ~/pyenv-cache/
+              fi
+              ln -s ~/pyenv-cache/"$PY_VERSION" "$VERSIONS_DIR/$PY_VERSION"
+              pyenv rehash
             fi
             pyenv global "$PY_VERSION"
             python --version
             pip --version
+            python -c "import ssl, sqlite3, ctypes, lzma, bz2, zlib"
+      - save_cache:
+          key: v1-python-{{ arch }}-{{ checksum "/tmp/python-cache-key" }}
+          paths:
+            - ~/pyenv-cache
 
   start-services:
     description: "Start redis, MongoDB 8 (replica set) and elasticsearch as host-networked containers"
