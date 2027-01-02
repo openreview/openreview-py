@@ -110,6 +110,7 @@ class TestARRMetadataRevisionBug():
         # Submission_Metadata_Revision stage is never built.
         customized_submission_content = deepcopy(arr_submission_content)
         customized_submission_content['software']['value']['param']['maxSize'] = 50
+        customized_submission_content['PDF_source_files']['value']['param']['maxSize'] = 50
         del customized_submission_content['justification_for_author_changes']
 
         pc_client.post_note(openreview.Note(
@@ -231,6 +232,7 @@ class TestARRMetadataRevisionBug():
         # note.
         customized_submission_content = deepcopy(arr_submission_content)
         customized_submission_content['software']['value']['param']['maxSize'] = 50
+        customized_submission_content['PDF_source_files']['value']['param']['maxSize'] = 50
         del customized_submission_content['preferred_venue']
         customized_submission_content['metadata_bug_custom_field'] = {
             'order': 100,
